@@ -1,4 +1,5 @@
 import 'package:drone_academy/l10n/app_localizations.dart';
+import 'package:drone_academy/screens/trainee_quizzes_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/widgets/empty_state_widget.dart';
 import 'package:drone_academy/widgets/training_card.dart';
@@ -70,6 +71,24 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _onRefresh,
+          ),
+          IconButton(
+            icon: const Icon(Icons.person_outlined, color: Colors.white),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => TraineeQuizzesScreen(
+                    // استدعاء المتغير بشكل صحيح من الـ ApiService مع حماية من القيم الفارغة
+                    traineeUid:
+                        ApiService.currentUser?['uid'] ??
+                        ApiService.currentUser?['id'] ??
+                        '',
+                    currentLevel: ApiService.currentUser?['level'] ?? 1,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),

@@ -12,15 +12,68 @@
           "package_name": "com.drone.academy"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "846586333589-etnrk19vobl79olvo8tgq971qcro00uk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.drone.academy",
+            "certificate_hash": "abc6ae2d111d76b2cd6d493f12d4c4d9e37fc1f1"
+          }
+        },
+        {
+          "client_id": "846586333589-43ociltgmghh6pe3v9v2do9kh1a2cbt3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCLSJYNZmpC2_KDUJoArGjC4U1YccMAfq0"
+        },
+        {
+          "current_key": "AIzaSyA8qPlhyuhjeZNTmYQCiVjIaFvfl8KWnXo"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "846586333589-43ociltgmghh6pe3v9v2do9kh1a2cbt3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:846586333589:android:d48394c1ec86132f154e9c",
+        "android_client_info": {
+          "package_name": "com.s313.bomandroid"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "846586333589-43ociltgmghh6pe3v9v2do9kh1a2cbt3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLSJYNZmpC2_KDUJoArGjC4U1YccMAfq0"
+        },
+        {
+          "current_key": "AIzaSyA8qPlhyuhjeZNTmYQCiVjIaFvfl8KWnXo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "846586333589-43ociltgmghh6pe3v9v2do9kh1a2cbt3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

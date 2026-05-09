@@ -2355,6 +2355,237 @@ class ApiService {
     }
   }
 
+  // ===========================================================================
+  // 🏆 مسارات نظام الاختبارات والمسابقات (Quizzes System)
+  // ===========================================================================
+
+  /// 1. جلب الاختبارات المتاحة (مع فلترة اختيارية حسب المستوى)
+  Future<List<dynamic>> fetchQuizzes({int? level}) async {
+    try {
+      // إذا تم تمرير مستوى، سيجلب اختبارات هذا المستوى فقط، وإلا سيجلب الجميع
+      final String url = level != null
+          ? '$baseUrl/quizzes?level=$level'
+          : '$baseUrl/quizzes';
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        throw Exception('فشل في جلب الاختبارات: ${response.statusCode}');
+      }
+    } catch (e) {
+      _log("FETCH_QUIZZES_ERROR", e.toString());
+      throw Exception('تعذر الاتصال بالخادم لجلب الاختبارات');
+    }
+  }
+
+  /// 2. إضافة اختبار جديد (خاص بلوحة المدير)
+  Future<Map<String, dynamic>> addQuiz({
+    required String title,
+    required String description,
+    required int level,
+    required String type,
+    required List<Map<String, dynamic>> questions,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/quizzes'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'title': title,
+          'description': description,
+          'level': level,
+          'type': type,
+          'questions': questions,
+          'requester': ApiService
+              .currentUser, // تمرير بيانات المدير للتحقق من الصلاحيات الأمنية
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        throw Exception('فشل في إضافة الاختبار: ${response.body}');
+      }
+    } catch (e) {
+      _log("ADD_QUIZ_ERROR", e.toString());
+      throw Exception('تعذر الاتصال بالخادم لإضافة الاختبار');
+    }
+  }
+
+  // حذف اختبار
+  Future<void> deleteQuiz(String quizId) async {
+    final response = await http.delete(Uri.parse('$baseUrl/quizzes/$quizId'));
+    if (response.statusCode != 200) throw Exception('فشل حذف الاختبار');
+  }
+
+  // تحديث اختبار
+  Future<void> updateQuiz(String quizId, Map<String, dynamic> data) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/quizzes/$quizId'),
+      headers: {"Content-Type": "application/json"},
+      body: json.encode(data),
+    );
+    if (response.statusCode != 200) throw Exception('فشل تحديث الاختبار');
+  }
+
+  // تغيير صلاحية رؤية صفحة "تقدمي"
+  Future<void> toggleProgressAccess(String uid, bool canView) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/users/toggle-progress-access'),
+      headers: {"Content-Type": "application/json"},
+      body: json.encode({'uid': uid, 'canView': canView}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('فشل تحديث الصلاحية');
+    }
+  }
+
+  // تغيير صلاحية رؤية سجل "المسابقات"
+  // تغيير صلاحية رؤية سجل "المسابقات"
+  Future<void> toggleCompetitionsAccess(String uid, bool canView) async {
+    print("📡 إرسال الطلب إلى: $baseUrl/users/toggle-competitions-access");
+    final response = await http.post(
+      Uri.parse('$baseUrl/users/toggle-competitions-access'),
+      headers: {"Content-Type": "application/json"},
+      body: json.encode({'uid': uid, 'canView': canView}),
+    );
+
+    if (response.statusCode != 200) {
+      // 👈 هذا السطر سيكشف لنا السر في شاشة الـ Log
+      print(
+        "❌ السيرفر رفض الطلب. الكود: ${response.statusCode}, السبب: ${response.body}",
+      );
+      throw Exception('فشل تحديث تصريح المسابقات');
+    } else {
+      print("✅ تم قبول الطلب وتحديث المسابقات في السيرفر!");
+    }
+  }
+
+  // جلب قائمة المتدربين للإدارة
+  Future<List<dynamic>> fetchAllTrainees() async {
+    final response = await http.get(Uri.parse('$baseUrl/users/trainees'));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('فشل جلب قائمة المتدربين');
+    }
+  }
+
+  // تغيير صلاحية الدخول للقسم المتقدم
+  Future<void> toggleAdvancedAccess(String uid, bool hasAccess) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/users/toggle-advanced-access'),
+      headers: {"Content-Type": "application/json"},
+      body: json.encode({'uid': uid, 'hasAccess': hasAccess}),
+    );
+    if (response.statusCode != 200) throw Exception('فشل تحديث الصلاحية');
+  }
+
+  // جلب بيانات المتدرب للتحقق من صلاحية "تقدمي"
+  Future<Map<String, dynamic>> fetchUserData(String uid) async {
+    final response = await http.get(Uri.parse('$baseUrl/users/$uid'));
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      // التحقق مما إذا كان المستخدم موجوداً فعلاً في قاعدة البيانات
+      if (data.containsKey('error') && data['error'] == 'NF') {
+        throw Exception('المتدرب غير مسجل في النظام');
+      }
+      return data;
+    } else {
+      throw Exception('فشل الاتصال بالسيرفر: ${response.statusCode}');
+    }
+  }
+
+  // تغيير صلاحية رؤية "الاختبارات النظرية"
+  Future<void> toggleQuizzesPermission(String uid, bool canView) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/users/toggle-quizzes-permission'),
+      headers: {"Content-Type": "application/json"},
+      body: json.encode({'uid': uid, 'canView': canView}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('فشل تحديث صلاحية الاختبارات');
+    }
+  }
+
+  /// 3. تقديم إجابات المتدرب للاختبار وحسابها
+  Future<Map<String, dynamic>> submitQuizResults({
+    required String quizId,
+    required String traineeUid,
+    required List<dynamic> answers,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/quizzes/submit'),
+      headers: {"Content-Type": "application/json"}, // ضروري جداً
+      body: json.encode({
+        'quizId': quizId,
+        'traineeUid': traineeUid,
+        'answers': answers,
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('فشل إرسال النتيجة: ${response.body}');
+    }
+  }
+
+  /// 4. جلب لوحة الصدارة (Leaderboard) لنتائج الاختبارات
+  Future<List<dynamic>> fetchQuizLeaderboard() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/quizzes/leaderboard'),
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        throw Exception('فشل في جلب لوحة الصدارة: ${response.statusCode}');
+      }
+    } catch (e) {
+      _log("FETCH_QUIZ_LEADERBOARD_ERROR", e.toString());
+      throw Exception('تعذر الاتصال بالخادم لجلب لوحة الصدارة');
+    }
+  }
+
+  /// 5. جلب نتائج الاختبارات السابقة لمتدرب معين
+  Future<List<dynamic>> fetchTraineeQuizResults(String traineeUid) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/quizzes/results/$traineeUid'),
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        throw Exception('فشل في جلب نتائج المتدرب: ${response.statusCode}');
+      }
+    } catch (e) {
+      _log("FETCH_TRAINEE_QUIZ_RESULTS_ERROR", e.toString());
+      throw Exception('تعذر الاتصال بالخادم لجلب النتائج');
+    }
+  }
+
+  /// جلب جميع نتائج الاختبارات لكل المتدربين (للمدير)
+  Future<List<dynamic>> fetchAllQuizResults() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/admin/quizzes/all-results'),
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        throw Exception('فشل في جلب النتائج الشاملة: ${response.statusCode}');
+      }
+    } catch (e) {
+      _log("FETCH_ALL_RESULTS_ERROR", e.toString());
+      throw Exception('تعذر الاتصال بالخادم لجلب سجل النتائج');
+    }
+  }
+
   /// الحصول على إحصائيات السجل
   Future<Map<String, dynamic>> getAiHistoryStats() async {
     try {

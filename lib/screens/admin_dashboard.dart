@@ -1,5 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
+import 'package:drone_academy/screens/admin_progress_access_screen.dart';
+import 'package:drone_academy/screens/admin_quizzes_screen.dart';
+import 'package:drone_academy/screens/admin_review_results_screen.dart';
 import 'package:drone_academy/screens/admin_settings_screen.dart';
 import 'package:drone_academy/screens/ai_admin_screen.dart';
 import 'package:drone_academy/screens/ai_history_screen.dart';
@@ -382,16 +385,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       );
                     },
                   ),
-                  _buildDrawerItem(
-                    icon: Icons.wb_sunny_outlined,
-                    title: "المظهر (Theme)", // يمكن تعريبها
-                    color: Colors.orangeAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      _showThemeDialog();
-                    },
-                  ),
-                  const Divider(color: Colors.grey),
+
                   _buildDrawerItem(
                     icon: Icons.help_outline,
                     title: l10n
@@ -402,6 +396,62 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       _goToSupport();
                     },
                   ),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.emoji_events,
+                      color: Colors.amber,
+                    ),
+                    title: const Text(
+                      'إدارة المسابقات والاختبارات',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة'),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AdminQuizzesScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.rate_review_outlined,
+                      color: Colors.blue,
+                    ),
+                    title: const Text(
+                      'مراجعة تقارير المتدربين',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AdminReviewResultsScreen(),
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.security, color: Colors.amber),
+                    title: const Text('تصاريح المتدربين'),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AdminProgressAccessScreen(),
+                      ),
+                    ),
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.wb_sunny_outlined,
+                    title: "المظهر (Theme)", // يمكن تعريبها
+                    color: Colors.orangeAccent,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showThemeDialog();
+                    },
+                  ),
+                  const Divider(color: Colors.grey),
                   ListTile(
                     leading: const Icon(
                       Icons.bug_report,
