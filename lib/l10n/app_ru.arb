@@ -10,6 +10,8 @@
     "addDailyNote": "Добавить ежедневную заметку",
     "addNewCompetition": "Добавить новое соревнование",
     "addNewNode": "Добавить новый узел",
+    "permissions": "Разрешения",
+    "contactDeveloper": "Связаться с разработчиком",
     "addNewTraining": "Добавить новую тренировку",
     "addNodeBelow": "Добавить узел ниже",
     "addRootNode": "Добавить корневой узел",

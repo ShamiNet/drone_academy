@@ -53,63 +53,63 @@ class AdminSettingsScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // القسم الأول: الهيكل التنظيمي
-          _buildSectionHeader('الهيكل التنظيمي'),
-          _buildSettingItem(
-            title: 'الهيكل التنظيمي',
-            subtitle: 'عرض الهيكل المعتمد على المجموعات',
-            icon: Icons.account_tree_outlined,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const OrgChartScreen()),
-            ),
-          ),
-          _buildSettingItem(
-            title: 'الهيكل التنظيمي للمستخدمين',
-            subtitle: 'عرض هيكل المستخدمين حسب الأدوار',
-            icon: Icons.people_outline,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const UserOrgChartScreen()),
-            ),
-          ),
+          // _buildSectionHeader('الهيكل التنظيمي'),
 
+          // _buildSettingItem(
+          //   title: 'الهيكل التنظيمي',
+          //   subtitle: 'عرض الهيكل المعتمد على المجموعات',
+          //   icon: Icons.account_tree_outlined,
+          //   onTap: () => Navigator.push(
+          //     context,
+          //     MaterialPageRoute(builder: (_) => const OrgChartScreen()),
+          //   ),
+          // ),
+          // _buildSettingItem(
+          //   title: 'الهيكل التنظيمي للمستخدمين',
+          //   subtitle: 'عرض هيكل المستخدمين حسب الأدوار',
+          //   icon: Icons.people_outline,
+          //   onTap: () => Navigator.push(
+          //     context,
+          //     MaterialPageRoute(builder: (_) => const UserOrgChartScreen()),
+          //   ),
+          // ),
           const SizedBox(height: 20),
 
           // القسم الثاني: عمليات إدارية
           _buildSectionHeader('عمليات إدارية'),
-          _buildSettingItem(
-            title: 'إدارة حظر المستخدمين',
-            subtitle: 'حظر وإلغاء حظر المستخدمين',
-            icon: Icons.block,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const UserBlockingScreen()),
-            ),
-          ),
-          _buildSettingItem(
-            title: 'تصدير النسخة الاحتياطية',
-            subtitle: 'تصدير بيانات التطبيق (JSON)',
-            icon: Icons.cloud_download_outlined,
-            onTap: () => _runBackup(context),
-          ),
+          // _buildSettingItem(
+          //   title: 'إدارة حظر المستخدمين',
+          //   subtitle: 'حظر وإلغاء حظر المستخدمين',
+          //   icon: Icons.block,
+          //   onTap: () => Navigator.push(
+          //     context,
+          //     MaterialPageRoute(builder: (_) => const UserBlockingScreen()),
+          //   ),
+          // ),
+          // _buildSettingItem(
+          //   title: 'تصدير النسخة الاحتياطية',
+          //   subtitle: 'تصدير بيانات التطبيق (JSON)',
+          //   icon: Icons.cloud_download_outlined,
+          //   onTap: () => _runBackup(context),
+          // ),
           _buildSettingItem(
             title: 'تقرير شامل',
             subtitle: 'إنشاء تقرير أداء لكل المتدربين (PDF)',
             icon: Icons.picture_as_pdf_outlined,
             onTap: () => generateAllTraineesReport(context),
           ),
-          _buildSettingItem(
-            title: 'التحكم في التطبيق',
-            subtitle: 'إيقاف التشغيل، الصيانة، والتحديثات',
-            icon: Icons.settings_applications_outlined,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const Scaffold(body: AdminAppControlPanel()),
-              ),
-            ),
-          ),
 
+          // _buildSettingItem(
+          //   title: 'التحكم في التطبيق',
+          //   subtitle: 'إيقاف التشغيل، الصيانة، والتحديثات',
+          //   icon: Icons.settings_applications_outlined,
+          //   onTap: () => Navigator.push(
+          //     context,
+          //     MaterialPageRoute(
+          //       builder: (_) => const Scaffold(body: AdminAppControlPanel()),
+          //     ),
+          //   ),
+          // ),
           const SizedBox(height: 20),
 
           // القسم الثالث: حول التطبيق (الجديد)

@@ -656,7 +656,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
       padding: const EdgeInsets.all(16.0),
       child: Card(
         elevation: 4,
-        color: const Color(0xFF1E293B), // لون داكن للبطاقة
+        color: const Color(0xFF1E293B),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -667,11 +667,16 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                 children: [
                   const Icon(Icons.auto_awesome, color: Color(0xFF3F51B5)),
                   const SizedBox(width: 10),
-                  Text(
-                    l10n.aiPerformanceAnalysis,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleLarge?.copyWith(color: Colors.white),
+                  // التعديل هنا: استخدام Expanded لمنع تجاوز النص لحدود الشاشة
+                  Expanded(
+                    child: Text(
+                      l10n.aiPerformanceAnalysis,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleLarge?.copyWith(color: Colors.white),
+                      overflow: TextOverflow
+                          .ellipsis, // اختياري: يضيف نقاط إذا كان النص طويلاً جداً
+                    ),
                   ),
                 ],
               ),

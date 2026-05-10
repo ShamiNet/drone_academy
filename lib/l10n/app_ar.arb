@@ -252,6 +252,8 @@
     "signupFailed": "فشل إنشاء الحساب",
     "connectionError": "خطأ في الاتصال",
     "apiError": "خطأ في النظام",
+    "contactDeveloper": "تواصل مع المطور",
+    "permissions": "الصلاحيات",
     "trainingsLevel": "تدريبات المستوى {level}",
     "@trainingsLevel": { "placeholders": { "level": {} } },
     "trainingsAvailableLevel": "التدريبات المتاحة (حتى مستوى {level})",

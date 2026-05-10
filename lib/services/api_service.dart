@@ -575,17 +575,38 @@ class ApiService {
 
   Future<bool> updateUser(Map<String, dynamic> userData) async {
     try {
+      // التأكد من وجود الـ uid في البيانات المرسلة
+      if (!userData.containsKey('uid') && !userData.containsKey('id')) {
+        _logError("UPDATE_USER", "Missing UID in userData");
+        return false;
+      }
+
       final dataToSend = Map<String, dynamic>.from(userData);
+
+      // تجهيز بيانات الطلب (المالك/الآدمن)
       final requester = Map<String, dynamic>.from(currentUser ?? {});
       requester['uid'] = requester['uid'] ?? requester['id'];
+
+      // دمج البيانات
       dataToSend['requester'] = requester;
+      // التأكد من أن الـ uid موجود في الطبقة الأولى من الـ JSON كما يتوقع السيرفر
+      dataToSend['uid'] = userData['uid'] ?? userData['id'];
+
       final response = await http.post(
         Uri.parse('$baseUrl/users'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(dataToSend),
       );
-      if (response.statusCode != 200) _logError("UPDATE_USER", response.body);
-      return response.statusCode == 200;
+
+      if (response.statusCode != 200) {
+        _logError(
+          "UPDATE_USER",
+          "Server returned ${response.statusCode}: ${response.body}",
+        );
+        return false;
+      }
+
+      return true;
     } catch (e) {
       _logError("UPDATE_USER", e.toString());
       return false;
@@ -686,15 +707,39 @@ class ApiService {
 
   Future<List<dynamic>> fetchEquipment() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/equipment'));
+      final response = await http.get(
+        Uri.parse('$baseUrl/equipment'), // تأكد أن baseUrl ينتهي بـ /api
+      );
+
       if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
+        return json.decode(response.body);
+      } else {
+        throw Exception('فشل في جلب بيانات المعدات: ${response.statusCode}');
       }
-      _logError("FETCH_EQUIPMENT", "Status: ${response.statusCode}");
-      return [];
     } catch (e) {
-      _logError("FETCH_EQUIPMENT", e.toString());
-      return [];
+      print("FETCH_EQUIPMENT_ERROR: $e");
+      throw Exception('تعذر الاتصال بالخادم لجلب المعدات');
+    }
+  }
+
+  // ===========================================================================
+  // 👑 مسار الأونر الشامل (Owner)
+  // ===========================================================================
+
+  /// جلب ملخص النظام الشامل (للمالك)
+  Future<Map<String, dynamic>> fetchOwnerSummary() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/owner/system-summary'),
+      );
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      }
+      _logError("FETCH_OWNER_SUMMARY", "Status: ${response.statusCode}");
+      return {};
+    } catch (e) {
+      _logError("FETCH_OWNER_SUMMARY", e.toString());
+      return {};
     }
   }
 
@@ -2240,14 +2285,15 @@ class ApiService {
   }
 
   /// ⚡ مسح كل الذاكرة المؤقتة (للإدمنز فقط أو عند الحاجة)
-  void clearAllCache() {
+  /// ⚡ مسح كل الذاكرة المؤقتة (للإدمنز فقط أو عند الحاجة)
+  Future<void> clearAllCache() async {
     _memoryCache.clear();
-    SharedPreferences.getInstance().then((prefs) {
-      final keys = prefs.getKeys().where((k) => k.startsWith('CACHE_'));
-      for (final key in keys) {
-        prefs.remove(key);
-      }
-    });
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys().where((k) => k.startsWith('CACHE_')).toList();
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
+    _log("CACHE_SYSTEM", "تم مسح جميع بيانات الكاش بنجاح");
   }
 
   // ===========================================================================

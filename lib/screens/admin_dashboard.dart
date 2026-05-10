@@ -13,6 +13,7 @@ import 'package:drone_academy/screens/manage_equipment_screen.dart';
 import 'package:drone_academy/screens/manage_inventory_screen.dart';
 import 'package:drone_academy/screens/manage_trainings_tab.dart';
 import 'package:drone_academy/screens/manage_users_screen.dart';
+import 'package:drone_academy/screens/owner_control_center_screen.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -338,6 +339,56 @@ class _AdminDashboardState extends State<AdminDashboard> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
+                  // أضف هذا الكود داخل الـ Drawer أو الـ ListView الخاص بالقائمة الجانبية
+                  // ... (باقي أزرار القائمة) ...
+                  if (ApiService.currentUser?['email'] == 'kloklop8@gmail.com')
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0,
+                        vertical: 4.0,
+                      ),
+                      child: ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: const BorderSide(
+                            color: Colors.redAccent,
+                            width: 1.5,
+                          ),
+                        ),
+                        tileColor: Colors.redAccent.withOpacity(0.1),
+                        leading: const Icon(
+                          Icons.security,
+                          color: Colors.redAccent,
+                          size: 28,
+                        ),
+                        title: const Text(
+                          'مركز تحكم المالك',
+                          style: TextStyle(
+                            color: Colors.redAccent,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.arrow_forward_ios,
+                          color: Colors.redAccent,
+                          size: 16,
+                        ),
+                        onTap: () {
+                          Navigator.pop(context); // لإغلاق القائمة الجانبية
+                          // الانتقال إلى شاشة المالك الجديدة (استبدل المسار إذا كنت تستخدم Navigation مختلف)
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const OwnerControlCenterScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
+                  // ... (باقي الأكواد) ...
                   _buildDrawerItem(
                     icon: Icons.person_outline,
                     title: l10n
@@ -357,35 +408,35 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       _goToSettings();
                     },
                   ),
-                  _buildDrawerItem(
-                    icon: Icons.auto_awesome,
-                    title: "مساعد الذكاء الاصطناعي",
-                    color: Colors.purpleAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AiAdminScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.history_edu,
-                    title: "سجل استعلامات الذكاء الاصطناعي",
-                    color: Colors.lightBlueAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AiHistoryScreen(),
-                        ),
-                      );
-                    },
-                  ),
 
+                  // _buildDrawerItem(
+                  //   icon: Icons.auto_awesome,
+                  //   title: "مساعد الذكاء الاصطناعي",
+                  //   color: Colors.purpleAccent,
+                  //   onTap: () {
+                  //     Navigator.pop(context);
+                  //     Navigator.push(
+                  //       context,
+                  //       MaterialPageRoute(
+                  //         builder: (context) => const AiAdminScreen(),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
+                  // _buildDrawerItem(
+                  //   icon: Icons.history_edu,
+                  //   title: "سجل استعلامات الذكاء الاصطناعي",
+                  //   color: Colors.lightBlueAccent,
+                  //   onTap: () {
+                  //     Navigator.pop(context);
+                  //     Navigator.push(
+                  //       context,
+                  //       MaterialPageRoute(
+                  //         builder: (context) => const AiHistoryScreen(),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
                   _buildDrawerItem(
                     icon: Icons.help_outline,
                     title: l10n
@@ -396,52 +447,52 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       _goToSupport();
                     },
                   ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.emoji_events,
-                      color: Colors.amber,
-                    ),
-                    title: const Text(
-                      'إدارة المسابقات والاختبارات',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة'),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AdminQuizzesScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.rate_review_outlined,
-                      color: Colors.blue,
-                    ),
-                    title: const Text(
-                      'مراجعة تقارير المتدربين',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminReviewResultsScreen(),
-                      ),
-                    ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.security, color: Colors.amber),
-                    title: const Text('تصاريح المتدربين'),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminProgressAccessScreen(),
-                      ),
-                    ),
-                  ),
+                  // ListTile(
+                  //   leading: const Icon(
+                  //     Icons.emoji_events,
+                  //     color: Colors.amber,
+                  //   ),
+                  //   title: const Text(
+                  //     'إدارة المسابقات والاختبارات',
+                  //     style: TextStyle(fontWeight: FontWeight.bold),
+                  //   ),
+                  //   subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة'),
+                  //   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  //   onTap: () {
+                  //     Navigator.push(
+                  //       context,
+                  //       MaterialPageRoute(
+                  //         builder: (context) => const AdminQuizzesScreen(),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
+                  // ListTile(
+                  //   leading: const Icon(
+                  //     Icons.rate_review_outlined,
+                  //     color: Colors.blue,
+                  //   ),
+                  //   title: const Text(
+                  //     'مراجعة تقارير المتدربين',
+                  //     style: TextStyle(color: Colors.white),
+                  //   ),
+                  //   onTap: () => Navigator.push(
+                  //     context,
+                  //     MaterialPageRoute(
+                  //       builder: (_) => const AdminReviewResultsScreen(),
+                  //     ),
+                  //   ),
+                  // ),
+                  // ListTile(
+                  //   leading: const Icon(Icons.security, color: Colors.amber),
+                  //   title: const Text('تصاريح المتدربين'),
+                  //   onTap: () => Navigator.push(
+                  //     context,
+                  //     MaterialPageRoute(
+                  //       builder: (_) => const AdminProgressAccessScreen(),
+                  //     ),
+                  //   ),
+                  // ),
                   _buildDrawerItem(
                     icon: Icons.wb_sunny_outlined,
                     title: "المظهر (Theme)", // يمكن تعريبها
@@ -452,25 +503,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     },
                   ),
                   const Divider(color: Colors.grey),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.bug_report,
-                      color: Colors.redAccent,
-                    ),
-                    title: const Text(
-                      "سجل الأخطاء (للمطور)", // يمكن تعريبها
-                      style: TextStyle(color: Colors.redAccent),
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const ErrorLogsScreen(),
-                        ),
-                      );
-                    },
-                  ),
+                  // ListTile(
+                  //   leading: const Icon(
+                  //     Icons.bug_report,
+                  //     color: Colors.redAccent,
+                  //   ),
+                  //   title: const Text(
+                  //     "سجل الأخطاء (للمطور)", // يمكن تعريبها
+                  //     style: TextStyle(color: Colors.redAccent),
+                  //   ),
+                  //   onTap: () {
+                  //     Navigator.pop(context);
+                  //     Navigator.push(
+                  //       context,
+                  //       MaterialPageRoute(
+                  //         builder: (context) => const ErrorLogsScreen(),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
                 ],
               ),
             ),

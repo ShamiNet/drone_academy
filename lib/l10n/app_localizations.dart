@@ -160,11 +160,23 @@ abstract class AppLocalizations {
   /// **'Add New Node'**
   String get addNewNode;
 
+  /// No description provided for @permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get permissions;
+
   /// No description provided for @addSession.
   ///
   /// In en, this message translates to:
   /// **'Add Session'**
   String get addSession;
+
+  /// No description provided for @contactDeveloper.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Developer'**
+  String get contactDeveloper;
 
   /// No description provided for @addNewTraining.
   ///

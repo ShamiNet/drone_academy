@@ -676,7 +676,11 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    Row(
+                                    Wrap(
+                                      spacing:
+                                          6.0, // المسافة الأفقية بين العناصر
+                                      runSpacing:
+                                          4.0, // المسافة العمودية عند النزول لسطر جديد
                                       children: [
                                         if (unitType.isNotEmpty)
                                           InkWell(
@@ -691,9 +695,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                                     horizontal: 6,
                                                     vertical: 2,
                                                   ),
-                                              margin: const EdgeInsets.only(
-                                                right: 4,
-                                              ),
+                                              // تم إزالة margin من هنا لأن الـ Wrap يتكفل بالمسافات
                                               decoration: BoxDecoration(
                                                 color: _getUnitColor(unitType),
                                                 borderRadius:
@@ -760,9 +762,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                               vertical: 2,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: const Color(
-                                                0xFF2196F3,
-                                              ), // لون أزرق للقب
+                                              color: const Color(0xFF2196F3),
                                               borderRadius:
                                                   BorderRadius.circular(4),
                                             ),

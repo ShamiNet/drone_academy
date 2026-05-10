@@ -41,7 +41,6 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    PerformanceTracker.logTime('SPLASH_SCREEN_SHOWN');
     _loadAppVersion();
     _startTipRotation(); // بدء تغيير النصائح
     _checkLoginStatus();
@@ -75,15 +74,12 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkLoginStatus() async {
     // ⚡ تقليل التأخير من 4 ثواني إلى 2 ثانية فقط (اللحد الأدنى لعرض الـ Splash)
     await Future.delayed(const Duration(seconds: 2));
-    PerformanceTracker.logTime('SPLASH_DELAY_DONE');
 
     final isLoggedIn = await ApiService().tryAutoLogin();
-    PerformanceTracker.logTime('AUTO_LOGIN_CHECK_DONE');
 
     if (!mounted) return;
 
     if (isLoggedIn) {
-      PerformanceTracker.logTime('NAVIGATING_TO_HOME');
       // الكود الجديد ✅
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
@@ -97,7 +93,6 @@ class _SplashScreenState extends State<SplashScreen> {
         ),
       );
     } else {
-      PerformanceTracker.logTime('NAVIGATING_TO_LOGIN');
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );

@@ -1,8 +1,13 @@
 // lib/main.dart
 
 import 'dart:ui';
-
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:toastification/toastification.dart';
+
+// الاستيرادات الأساسية للخدمات والثيم
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/app_status_wrapper.dart';
 import 'package:drone_academy/screens/splash_screen.dart';
@@ -11,59 +16,45 @@ import 'package:drone_academy/services/language_service.dart';
 import 'package:drone_academy/services/notification_service.dart';
 import 'package:drone_academy/services/offline_sync_service.dart';
 import 'package:drone_academy/theme/app_theme.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:toastification/toastification.dart';
 
-// [تم الحذف] لا نحتاج استيراد هذا الملف إذا لم يكن موجوداً
-// import 'firebase_options.dart';
+// استيراد شاشات لوحة تحكم المالك الجديدة والحساسة
+import 'package:drone_academy/screens/owner_control_center_screen.dart';
+import 'package:drone_academy/screens/admin_app_control_panel.dart';
+import 'package:drone_academy/screens/error_logs_screen.dart';
+import 'package:drone_academy/screens/org_chart_screen.dart';
+import 'package:drone_academy/screens/user_org_chart_screen.dart';
+import 'package:drone_academy/screens/user_blocking_screen.dart';
+import 'package:drone_academy/screens/ai_admin_screen.dart';
+
+import 'package:drone_academy/screens/ai_history_screen.dart';
+import 'package:drone_academy/screens/admin_quizzes_screen.dart';
+import 'package:drone_academy/screens/admin_review_results_screen.dart';
+import 'package:drone_academy/screens/admin_progress_access_screen.dart';
+import 'package:drone_academy/screens/manage_competitions_tab.dart';
 
 // 📊 متغير عام لقياس الأداء
 class PerformanceTracker {
   static final DateTime appStartTime = DateTime.now();
-
-  static void logTime(String stage, {bool showFromStart = true}) {
-    final now = DateTime.now();
-    final elapsed = now.difference(appStartTime).inMilliseconds;
-    final stageMs = elapsed > 0 ? elapsed : 0;
-
-    debugPrint(
-      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
-      '⏱️  [$stage]\n'
-      '   وقت المرحلة من البداية: ${stageMs}ms (${(stageMs / 1000).toStringAsFixed(2)}s)\n'
-      '   الوقت الحالي: ${now.hour}:${now.minute}:${now.second}.${now.millisecond}\n'
-      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    );
-  }
 }
 
 void main() async {
-  PerformanceTracker.logTime('APP_START');
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ⚡ تهيئة Firebase (حرجة - يجب أن تنتظر)
+  // ⚡ تهيئة Firebase
   try {
     await Firebase.initializeApp();
-    PerformanceTracker.logTime('FIREBASE_INIT_DONE');
   } catch (e) {
     debugPrint("Firebase init error: $e");
   }
 
-  // ⚡ تفعيل المداومة في Firestore (استخدام الكاش المحلي)
+  // ⚡ تفعيل المداومة في Firestore
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
   );
-  PerformanceTracker.logTime('FIRESTORE_CACHE_ENABLED');
 
-  // 🔔 تهيئة الإشعارات (بدء غير متزامن في الخلفية)
-  // ملاحظة: لا ننتظر هنا لأنها قد تأخذ وقتاً وتؤخر بدء التطبيق
   NotificationService().initNotifications().ignore();
-  PerformanceTracker.logTime('NOTIFICATIONS_INIT_STARTED');
 
-  // --- معالجات الأخطاء ---
-
-  // 1️⃣ التقاط أخطاء Flutter (الشاشة الحمراء)
+  // التقاط أخطاء Flutter
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
     ApiService().logAppError(
@@ -72,7 +63,7 @@ void main() async {
     );
   };
 
-  // 2️⃣ التقاط الأخطاء غير المتزامنة
+  // التقاط الأخطاء غير المتزامنة
   PlatformDispatcher.instance.onError = (error, stack) {
     ApiService().logAppError(
       error: error.toString(),
@@ -81,12 +72,9 @@ void main() async {
     return true;
   };
 
-  // --- بدء التطبيق ---
-  PerformanceTracker.logTime('BEFORE_RUNAPP');
   runApp(const MyApp());
 }
 
-// تصدير نوع MyAppState ليُستخدم في language_selector
 typedef MyAppState = _MyAppState;
 
 class MyApp extends StatefulWidget {
@@ -98,7 +86,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Locale? _locale;
-  ThemeMode _themeMode = ThemeMode.system; // الوضع الافتراضي
+  ThemeMode _themeMode = ThemeMode.system;
 
   @override
   void initState() {
@@ -121,7 +109,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  // تحميل اللغة المحفوظة
   Future<void> _loadSavedLanguage() async {
     final savedLocale = await LanguageService.getSavedLocale();
     if (savedLocale != null && mounted) {
@@ -150,7 +137,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         title: 'Drone Academy',
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
-        themeMode: _themeMode, // استخدام المتغير
+        themeMode: _themeMode,
         locale: _locale,
         supportedLocales: const [Locale('en'), Locale('ar'), Locale('ru')],
         localizationsDelegates: const [
@@ -159,7 +146,28 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        // تمرير دوال اللغة والثيم إلى السبلاش مع لف التطبيق بفاحص الإصدار
+
+        // 🛡️ تعريف المسارات (Routes) لحل مشكلة عدم إيجاد الصفحات
+        routes: {
+          '/owner_control': (context) => const OwnerControlCenterScreen(),
+          '/admin_app_control': (context) => const AdminAppControlPanel(),
+          '/system_errors': (context) => const ErrorLogsScreen(),
+          '/org_chart': (context) => const OrgChartScreen(),
+          '/user_org_chart': (context) => const UserOrgChartScreen(),
+          '/user_blocking': (context) => const UserBlockingScreen(),
+          '/ai_admin_query': (context) => const AiAdminScreen(),
+          // 🆕 المسارات الجديدة المضافة للتو
+          '/ai_history': (context) => const AiHistoryScreen(),
+          '/admin_quizzes': (context) => const AdminQuizzesScreen(),
+          '/admin_review_results': (context) =>
+              const AdminReviewResultsScreen(),
+          '/admin_progress_access': (context) =>
+              const AdminProgressAccessScreen(),
+          // بما أن المسابقات عبارة عن Tab، قمنا بتغليفها بـ Scaffold لتعمل كصفحة مستقلة هنا
+          '/manage_competitions': (context) =>
+              const Scaffold(body: SafeArea(child: ManageCompetitionsTab())),
+        },
+
         home: AppStatusWrapper(
           child: SplashScreen(setLocale: setLocale, setThemeMode: setThemeMode),
         ),

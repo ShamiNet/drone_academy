@@ -45,7 +45,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    PerformanceTracker.logTime('HOME_SCREEN_INIT_START');
     // ✅ تفعيل مراقبة الحظر عند فتح الصفحة الرئيسية
     ApiService().startUserStatusMonitoring(context);
     _loadUserData();
@@ -60,19 +59,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadUserData() async {
-    PerformanceTracker.logTime('LOAD_USER_DATA_START');
-
     var user = ApiService.currentUser;
 
     if (user == null) {
-      PerformanceTracker.logTime('AUTO_LOGIN_ATTEMPTING');
       await _apiService.tryAutoLogin();
-      PerformanceTracker.logTime('AUTO_LOGIN_DONE');
       user = ApiService.currentUser;
     }
 
     if (user != null) {
-      PerformanceTracker.logTime('USER_FOUND_SETTING_STATE');
       if (mounted) {
         setState(() {
           _userName = user!['displayName'];
@@ -85,12 +79,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final uid = user['uid'] ?? user['id'];
       try {
-        PerformanceTracker.logTime('FETCH_FRESH_USER_START');
         final freshData = await _apiService.fetchUser(uid);
-        PerformanceTracker.logTime('FETCH_FRESH_USER_DONE');
 
         if (freshData != null && mounted) {
-          PerformanceTracker.logTime('UPDATE_UI_WITH_FRESH_DATA');
           setState(() {
             _userName = freshData['displayName'];
             _userRole = freshData['role'];
@@ -101,7 +92,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ApiService.currentUser = freshData;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('cached_user_data', json.encode(freshData));
-          PerformanceTracker.logTime('CACHE_FRESH_DATA_DONE');
         }
       } catch (e) {
         debugPrint("Failed to refresh user data: $e");
@@ -113,8 +103,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     }
-
-    PerformanceTracker.logTime('HOME_SCREEN_FULLY_LOADED');
   }
 
   // ⚡ Lazy load trainee screens and cache them
@@ -123,19 +111,15 @@ class _HomeScreenState extends State<HomeScreen> {
       late Widget screen;
       switch (tabIndex) {
         case 0:
-          PerformanceTracker.logTime('LOADING_TAB_TRAININGS');
           screen = const TraineeDashboard();
           break;
         case 1:
-          PerformanceTracker.logTime('LOADING_TAB_COMPETITIONS');
           screen = const TraineeCompetitionsScreen();
           break;
         case 2:
-          PerformanceTracker.logTime('LOADING_TAB_EQUIPMENT');
           screen = const EquipmentCheckoutScreen();
           break;
         case 3:
-          PerformanceTracker.logTime('LOADING_TAB_INVENTORY');
           screen = const InventoryScreen();
           break;
         default:

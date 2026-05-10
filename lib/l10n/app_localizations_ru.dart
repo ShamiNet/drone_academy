@@ -40,7 +40,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addNewNode => 'Добавить новый узел';
 
   @override
+  String get permissions => 'Разрешения';
+
+  @override
   String get addSession => 'Добавить сессию';
+
+  @override
+  String get contactDeveloper => 'Связаться с разработчиком';
 
   @override
   String get addNewTraining => 'Добавить новую тренировку';

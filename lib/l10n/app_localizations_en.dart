@@ -40,7 +40,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addNewNode => 'Add New Node';
 
   @override
+  String get permissions => 'Permissions';
+
+  @override
   String get addSession => 'Add Session';
+
+  @override
+  String get contactDeveloper => 'Contact Developer';
 
   @override
   String get addNewTraining => 'Add New Training';

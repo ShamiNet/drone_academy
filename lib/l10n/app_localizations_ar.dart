@@ -40,7 +40,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addNewNode => 'إضافة عنصر جديد';
 
   @override
+  String get permissions => 'الصلاحيات';
+
+  @override
   String get addSession => 'إضافة جلسة';
+
+  @override
+  String get contactDeveloper => 'تواصل مع المطور';
 
   @override
   String get addNewTraining => 'إضافة تدريب جديد';
