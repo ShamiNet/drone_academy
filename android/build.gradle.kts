@@ -30,3 +30,23 @@ plugins {
   id("com.google.gms.google-services") version "4.4.3" apply false
 
 }
+// أضف هذا الجزء في نهاية الملف تماماً
+// أضف هذا الجزء في نهاية الملف بدلاً من الكود السابق
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        val android = project.extensions.getByName("android")
+        try {
+            // استخدام الـ Reflection لتعيين الـ namespace للمكتبات التي تفتقر إليه
+            val getNamespace = android.javaClass.getMethod("getNamespace")
+            val setNamespace = android.javaClass.getMethod("setNamespace", String::class.java)
+            
+            if (getNamespace.invoke(android) == null) {
+                // تعيين اسم حزمة افتراضي يعتمد على اسم المكتبة
+                val defaultNamespace = "com.${project.name.replace("-", "_")}"
+                setNamespace.invoke(android, defaultNamespace)
+            }
+        } catch (e: Exception) {
+            // تخطي في حال عدم التوافق
+        }
+    }
+}

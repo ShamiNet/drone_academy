@@ -60,6 +60,72 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
     return "❓ خطأ برمجي عام: يفضل نسخ الكود وتحليله.";
   }
 
+  // --- دالة إظهار نافذة تأكيد حذف جميع السجلات ---
+  Future<void> _showDeleteAllConfirmation(BuildContext context) async {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1E2230),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+            SizedBox(width: 8),
+            Text("تأكيد الحذف", style: TextStyle(color: Colors.white)),
+          ],
+        ),
+        content: const Text(
+          "هل أنت متأكد أنك تريد حذف جميع سجلات الأخطاء نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
+          style: TextStyle(color: Colors.grey),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("إلغاء", style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(context); // إغلاق النافذة
+              final ApiService apiService = ApiService();
+
+              try {
+                // استدعاء دالة الحذف الشامل من السيرفر
+                await apiService.deleteAllErrorLogs();
+
+                // تحديث الواجهة بعد الحذف
+                await _onRefresh();
+
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("تم حذف جميع السجلات بنجاح"),
+                      backgroundColor: Colors.green,
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text("فشل الحذف: $e"),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text("حذف الكل"),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ApiService apiService = ApiService();
@@ -77,6 +143,7 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
+            tooltip: "تحديث السجل",
             onPressed: _onRefresh,
           ),
           IconButton(
@@ -87,6 +154,12 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                 "هذا اختبار للنظام! خطأ تجريبي تم توليده يدوياً.",
               );
             },
+          ),
+          // 🟢 الزر الجديد: لحذف جميع السجلات
+          IconButton(
+            icon: const Icon(Icons.delete_sweep, color: Colors.redAccent),
+            tooltip: "مسح كل الأخطاء",
+            onPressed: () => _showDeleteAllConfirmation(context),
           ),
         ],
       ),
@@ -114,7 +187,7 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
               return const Center(
                 child: Text(
                   "النظام سليم! لا توجد أخطاء مسجلة.",
-                  style: TextStyle(color: Colors.green),
+                  style: TextStyle(color: Colors.green, fontSize: 16),
                 ),
               );
             }
@@ -124,7 +197,6 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
               itemCount: errors.length,
               itemBuilder: (context, index) {
                 final errorLog = errors[index];
-                // الحصول على المعرف للحذف (مهم جداً للـ Dismissible)
                 final String logId = errorLog['id'] ?? UniqueKey().toString();
 
                 DateTime date;
@@ -141,22 +213,16 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                 final String errorMsg = errorLog['error'] ?? 'Unknown Error';
                 final String explanation = _getSimpleExplanation(errorMsg);
 
-                // 🟢 التغيير هنا: استخدام Dismissible للسحب للحذف
                 return Dismissible(
-                  key: Key(logId), // مفتاح فريد للعنصر
-                  direction: DismissDirection
-                      .endToStart, // السحب من اليمين لليسار (أو العكس حسب اللغة)
-                  // خلفية الحذف (لون أحمر وأيقونة سلة المهملات)
+                  key: Key(logId),
+                  direction: DismissDirection.endToStart,
                   background: Container(
-                    margin: const EdgeInsets.only(
-                      bottom: 16,
-                    ), // نفس مارجن الكارد
+                    margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
                       color: Colors.red.shade900,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    alignment:
-                        AlignmentDirectional.centerEnd, // محاذاة الأيقونة للطرف
+                    alignment: AlignmentDirectional.centerEnd,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -173,8 +239,6 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                       ],
                     ),
                   ),
-
-                  // ماذا يحدث عند السحب
                   onDismissed: (direction) {
                     apiService.deleteErrorLog(logId);
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -184,8 +248,6 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                       ),
                     );
                   },
-
-                  // العنصر الأساسي (الكارد)
                   child: Card(
                     color: const Color(0xFF1E2230),
                     margin: const EdgeInsets.only(bottom: 16),
@@ -309,7 +371,6 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                                   );
                                 },
                               ),
-                              // 🟢 تم حذف زر الحذف القديم من هنا
                             ],
                           ),
                         ),

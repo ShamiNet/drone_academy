@@ -1,3 +1,4 @@
+import 'dart:async'; // 🟢 تمت الإضافة للتعامل مع المؤقت الزمني
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 
@@ -199,6 +200,10 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
   final Map<int, dynamic> _answers = {};
   bool _isSubmitting = false;
 
+  // ⏱️ 🟢 متغيرات المؤقت الزمني الجديدة
+  Timer? _timer;
+  int _remainingSeconds = 0;
+
   final Color bgDark = const Color(0xFF0F172A);
   final Color cardDark = const Color(0xFF1E293B);
   final Color accentColor = const Color(0xFF38BDF8);
@@ -207,6 +212,67 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
   void initState() {
     super.initState();
     _questions = widget.quiz['questions'] ?? [];
+
+    // ⏱️ 🟢 إعداد وقت الاختبار (الافتراضي 10 دقائق إذا لم يتم تحديده من الإدارة)
+    int durationMinutes = widget.quiz['durationMinutes'] ?? 10;
+    _remainingSeconds = durationMinutes * 60;
+    _startTimer();
+  }
+
+  // ⏱️ 🟢 دالة تشغيل المؤقت
+  void _startTimer() {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_remainingSeconds > 0) {
+        setState(() {
+          _remainingSeconds--;
+        });
+      } else {
+        _timer?.cancel();
+        _showTimeUpDialogAndSubmit(); // الوقت انتهى!
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel(); // ⏱️ 🟢 إيقاف المؤقت عند الخروج من الشاشة
+    super.dispose();
+  }
+
+  // ⏱️ 🟢 تنسيق الوقت ليظهر هكذا 09:59
+  String get _formattedTime {
+    int m = _remainingSeconds ~/ 60;
+    int s = _remainingSeconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  // ⏱️ 🟢 دالة سحب الورقة إجبارياً
+  void _showTimeUpDialogAndSubmit() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: cardDark,
+        title: const Text(
+          'انتهى الوقت!',
+          style: TextStyle(color: Colors.redAccent),
+        ),
+        content: const Text(
+          'تم سحب ورقة الاختبار تلقائياً وسيتم إرسال إجاباتك الحالية للتقييم.',
+          style: TextStyle(color: Colors.white),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _submitQuiz();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: accentColor),
+            child: const Text('حسناً', style: TextStyle(color: Colors.black)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _nextQuestion() {
@@ -282,6 +348,49 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
         elevation: 0,
         backgroundColor: bgDark,
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          // ⏱️ 🟢 عرض المؤقت في الشريط العلوي
+          Center(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _remainingSeconds < 60
+                    ? Colors.red.withOpacity(0.2)
+                    : Colors.white10,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: _remainingSeconds < 60
+                      ? Colors.redAccent
+                      : Colors.white24,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.timer,
+                    size: 16,
+                    color: _remainingSeconds < 60
+                        ? Colors.redAccent
+                        : Colors.white,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _formattedTime,
+                    style: TextStyle(
+                      color: _remainingSeconds < 60
+                          ? Colors.redAccent
+                          : Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      fontFamily: 'Courier', // خط مناسب للأرقام
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
           child: LinearProgressIndicator(
@@ -502,6 +611,9 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
 
   Future<void> _submitQuiz() async {
     setState(() => _isSubmitting = true);
+    _timer
+        ?.cancel(); // ⏱️ 🟢 إيقاف المؤقت عند بدء عملية الإرسال لتجنب تشغيله مرتين
+
     try {
       final List<dynamic> finalAnswers = [];
       for (int i = 0; i < _questions.length; i++) {

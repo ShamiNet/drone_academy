@@ -9,6 +9,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart'; // ضروري للـ Navigator و Scaffold
 import 'package:drone_academy/models/ai_query_history.dart';
 import 'package:drone_academy/services/offline_outbox_service.dart';
+import 'package:drone_academy/models/offline_request.dart';
+import 'package:drone_academy/services/isar_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 // ⚡ نظام تخزين مؤقت مع وقت انتهاء الصلاحية
 class CachedData {
@@ -111,6 +114,76 @@ class ApiService {
     }
   }
 
+  /// هذه هي الدالة التي ستقوم باستدعائها عند ضغط زر "حفظ التقييم"
+  Future<void> submitEvaluation(Map<String, dynamic> evaluationData) async {
+    // 1. فحص حالة الاتصال بالإنترنت
+    var connectivityResult = await (Connectivity().checkConnectivity());
+    bool hasInternet = connectivityResult != ConnectivityResult.none;
+
+    if (hasInternet) {
+      try {
+        // 2. إذا وجد إنترنت: أرسل البيانات مباشرة للسيرفر
+        final response = await http.post(
+          Uri.parse('$baseUrl/save-evaluation'),
+          body: jsonEncode(evaluationData),
+          headers: {"Content-Type": "application/json"},
+        );
+
+        if (response.statusCode != 200) {
+          throw Exception("فشل الإرسال للسيرفر");
+        }
+        print("تم الإرسال للسيرفر بنجاح");
+      } catch (e) {
+        // إذا فشل الإرسال رغم وجود إنترنت (مثلاً السيرفر متوقف)، احفظها محلياً كخطة احتياطية
+        await _saveToOfflineQueue(evaluationData);
+      }
+    } else {
+      // 3. إذا لم يوجد إنترنت: احفظ البيانات في Isar فوراً
+      await _saveToOfflineQueue(evaluationData);
+    }
+  }
+
+  // دالة مساعدة للحفظ في Isar
+  Future<void> _saveToOfflineQueue(Map<String, dynamic> data) async {
+    final request = OfflineRequest()
+      ..endpoint = '/save-evaluation'
+      ..jsonData = jsonEncode(data)
+      ..createdAt = DateTime.now();
+
+    // الحفظ في قاعدة بيانات Isar التي قمنا بتجهيزها في الخطوات السابقة
+    await IsarService().isar.writeTxn(() async {
+      await IsarService().isar.offlineRequests.put(request);
+    });
+
+    print("تم حفظ التقييم محلياً (Offline)");
+  }
+
+  // داخل ملف api_service.dart
+  // دالة حذف جميع أخطاء النظام
+  // دالة حذف جميع أخطاء النظام (مع تتبع الأخطاء)
+  Future<void> deleteAllErrorLogs() async {
+    print("=== 🚀 [التطبيق] بدء عملية حذف السجلات الشاملة ===");
+    try {
+      // تأكد من أن baseUrl هو رابط السيرفر الصحيح
+      final url = Uri.parse('$baseUrl/system_errors_all');
+      print("- [التطبيق] الرابط المستهدف: $url");
+
+      final response = await http.delete(url);
+
+      print("- [التطبيق] حالة الاستجابة (StatusCode): ${response.statusCode}");
+      print("- [التطبيق] محتوى الاستجابة (Body): ${response.body}");
+
+      if (response.statusCode != 200) {
+        throw Exception(
+          'فشل في حذف السجلات: كود الخطأ ${response.statusCode}\nالرسالة: ${response.body}',
+        );
+      }
+      print("=== ✅ [التطبيق] انتهت العملية بنجاح ===");
+    } catch (e) {
+      print("- [التطبيق] ❌ حدث خطأ أثناء الاتصال أو الحذف: $e");
+      throw Exception('خطأ أثناء محاولة الحذف: $e');
+    }
+  }
   // نظام مراقبة حالة المستخدم (الحظر)
   // ===========================================================================
 

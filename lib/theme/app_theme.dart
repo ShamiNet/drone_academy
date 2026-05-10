@@ -12,7 +12,7 @@ class AppTheme {
     brightness: Brightness.light,
     primaryColor: primaryColor,
     scaffoldBackgroundColor: lightBackgroundColor,
-    fontFamily: 'Cairo', // تطبيق الخط على كل التطبيق
+    fontFamily: 'Cairo', // 🟢 تم تطبيق خط كايرو ليكون الخط الافتراضي للتطبيق
     appBarTheme: const AppBarTheme(
       backgroundColor: primaryColor,
       foregroundColor: Colors.white, // لون النصوص والأيقونات في الشريط العلوي
@@ -36,7 +36,7 @@ class AppTheme {
     brightness: Brightness.dark,
     primaryColor: primaryColor,
     scaffoldBackgroundColor: darkBackgroundColor,
-    fontFamily: 'Cairo',
+    fontFamily: 'Cairo', // 🟢 تم تطبيق خط كايرو في الوضع الليلي أيضاً
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.black, // شريط علوي أسود في الوضع الليلي
       foregroundColor: Colors.white,

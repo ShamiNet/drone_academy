@@ -1,6 +1,8 @@
 // lib/main.dart
 
 import 'dart:ui';
+import 'package:drone_academy/services/isar_service.dart';
+import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -71,6 +73,8 @@ void main() async {
     );
     return true;
   };
+  // تهيئة Isar
+  await IsarService().init();
 
   runApp(const MyApp());
 }
@@ -135,8 +139,31 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     return ToastificationWrapper(
       child: MaterialApp(
         title: 'Drone Academy',
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
+        theme: FlexThemeData.light(
+          scheme: FlexScheme.blueWhale, // لون أزرق تقني عميق
+          surfaceMode: FlexSurfaceMode.highSurfaceLowScaffold,
+          blendLevel: 7,
+          subThemesData: const FlexSubThemesData(
+            blendOnLevel: 10,
+            useM2StyleDividerInM3: true,
+            alignedDropdown: true,
+            useInputDecoratorThemeInDialogs: true,
+          ),
+          visualDensity: FlexColorScheme.comfortablePlatformDensity,
+          useMaterial3: true,
+          swapColors: true,
+        ),
+        darkTheme: FlexThemeData.dark(
+          scheme: FlexScheme.blueWhale,
+          surfaceMode: FlexSurfaceMode.highSurfaceLowScaffold,
+          blendLevel: 13,
+          subThemesData: const FlexSubThemesData(
+            blendOnLevel: 20,
+            useM2StyleDividerInM3: true,
+          ),
+          visualDensity: FlexColorScheme.comfortablePlatformDensity,
+          useMaterial3: true,
+        ),
         themeMode: _themeMode,
         locale: _locale,
         supportedLocales: const [Locale('en'), Locale('ar'), Locale('ru')],
