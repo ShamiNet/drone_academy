@@ -57,6 +57,14 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
     final l10n = AppLocalizations.of(context)!;
     const bgColor = Color(0xFF111318);
 
+    // 🛡️ استخراج الصلاحيات من بيانات المستخدم الحالي
+    final userData = ApiService.currentUser ?? {};
+    final permissions = userData['permissions'] as Map<String, dynamic>? ?? {};
+
+    // نفترض أن الصلاحية مفعلة افتراضياً (true) ما لم يتم إيقافها من لوحة التحكم (false)
+    final bool canViewQuizzes = permissions['canViewQuizzes'] ?? true;
+    final bool canViewProgress = permissions['canViewProgress'] ?? true;
+
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
@@ -68,28 +76,43 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
         centerTitle: true,
         automaticallyImplyLeading: false,
         actions: [
+          // زر التحديث (متاح دائماً)
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _onRefresh,
           ),
-          IconButton(
-            icon: const Icon(Icons.person_outlined, color: Colors.white),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => TraineeQuizzesScreen(
-                    // استدعاء المتغير بشكل صحيح من الـ ApiService مع حماية من القيم الفارغة
-                    traineeUid:
-                        ApiService.currentUser?['uid'] ??
-                        ApiService.currentUser?['id'] ??
-                        '',
-                    currentLevel: ApiService.currentUser?['level'] ?? 1,
+
+          // زر سجل التدريبات (يظهر فقط إذا كانت الصلاحية true)
+          if (canViewProgress)
+            IconButton(
+              icon: const Icon(Icons.trending_up, color: Colors.greenAccent),
+              tooltip: 'سجل التدريبات',
+              onPressed: () {
+                // التأكد من وجود مسار '/my_progress' في main.dart
+                Navigator.pushNamed(context, '/my_progress');
+              },
+            ),
+
+          // زر الاختبارات النظرية (يظهر فقط إذا كانت الصلاحية true)
+          if (canViewQuizzes)
+            IconButton(
+              icon: const Icon(Icons.quiz, color: Colors.orangeAccent),
+              tooltip: 'الاختبارات النظرية',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => TraineeQuizzesScreen(
+                      traineeUid:
+                          ApiService.currentUser?['uid'] ??
+                          ApiService.currentUser?['id'] ??
+                          '',
+                      currentLevel: ApiService.currentUser?['level'] ?? 1,
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
         ],
       ),
       body: RefreshIndicator(

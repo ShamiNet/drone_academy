@@ -254,19 +254,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          if (_userRole == 'trainee')
-            IconButton(
-              tooltip: l10n.myProgress,
-              icon: const Icon(Icons.bar_chart),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const MyProgressScreen(),
-                  ),
-                );
-              },
-            ),
+          // if (_userRole == 'trainee')
+          //   IconButton(
+          //     tooltip: l10n.myProgress,
+          //     icon: const Icon(Icons.bar_chart),
+          //     onPressed: () {
+          //       Navigator.push(
+          //         context,
+          //         MaterialPageRoute(
+          //           builder: (context) => const MyProgressScreen(),
+          //         ),
+          //       );
+          //     },
+          //   ),
         ],
       ),
       body: _buildBody(l10n),

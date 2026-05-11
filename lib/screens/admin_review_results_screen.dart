@@ -14,10 +14,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
   bool _isLoading = true;
   List<dynamic> _results = [];
 
-  // ✅ متحكم نص ملاحظات المصحح
   final TextEditingController _feedbackController = TextEditingController();
+  final Map<int, TextEditingController> _scoreControllers = {};
 
-  // الهوية اللونية التكتيكية الداكنة
   final Color bgDark = const Color(0xFF0F172A);
   final Color cardDark = const Color(0xFF1E293B);
   final Color accentColor = const Color(0xFF38BDF8);
@@ -33,6 +32,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
   @override
   void dispose() {
     _feedbackController.dispose();
+    for (var controller in _scoreControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -55,8 +57,132 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: isError ? errorColor : successColor,
+        behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  void _confirmDeleteAll() {
+    if (_results.isEmpty) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cardDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: errorColor, size: 28),
+            const SizedBox(width: 10),
+            Text(
+              'تحذير أمني',
+              style: TextStyle(color: errorColor, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        content: const Text(
+          'هل أنت متأكد من رغبتك في مسح كامل سجل نتائج المتدربين؟\nلا يمكن التراجع عن هذا الإجراء وسيتم حذف جميع البيانات بشكل نهائي.',
+          style: TextStyle(color: Colors.white, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: errorColor),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              setState(() => _isLoading = true);
+              bool success = await ApiService().deleteAllQuizResults();
+              if (success) {
+                _showSnackBar('تم مسح قاعدة بيانات النتائج بالكامل');
+                _loadAllResults();
+              } else {
+                _showSnackBar('حدث خطأ أثناء المسح الشامل', isError: true);
+                setState(() => _isLoading = false);
+              }
+            },
+            child: const Text(
+              'نعم، امسح السجل',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool> _confirmDeleteSingleResult(Map<String, dynamic> result) async {
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cardDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Text(
+          'حذف تقرير المتدرب',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: Text(
+          'هل تريد حذف نتيجة المتدرب: ${result['traineeName']}؟',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: errorColor),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'حذف التقرير',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      bool success = await ApiService().deleteQuizResult(result['id']);
+      if (success) {
+        _showSnackBar('تم حذف التقرير بنجاح');
+        return true;
+      } else {
+        _showSnackBar('تعذر حذف التقرير، حاول مجدداً', isError: true);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  // ✅ حساب "علامة الأتمتة" الصافية ديناميكياً لتجنب التراكم الخاطئ للدرجات
+  int _getAutoGradedScore(Map<String, dynamic> result) {
+    int score = 0;
+    final quizData = result['quizData'];
+    if (quizData == null) return 0;
+
+    final questions = quizData['questions'] as List? ?? [];
+    final userAnswers = result['answers'] as List? ?? [];
+
+    for (int i = 0; i < questions.length; i++) {
+      if (i < userAnswers.length) {
+        final q = questions[i];
+        final uAns = userAnswers[i];
+        final correctIdx = q['correctOptionIndex'];
+        final points = q['points'] ?? 10;
+
+        // احتساب علامات الأسئلة المؤتمتة فقط (متعددة الخيارات)
+        if (uAns is int && correctIdx is int && uAns == correctIdx) {
+          score += (points as int);
+        }
+      }
+    }
+    return score;
   }
 
   @override
@@ -71,6 +197,17 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
         backgroundColor: bgDark,
         elevation: 0,
         centerTitle: true,
+        actions: [
+          if (_results.isNotEmpty)
+            IconButton(
+              icon: Icon(
+                Icons.delete_sweep,
+                color: errorColor.withOpacity(0.8),
+              ),
+              tooltip: 'مسح السجل بالكامل',
+              onPressed: _confirmDeleteAll,
+            ),
+        ],
       ),
       body: _isLoading
           ? Center(child: CircularProgressIndicator(color: accentColor))
@@ -112,91 +249,126 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
   Widget _buildResultReportCard(Map<String, dynamic> result) {
     int score = result['earnedScore'] ?? 0;
     int total = result['totalScore'] ?? 100;
-    double percent = (score / total) * 100;
+    double percent = total > 0 ? (score / total) * 100 : 0;
     bool isPassed = percent >= 50;
 
     String dateStr = 'وقت غير متوفر';
     if (result['date'] != null) {
-      DateTime dt = DateTime.parse(result['date']);
+      DateTime dt = DateTime.parse(result['date']).toLocal();
       dateStr = DateFormat('yyyy/MM/dd | hh:mm a').format(dt);
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: cardDark,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+    return Dismissible(
+      key: Key(result['id'] ?? UniqueKey().toString()),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (direction) async {
+        return await _confirmDeleteSingleResult(result);
+      },
+      onDismissed: (direction) {
+        setState(() {
+          _results.removeWhere((item) => item['id'] == result['id']);
+        });
+      },
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: errorColor.withOpacity(0.8),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: const Icon(Icons.delete_outline, color: Colors.white, size: 30),
       ),
-      child: InkWell(
-        onTap: () => _showDetailsModal(result),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: (isPassed ? successColor : errorColor).withOpacity(
-                    0.1,
-                  ),
-                  shape: BoxShape.circle,
-                  border: Border.all(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: cardDark,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withOpacity(0.05)),
+        ),
+        child: InkWell(
+          onTap: () {
+            var feedbackData = result['feedback'];
+            String finalFeedback = '';
+
+            if (feedbackData is String) {
+              finalFeedback = feedbackData;
+            } else if (feedbackData is List) {
+              if (feedbackData.isNotEmpty && feedbackData.first is String) {
+                finalFeedback = feedbackData.join('\n');
+              } else {
+                finalFeedback = '';
+              }
+            }
+
+            _feedbackController.text = finalFeedback;
+            _scoreControllers.clear();
+            _showDetailsModal(result);
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
                     color: (isPassed ? successColor : errorColor).withOpacity(
-                      0.3,
+                      0.1,
+                    ),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: (isPassed ? successColor : errorColor).withOpacity(
+                        0.3,
+                      ),
                     ),
                   ),
-                ),
-                child: Center(
-                  child: Text(
-                    '${percent.toInt()}%',
-                    style: TextStyle(
-                      color: isPassed ? successColor : errorColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      result['traineeName'] ?? 'متدرب غير معروف',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
+                  child: Center(
+                    child: Text(
+                      '${percent.toInt()}%',
+                      style: TextStyle(
+                        color: isPassed ? successColor : errorColor,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      result['quizTitle'] ??
-                          (result['quizData'] != null
-                              ? result['quizData']['title']
-                              : 'اختبار غير معروف'),
-                      style: TextStyle(color: accentColor, fontSize: 13),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      dateStr,
-                      style: const TextStyle(
-                        color: Colors.white38,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 14,
-                color: accentColor.withOpacity(0.5),
-              ),
-            ],
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        result['traineeName'] ?? 'متدرب غير معروف',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        result['quizTitle'] ??
+                            (result['quizData'] != null
+                                ? result['quizData']['title']
+                                : 'اختبار غير معروف'),
+                        style: TextStyle(color: accentColor, fontSize: 13),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        dateStr,
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.swipe_left, size: 18, color: Colors.white24),
+              ],
+            ),
           ),
         ),
       ),
@@ -206,8 +378,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
   void _showDetailsModal(Map<String, dynamic> result) {
     final quizData = result['quizData'];
     final questions = quizData != null ? quizData['questions'] as List : [];
-    final userAnswers =
-        (result['answers'] as List?) ?? []; // ✅ تأمين ضد القيم الفارغة
+    final userAnswers = (result['answers'] as List?) ?? [];
+
+    bool isSavingModal = false;
 
     showModalBottomSheet(
       context: context,
@@ -216,39 +389,46 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        maxChildSize: 0.95,
-        minChildSize: 0.6,
-        expand: false,
-        builder: (context, scrollController) => Column(
-          children: [
-            _buildModalHeader(result),
-            Expanded(
-              child: ListView.builder(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                itemCount: questions.length + 1,
-                itemBuilder: (context, index) {
-                  if (index < questions.length) {
-                    final q = questions[index];
-                    final uAns = userAnswers.length > index
-                        ? userAnswers[index]
-                        : null;
-                    final correctIdx = q['correctOptionIndex'];
-                    return _buildQuestionReviewBlock(
-                      index,
-                      q,
-                      uAns,
-                      correctIdx,
-                    );
-                  } else {
-                    return _buildAdminFeedbackSection();
-                  }
-                },
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => DraggableScrollableSheet(
+          initialChildSize: 0.9,
+          maxChildSize: 0.95,
+          minChildSize: 0.6,
+          expand: false,
+          builder: (context, scrollController) => Column(
+            children: [
+              _buildModalHeader(result),
+              Expanded(
+                child: ListView.builder(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  itemCount: questions.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index < questions.length) {
+                      final q = questions[index];
+                      final uAns = userAnswers.length > index
+                          ? userAnswers[index]
+                          : null;
+                      final correctIdx = q['correctOptionIndex'];
+                      return _buildQuestionReviewBlock(
+                        index,
+                        q,
+                        uAns,
+                        correctIdx,
+                        result,
+                      );
+                    } else {
+                      return _buildAdminFeedbackSection(
+                        result,
+                        isSavingModal,
+                        setModalState,
+                      );
+                    }
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -323,10 +503,22 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
     dynamic q,
     dynamic uAns,
     dynamic correctIdx,
+    Map<String, dynamic>
+    result, // نمرر الـ result لاستخراج العلامات اليدوية السابقة
   ) {
     bool isWritten = uAns is String;
     String questionText = q['questionText'] ?? 'بدون نص';
-    String? imageUrl = q['imageUrl']; // ✅ جلب رابط الصورة
+    String? imageUrl = q['imageUrl'];
+    int points = q['points'] ?? 10;
+
+    // ✅ جلب العلامات اليدوية السابقة من قاعدة البيانات لتهيئة الحقل
+    final manualScores = result['manualScores'] as Map<String, dynamic>? ?? {};
+
+    if (isWritten && !_scoreControllers.containsKey(index)) {
+      _scoreControllers[index] = TextEditingController(
+        text: manualScores[index.toString()]?.toString() ?? '0',
+      );
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
@@ -360,8 +552,6 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
               height: 1.4,
             ),
           ),
-
-          // ✅ إضافة عرض الصورة الاختيارية بنمط تكتيكي
           if (imageUrl != null && imageUrl.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -377,7 +567,6 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                 ),
               ),
             ),
-
           const SizedBox(height: 16),
           if (!isWritten) ...[
             ...List.generate(4, (optIdx) {
@@ -468,13 +657,58 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                const Text(
+                  'علامة السؤال:',
+                  style: TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 90,
+                  child: TextField(
+                    controller: _scoreControllers[index],
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: accentColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    decoration: InputDecoration(
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      suffixText: '/ $points',
+                      suffixStyle: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 12,
+                      ),
+                      fillColor: Colors.white.withOpacity(0.05),
+                      filled: true,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: Colors.white10),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: accentColor),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildAdminFeedbackSection() {
+  Widget _buildAdminFeedbackSection(
+    Map<String, dynamic> result,
+    bool isSavingModal,
+    StateSetter setModalState,
+  ) {
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(20),
@@ -501,11 +735,11 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
           ),
           const SizedBox(height: 15),
           TextField(
-            controller: _feedbackController, // ✅ ربط المتحكم لتفعيل الكتابة
+            controller: _feedbackController,
             maxLines: 3,
             style: const TextStyle(color: Colors.white),
             decoration: InputDecoration(
-              hintText: 'اكتب ملاحظاتك للمتدرب هنا...',
+              hintText: 'اكتب ملاحظاتك للمتدرب هنا لتظهر في نتيجته...',
               hintStyle: const TextStyle(color: Colors.white24),
               fillColor: bgDark,
               filled: true,
@@ -526,21 +760,79 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () {
-                if (_feedbackController.text.isNotEmpty) {
-                  _showSnackBar('تم حفظ التقييم والملاحظات بنجاح');
-                  // هنا يتم استدعاء دالة الحفظ للسيرفر مستقبلاً
-                } else {
-                  _showSnackBar('يرجى كتابة ملاحظة قبل الحفظ', isError: true);
-                }
-              },
-              child: const Text(
-                'حفظ التقييم النهائي',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              onPressed: isSavingModal
+                  ? null
+                  : () async {
+                      if (_feedbackController.text.trim().isEmpty) {
+                        _showSnackBar(
+                          'يرجى كتابة ملاحظة قبل الحفظ',
+                          isError: true,
+                        );
+                        return;
+                      }
+
+                      setModalState(() => isSavingModal = true);
+
+                      // ✅ 1. الاعتماد على علامة الأتمتة الصافية كعلامة أساسية
+                      int baseScore = _getAutoGradedScore(result);
+
+                      // ✅ 2. حساب علامة الأسئلة اليدوية وحفظ تفاصيلها
+                      int manualPoints = 0;
+                      Map<String, dynamic> manualScoresToSave = {};
+
+                      _scoreControllers.forEach((key, controller) {
+                        int val = int.tryParse(controller.text) ?? 0;
+                        manualPoints += val;
+                        manualScoresToSave[key.toString()] = val;
+                      });
+
+                      // ✅ 3. المجموع النهائي هو الآلي + اليدوي (بحيث لا يتراكم بشكل خاطئ)
+                      int finalScore = baseScore + manualPoints;
+
+                      // تأمين ضد الأخطاء: تأكد أن العلامة لا تتجاوز المجموع الكلي
+                      int totalScore = result['totalScore'] ?? 100;
+                      if (finalScore > totalScore) finalScore = totalScore;
+
+                      bool success = await ApiService().updateQuizResult(
+                        result['id'],
+                        finalScore,
+                        _feedbackController.text,
+                        manualScores:
+                            manualScoresToSave, // إرسال التفاصيل للسيرفر
+                      );
+
+                      setModalState(() => isSavingModal = false);
+
+                      if (success) {
+                        _showSnackBar(
+                          'تم اعتماد النتيجة النهائية: $finalScore بنجاح',
+                        );
+                        Navigator.pop(context);
+                        _loadAllResults();
+                      } else {
+                        _showSnackBar(
+                          'حدث خطأ أثناء حفظ التقييم',
+                          isError: true,
+                        );
+                      }
+                    },
+              child: isSavingModal
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        color: Colors.black,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text(
+                      'حفظ التقييم واعتماد النتيجة',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
             ),
           ),
         ],

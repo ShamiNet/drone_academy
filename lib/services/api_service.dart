@@ -184,6 +184,88 @@ class ApiService {
       throw Exception('خطأ أثناء محاولة الحذف: $e');
     }
   }
+
+  /// تحديث الصلاحيات بشكل جماعي (لواء محدد أو الجميع)
+  Future<Map<String, dynamic>> updateBulkPermissions({
+    required String targetType,
+    String? targetValue,
+    required bool includeAdmins,
+    required Map<String, bool> permissions,
+  }) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/admin/permissions/bulk'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "targetType": targetType, // 'brigade' أو 'all'
+          "targetValue": targetValue,
+          "includeAdmins": includeAdmins,
+          "permissions": permissions,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        throw Exception('فشل في تحديث الصلاحيات: ${response.body}');
+      }
+    } catch (e) {
+      print("UPDATE_BULK_PERMISSIONS_ERROR: $e");
+      throw Exception('تعذر الاتصال بالخادم لتحديث الصلاحيات');
+    }
+  }
+
+  /// تحديث نتيجة اختبار المتدرب بعد التصحيح اليدوي
+  /// تحديث نتيجة اختبار المتدرب بعد التصحيح اليدوي
+  Future<bool> updateQuizResult(
+    String resultId,
+    int newScore,
+    String feedback, {
+    Map<String, dynamic>? manualScores, // ✅ إضافة هذا المعامل
+  }) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/admin/quizzes/update-result/$resultId'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "earnedScore": newScore,
+          "feedback": feedback,
+          "manualScores": manualScores ?? {}, // ✅ إرسال العلامات اليدوية
+        }),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print("UPDATE_RESULT_ERROR: $e");
+      return false;
+    }
+  }
+
+  /// حذف نتيجة اختبار فردية
+  Future<bool> deleteQuizResult(String resultId) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/admin/quizzes/result/$resultId'),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print("DELETE_RESULT_ERROR: $e");
+      return false;
+    }
+  }
+
+  /// مسح سجل الاختبارات بالكامل
+  Future<bool> deleteAllQuizResults() async {
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/admin/quizzes/all-results'),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print("DELETE_ALL_RESULTS_ERROR: $e");
+      return false;
+    }
+  }
+
   // نظام مراقبة حالة المستخدم (الحظر)
   // ===========================================================================
 

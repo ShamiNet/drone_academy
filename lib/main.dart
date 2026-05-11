@@ -1,6 +1,8 @@
 // lib/main.dart
 
 import 'dart:ui';
+import 'package:drone_academy/screens/advanced_permissions_screen.dart';
+import 'package:drone_academy/screens/my_progress_screen.dart';
 import 'package:drone_academy/services/isar_service.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
@@ -193,6 +195,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           // بما أن المسابقات عبارة عن Tab، قمنا بتغليفها بـ Scaffold لتعمل كصفحة مستقلة هنا
           '/manage_competitions': (context) =>
               const Scaffold(body: SafeArea(child: ManageCompetitionsTab())),
+          '/advanced_permissions': (context) =>
+              const AdvancedPermissionsScreen(),
+          // 👇 أضف هذا السطر هنا
+          '/my_progress': (context) => const MyProgressScreen(),
         },
 
         home: AppStatusWrapper(

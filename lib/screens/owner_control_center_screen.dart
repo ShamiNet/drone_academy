@@ -142,6 +142,16 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                         Navigator.pushNamed(context, '/admin_review_results');
                       },
                     ),
+                    // 👇 تمت إضافة هذه البطاقة الجديدة هنا
+                    _buildFeatureCard(
+                      "التحكم بالصلاحيات",
+                      "إدارة أذونات الألوية",
+                      Icons.security_update_good,
+                      Colors.orange.shade700,
+                      () {
+                        Navigator.pushNamed(context, '/advanced_permissions');
+                      },
+                    ),
                     _buildFeatureCard(
                       "تصاريح المتدربين",
                       "صلاحيات الوصول",

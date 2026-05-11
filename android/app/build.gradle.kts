@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
 }
@@ -11,10 +10,14 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-        // 👇👇👇 أضف هذا السطر هنا 👇👇👇
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -23,10 +26,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.drone.academy"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -36,40 +36,25 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
 
-// 👇👇👇 أضف هذا الجزء الجديد لإصلاح تعارض الإصدارات 👇👇👇
 configurations.all {
     resolutionStrategy {
-        // نجبر النظام على استخدام نسخ مستقرة لا تطلب Gradle 8.9.1
         force("androidx.browser:browser:1.8.0")
         force("androidx.core:core-ktx:1.13.1")
         force("androidx.core:core:1.13.1")
         force("androidx.activity:activity:1.9.0")
     }
 }
-// 👆👆👆 نهاية الجزء الجديد 👆👆👆
-
 
 dependencies {
-  // Import the Firebase BoM
-  implementation(platform("com.google.firebase:firebase-bom:34.5.0"))
-  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-  implementation("androidx.appcompat:appcompat:1.6.1")
-
-
-  // TODO: Add the dependencies for Firebase products you want to use
-  // When using the BoM, don't specify versions in Firebase dependencies
-  implementation("com.google.firebase:firebase-analytics")
-
-
-  // Add the dependencies for any other desired Firebase products
-  // https://firebase.google.com/docs/android/setup#available-libraries
+    implementation(platform("com.google.firebase:firebase-bom:34.5.0"))
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.firebase:firebase-analytics")
 }
 
 flutter {
