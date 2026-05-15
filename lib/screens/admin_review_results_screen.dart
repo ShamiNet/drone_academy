@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 class AdminReviewResultsScreen extends StatefulWidget {
   const AdminReviewResultsScreen({Key? key}) : super(key: key);
@@ -185,6 +188,496 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
     return score;
   }
 
+  // =========================================================================
+  // 📄 معالج التقارير المتقدم (Report Wizard)
+  // =========================================================================
+
+  // =========================================================================
+  // 📄 معالج التقارير المتقدم (Report Wizard) - مع ميزة التحديد الفردي
+  // =========================================================================
+
+  Future<void> _openReportWizard() async {
+    if (_results.isEmpty) {
+      _showSnackBar('لا توجد تقارير حالية لطباعتها', isError: true);
+      return;
+    }
+
+    String filterStatus = 'all'; // all, passed, failed
+    bool includeStats = true;
+
+    // 1. استخراج أسماء ومعرفات المتدربين الفريدين من النتائج
+    Map<String, String> uniqueTrainees = {};
+    for (var r in _results) {
+      final uid = r['traineeUid']?.toString() ?? '';
+      if (uid.isNotEmpty) {
+        uniqueTrainees[uid] = r['traineeName'] ?? 'مجهول';
+      }
+    }
+
+    // 2. تفعيل التحديد الافتراضي للجميع
+    Set<String> selectedTrainees = uniqueTrainees.keys.toSet();
+
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: bgDark,
+      isScrollControlled: true, // يسمح بتمدد النافذة لتسع القائمة
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                top: 24.0,
+                left: 24.0,
+                right: 24.0,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 24.0,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.analytics_outlined, color: accentColor),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'إعدادات التقرير الشامل',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: Colors.white10, height: 30),
+
+                  const Text(
+                    'تصفية النتائج المستهدفة:',
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: filterStatus,
+                    dropdownColor: cardDark,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.05),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'all',
+                        child: Text('جميع الحالات (الكل)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'passed',
+                        child: Text('المجتازين فقط (50% وأعلى)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'failed',
+                        child: Text('غير المجتازين (إعادة)'),
+                      ),
+                    ],
+                    onChanged: (v) => setModalState(() => filterStatus = v!),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  // 👇 القسم الجديد لاختيار متدربين محددين
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'تحديد المتدربين للإدراج:',
+                        style: TextStyle(color: Colors.white70, fontSize: 14),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setModalState(() {
+                            if (selectedTrainees.length ==
+                                uniqueTrainees.length) {
+                              selectedTrainees.clear(); // إلغاء الكل
+                            } else {
+                              selectedTrainees.addAll(
+                                uniqueTrainees.keys,
+                              ); // تحديد الكل
+                            }
+                          });
+                        },
+                        child: Text(
+                          selectedTrainees.length == uniqueTrainees.length
+                              ? 'إلغاء الكل'
+                              : 'تحديد الكل',
+                          style: TextStyle(
+                            color: accentColor,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    height: 150, // ارتفاع ثابت للقائمة لكي لا تملأ الشاشة
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.03),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                    ),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: uniqueTrainees.entries.map((entry) {
+                        return CheckboxListTile(
+                          title: Text(
+                            entry.value,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                            ),
+                          ),
+                          value: selectedTrainees.contains(entry.key),
+                          activeColor: accentColor,
+                          checkColor: Colors.black,
+                          dense: true,
+                          side: const BorderSide(color: Colors.white54),
+                          onChanged: (bool? val) {
+                            setModalState(() {
+                              if (val == true) {
+                                selectedTrainees.add(entry.key);
+                              } else {
+                                selectedTrainees.remove(entry.key);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'تضمين لوحة الإحصائيات',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    subtitle: const Text(
+                      'يعرض متوسط الدرجات للأسماء المحددة أعلاه',
+                      style: TextStyle(color: Colors.white38, fontSize: 12),
+                    ),
+                    activeColor: accentColor,
+                    value: includeStats,
+                    onChanged: (v) => setModalState(() => includeStats = v),
+                  ),
+
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: accentColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.picture_as_pdf,
+                        color: Colors.black,
+                      ),
+                      label: const Text(
+                        'إصدار التقرير النهائي',
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onPressed: () {
+                        if (selectedTrainees.isEmpty) {
+                          _showSnackBar(
+                            'يجب تحديد متدرب واحد على الأقل',
+                            isError: true,
+                          );
+                          return;
+                        }
+                        Navigator.pop(ctx);
+                        _generateAdvancedPdfReport(
+                          filterStatus,
+                          includeStats,
+                          selectedTrainees,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ✅ دالة التوليد تم تحديثها لتستقبل قائمة المحددين
+  Future<void> _generateAdvancedPdfReport(
+    String filterStatus,
+    bool includeStats,
+    Set<String> selectedTrainees,
+  ) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) =>
+          Center(child: CircularProgressIndicator(color: accentColor)),
+    );
+
+    try {
+      // 1. معالجة وتصفية البيانات بناءً على اختيارك
+      List<Map<String, dynamic>> filteredResults = [];
+      int totalScores = 0;
+      int passedCount = 0;
+
+      for (var r in _results) {
+        final uid = r['traineeUid']?.toString() ?? '';
+
+        // ⛔ تخطي المتدرب إذا لم تقم أنت بتحديده
+        if (!selectedTrainees.contains(uid)) continue;
+
+        int score = (r['earnedScore'] as num?)?.toInt() ?? 0;
+        int total = (r['totalScore'] as num?)?.toInt() ?? 100;
+        int percent = total > 0 ? ((score / total) * 100).toInt() : 0;
+        bool isPassed = percent >= 50;
+
+        if (filterStatus == 'passed' && !isPassed) continue;
+        if (filterStatus == 'failed' && isPassed) continue;
+
+        filteredResults.add(r);
+        totalScores += percent;
+        if (isPassed) passedCount++;
+      }
+
+      if (filteredResults.isEmpty) {
+        Navigator.pop(context);
+        _showSnackBar(
+          'لا يوجد متدربين يطابقون خيارات التصفية والتحديد',
+          isError: true,
+        );
+        return;
+      }
+
+      // الإحصائيات
+      final int avgScore = filteredResults.isNotEmpty
+          ? (totalScores / filteredResults.length).toInt()
+          : 0;
+      final int passRate = filteredResults.isNotEmpty
+          ? ((passedCount / filteredResults.length) * 100).toInt()
+          : 0;
+
+      // 2. تجهيز الـ PDF
+      final pdf = pw.Document();
+      final font = await PdfGoogleFonts.cairoRegular();
+      final boldFont = await PdfGoogleFonts.cairoBold();
+      final emojiFont = await PdfGoogleFonts.notoColorEmoji(); // خط الإيموجي
+
+      pdf.addPage(
+        pw.MultiPage(
+          theme: pw.ThemeData.withFont(
+            base: font,
+            bold: boldFont,
+            fontFallback: [emojiFont], // دمج خط الإيموجي
+          ),
+          textDirection: pw.TextDirection.rtl,
+          margin: const pw.EdgeInsets.all(30),
+          build: (pw.Context context) {
+            return [
+              // الترويسة
+              pw.Header(
+                level: 0,
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'أكاديمية الدرون المتقدمة',
+                          style: pw.TextStyle(
+                            fontSize: 22,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColor.fromInt(0xFF0F172A),
+                          ),
+                        ),
+                        pw.Text(
+                          'السجل الاستراتيجي لنتائج المتدربين',
+                          style: pw.TextStyle(
+                            fontSize: 14,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    pw.Text(
+                      'تاريخ الإصدار:\n${DateFormat('yyyy/MM/dd').format(DateTime.now())}',
+                      textAlign: pw.TextAlign.left,
+                      style: const pw.TextStyle(
+                        fontSize: 10,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 20),
+
+              // لوحة الإحصائيات (إذا تم تفعيلها)
+              if (includeStats) ...[
+                pw.Container(
+                  padding: const pw.EdgeInsets.all(15),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColor.fromInt(0xFFF1F5F9),
+                    borderRadius: const pw.BorderRadius.all(
+                      pw.Radius.circular(10),
+                    ),
+                    border: pw.Border.all(color: PdfColors.grey300),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildPdfStatBox(
+                        'إجمالي السجلات',
+                        '${filteredResults.length}',
+                        PdfColors.blue800,
+                      ),
+                      _buildPdfStatBox(
+                        'متوسط الدرجات',
+                        '$avgScore%',
+                        PdfColors.orange800,
+                      ),
+                      _buildPdfStatBox(
+                        'نسبة الاجتياز',
+                        '$passRate%',
+                        passRate >= 50 ? PdfColors.green800 : PdfColors.red800,
+                      ),
+                    ],
+                  ),
+                ),
+                pw.SizedBox(height: 20),
+              ],
+
+              // جدول النتائج المتقدم
+              pw.TableHelper.fromTextArray(
+                context: context,
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey300,
+                  width: 0.5,
+                ),
+                headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration: const pw.BoxDecoration(
+                  color: PdfColor.fromInt(0xFF1E293B),
+                ),
+                cellAlignment: pw.Alignment.center,
+                cellStyle: const pw.TextStyle(fontSize: 11),
+                oddRowDecoration: const pw.BoxDecoration(
+                  color: PdfColor.fromInt(0xFFF8FAFC),
+                ), // تلوين الصفوف الفردية
+                headers: [
+                  'م',
+                  'الاسم',
+                  'المهمة/الاختبار',
+                  'النتيجة',
+                  'النسبة',
+                  'التقييم',
+                ],
+                data: List<List<String>>.generate(filteredResults.length, (
+                  index,
+                ) {
+                  final r = filteredResults[index];
+                  int score = (r['earnedScore'] as num?)?.toInt() ?? 0;
+                  int total = (r['totalScore'] as num?)?.toInt() ?? 100;
+                  int percent = total > 0 ? ((score / total) * 100).toInt() : 0;
+                  String status = percent >= 50
+                      ? '✅ مجتاز'
+                      : '❌ إعادة'; // عادت الرموز لتعمل
+
+                  return [
+                    '${index + 1}',
+                    r['traineeName'] ?? 'مجهول',
+                    r['quizTitle'] ?? 'غير معروف',
+                    '$score / $total',
+                    '$percent%',
+                    status,
+                  ];
+                }),
+              ),
+
+              pw.SizedBox(height: 40),
+              // التذييل الرسمي
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text(
+                    'اعتماد الإدارة العليا:',
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.Text('توقيع المدرب المختص: .........................'),
+                ],
+              ),
+            ];
+          },
+        ),
+      );
+
+      Navigator.pop(context); // إغلاق التحميل
+
+      // فتح نافذة الطباعة التفاعلية
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => pdf.save(),
+        name: 'Strategic_Report_${DateTime.now().millisecondsSinceEpoch}.pdf',
+      );
+    } catch (e) {
+      Navigator.pop(context);
+      _showSnackBar('حدث خطأ أثناء معالجة التقرير المتقدم: $e', isError: true);
+    }
+  }
+
+  // دالة مساعدة لرسم مربعات الإحصائيات داخل الـ PDF
+  pw.Widget _buildPdfStatBox(String title, String value, PdfColor color) {
+    return pw.Column(
+      children: [
+        pw.Text(
+          title,
+          style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+        ),
+        pw.SizedBox(height: 4),
+        pw.Text(
+          value,
+          style: pw.TextStyle(
+            fontSize: 18,
+            fontWeight: pw.FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -198,6 +691,15 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
         elevation: 0,
         centerTitle: true,
         actions: [
+          // ✅ زر طباعة التقرير الجديد
+          IconButton(
+            icon: const Icon(
+              Icons.picture_as_pdf_outlined,
+              color: Colors.white,
+            ),
+            tooltip: 'معالج التقارير المتقدم',
+            onPressed: _openReportWizard, // تم تغيير الدالة هنا
+          ),
           if (_results.isNotEmpty)
             IconButton(
               icon: Icon(

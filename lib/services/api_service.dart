@@ -2676,6 +2676,20 @@ class ApiService {
     }
   }
 
+  /// تصفير نقاط قائمة النخبة (بدء موسم جديد)
+  Future<bool> resetLeaderboard() async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/admin/leaderboard/reset'),
+        headers: {"Content-Type": "application/json"},
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print("RESET_LEADERBOARD_ERROR: $e");
+      return false;
+    }
+  }
+
   // تغيير صلاحية الدخول للقسم المتقدم
   Future<void> toggleAdvancedAccess(String uid, bool hasAccess) async {
     final response = await http.post(

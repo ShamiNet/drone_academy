@@ -33,9 +33,16 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
 
   Future<void> _loadQuizzes() async {
     try {
+      // ✅ 1. التحقق من رتبة المستخدم الحالي
+      final user = ApiService.currentUser;
+      final role = user?['role']?.toString().toLowerCase() ?? 'trainee';
+      final isManager = role == 'owner' || role == 'admin' || role == 'trainer';
+
+      // ✅ 2. إذا كان مديراً نمرر (null) لجلب كل الاختبارات، وإذا كان متدرباً نمرر مستواه الفعلي
       final quizzes = await ApiService().fetchQuizzes(
-        level: widget.currentLevel,
+        level: isManager ? null : widget.currentLevel,
       );
+
       setState(() {
         _quizzes = quizzes;
         _isLoading = false;
