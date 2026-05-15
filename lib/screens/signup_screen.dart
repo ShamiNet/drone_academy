@@ -4,6 +4,7 @@ import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:drone_academy/widgets/language_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:drone_academy/utils/organization_mapping.dart';
 
 enum UserRole { trainee, trainer }
 
@@ -18,6 +19,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _passwordController = TextEditingController();
   final _displayNameController = TextEditingController();
   UserRole? _selectedRole = UserRole.trainee;
+  String? _selectedDivision; // متغير حفظ التبعية المختار
   bool _isLoading = false;
 
   @override
@@ -35,10 +37,13 @@ class _SignupScreenState extends State<SignupScreen> {
     if (_emailController.text.isEmpty ||
         _passwordController.text.isEmpty ||
         _displayNameController.text.isEmpty) {
-      showCustomSnackBar(
-        context,
-        l10n.enterDescription,
-      ); // أو رسالة "أكمل البيانات"
+      showCustomSnackBar(context, l10n.enterDescription);
+      return;
+    }
+
+    // التحقق من اختيار التبعية منعاً لإنشاء حسابات بدون لواء أو مركزية
+    if (_selectedDivision == null) {
+      showCustomSnackBar(context, "الرجاء تحديد التبعية أو اللواء الخاص بك");
       return;
     }
 
@@ -49,12 +54,13 @@ class _SignupScreenState extends State<SignupScreen> {
         ? 'trainer'
         : 'trainee';
 
-    // استخدام ApiService (يمر عبر السيرفر للتحقق من الحظر)
+    // استدعاء الدالة المحدثة مع التبعية المضمونة
     final result = await apiService.signup(
       email: _emailController.text.trim(),
       password: _passwordController.text.trim(),
       displayName: _displayNameController.text.trim(),
       role: roleString,
+      affiliation: affiliationFromDivision(_selectedDivision),
     );
 
     if (!mounted) return;
@@ -62,14 +68,12 @@ class _SignupScreenState extends State<SignupScreen> {
 
     if (result['success'] == true) {
       AppNotifications.showSuccess(context, l10n.welcome);
-      Navigator.of(context).pop(); // العودة وتسجيل الدخول تلقائياً
+      Navigator.of(context).pop();
     } else {
       String errorMsg = result['error'] ?? l10n.signupFailed;
 
       if (errorMsg == 'DEVICE_BANNED') {
         errorMsg = "⛔ ${l10n.failed}: Device Banned (${result['reason']})";
-      } else if (errorMsg.contains('email-already-in-use')) {
-        errorMsg = l10n.signupFailed; // يمكن تخصيص رسالة "البريد مستخدم"
       }
 
       showCustomSnackBar(context, errorMsg);
@@ -132,6 +136,42 @@ class _SignupScreenState extends State<SignupScreen> {
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
                 ),
+              ),
+              const SizedBox(height: 20),
+
+              // 🆕 حقل اختيار التبعية الموحد والمطابق لقاعدة البيانات وشاشة التحكم الاستراتيجي
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: "التبعية الحالية أو اللواء",
+                  prefixIcon: Icon(Icons.flag_outlined),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                ),
+                value: _selectedDivision,
+                dropdownColor: const Color(0xFF1E2230),
+                style: const TextStyle(color: Colors.white),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'اللواء الأول',
+                    child: Text('اللواء الأول'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'اللواء الثاني',
+                    child: Text('اللواء الثاني'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'اللواء الثالث',
+                    child: Text('اللواء الثالث'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'اللواء الرابع',
+                    child: Text('اللواء الرابع'),
+                  ),
+                  DropdownMenuItem(value: 'المدفعية', child: Text('المدفعية')),
+                  DropdownMenuItem(value: 'المركزية', child: Text('المركزية')),
+                ],
+                onChanged: (val) => setState(() => _selectedDivision = val),
               ),
               const SizedBox(height: 24),
 

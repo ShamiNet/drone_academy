@@ -477,6 +477,7 @@ class ApiService {
     required String password,
     required String displayName,
     required String role,
+    required String affiliation, // الحقل الجديد المضمون
   }) async {
     _log("SIGNUP", "Attempting signup for: $email");
 
@@ -497,6 +498,8 @@ class ApiService {
           'password': password,
           'displayName': displayName,
           'role': role,
+          'affiliation':
+              affiliation, // إرسال التبعية المحددة إلى السيرفر لربطها بالقاعدة
           'deviceId': deviceId, // إرسال هوية الجهاز
           'fcmToken': fcmToken,
         }),

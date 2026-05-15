@@ -1,4 +1,3 @@
-// ... (imports)
 import 'package:animate_do/animate_do.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -20,18 +19,17 @@ class _AddUserScreenState extends State<AddUserScreen> {
   final _displayNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _recommendationController = TextEditingController(); // التزكية
+  final _recommendationController = TextEditingController();
 
   final ApiService _apiService = ApiService();
 
   String _selectedRole = 'trainee';
   String? _selectedParentId;
-  String? _selectedUnitType; // الوحدة
-  String? _selectedDivision; // اللواء
-  String? _selectedMaritalStatus; // الحالة الاجتماعية
+  String? _selectedUnitType;
+  String? _selectedDivision;
+  String? _selectedMaritalStatus;
   bool _isLoading = false;
 
-  // ... (Colors and dispose same as original)
   final Color _bgColor = const Color(0xFF111318);
   final Color _cardColor = const Color(0xFF1E2230);
   final Color _primaryColor = const Color(0xFFFF9800);
@@ -72,7 +70,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
           'email': _emailController.text,
           'role': _selectedRole,
           'parentId': _selectedParentId ?? '',
-          // الحقول الجديدة
           'unitType': _selectedUnitType ?? '',
           'division': _selectedDivision ?? '',
           'affiliation': affiliationFromDivision(_selectedDivision),
@@ -83,7 +80,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
           'createdAt': DateTime.now().toIso8601String(),
         });
 
-        // ... (Handling success/error same as original)
         if (success && mounted) {
           showCustomSnackBar(context, 'تم إنشاء الحساب بنجاح!', isError: false);
           Navigator.of(context).pop();
@@ -129,7 +125,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ... (Header same as original)
                     FadeInDown(
                       duration: const Duration(milliseconds: 800),
                       child: Container(
@@ -227,7 +222,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- الحقول الجديدة ---
                     Row(
                       children: [
                         Expanded(
@@ -303,7 +297,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
                       children: [
                         Expanded(
                           child: _buildInputCard(
-                            label: "اللواء",
+                            label: "اللواء / التبعية",
                             icon: Icons.flag,
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
@@ -409,7 +403,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- اختيار المسؤول ---
                     _buildInputCard(
                       label: l10n.selectNewParent,
                       icon: Icons.supervisor_account,

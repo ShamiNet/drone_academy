@@ -18,6 +18,7 @@ import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:drone_academy/screens/trainee_quizzes_screen.dart';
 
 // خدمة حفظ الثيم
 class ThemeService {
@@ -445,6 +446,59 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     onTap: () {
                       Navigator.pop(context);
                       _goToSupport();
+                    },
+                  ),
+
+                  // أضفه داخل الـ ListView أسفل زر "إعدادات التطبيق" مباشرة
+                  if (ApiService.currentUser?['canViewQuizzes'] == true ||
+                      ApiService.currentUser?['role'] == 'owner')
+                    _buildDrawerItem(
+                      icon: Icons.quiz_outlined,
+                      title: "الاختبارات النظرية",
+                      color: Colors.cyanAccent,
+                      onTap: () {
+                        Navigator.pop(context);
+
+                        // جلب بيانات المدير الحالي لتمريرها للصفحة
+                        final currentUser = ApiService.currentUser;
+                        final String uid =
+                            currentUser?['uid'] ?? currentUser?['id'] ?? '';
+                        final int level =
+                            int.tryParse(
+                              currentUser?['level']?.toString() ?? '1',
+                            ) ??
+                            1;
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            // 🚨 لاحظ: قمنا بإزالة كلمة const من هنا لأننا نمرر متغيرات
+                            builder: (context) => TraineeQuizzesScreen(
+                              traineeUid: uid,
+                              currentLevel: level,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.emoji_events,
+                      color: Colors.amber,
+                    ),
+                    title: const Text(
+                      'إدارة المسابقات والاختبارات',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة'),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AdminQuizzesScreen(),
+                        ),
+                      );
                     },
                   ),
                   // ListTile(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:toastification/toastification.dart';
+import 'package:drone_academy/utils/organization_mapping.dart';
 
 class AdvancedPermissionsScreen extends StatefulWidget {
   const AdvancedPermissionsScreen({super.key});
@@ -16,12 +17,14 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
   bool _includeAdmins = false;
   bool _isLoading = false;
 
+  // ✅ التعديل هنا: توحيد الأسماء لتتطابق تماماً مع قاعدة البيانات وباقي الشاشات
   final List<String> _brigades = [
     'اللواء الأول',
     'اللواء الثاني',
     'اللواء الثالث',
-    'مدفعية',
-    'مركزية',
+    'اللواء الرابع', // تمت الإضافة للتطابق
+    'المدفعية', // تمت إضافة "الـ" التعريف
+    'المركزية', // تمت إضافة "الـ" التعريف
   ];
 
   // مصفوفة الصلاحيات
@@ -46,7 +49,9 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
     try {
       final result = await ApiService().updateBulkPermissions(
         targetType: _applyToAll ? 'all' : 'brigade',
-        targetValue: _applyToAll ? null : _selectedTarget,
+        targetValue: _applyToAll
+            ? null
+            : affiliationFromDivision(_selectedTarget),
         includeAdmins: _includeAdmins,
         permissions: _permissions,
       );
@@ -125,8 +130,9 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
                                 label: Text(brigade),
                                 selected: _selectedTarget == brigade,
                                 onSelected: (selected) {
-                                  if (selected)
+                                  if (selected) {
                                     setState(() => _selectedTarget = brigade);
+                                  }
                                 },
                               );
                             }).toList(),
