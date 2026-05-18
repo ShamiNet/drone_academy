@@ -2715,6 +2715,99 @@ class ApiService {
     }
   }
 
+  /// إرسال استعلام ذكي مخصص للإدارة (مثل توليد الاختبارات والتحليلات الاستراتيجية)
+  /// إرسال استعلام ذكي مخصص للإدارة
+  Future<Map<String, dynamic>> sendAiAdminQuery({
+    required String question,
+    required String mode,
+    required Map<String, bool> scope,
+  }) async {
+    try {
+      final user = ApiService.currentUser;
+      final String uid = user?['uid'] ?? user?['id'] ?? '';
+
+      final response = await http.post(
+        Uri.parse('$baseUrl/ai_admin_query'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'question': question,
+          'mode': mode,
+          'scope': scope,
+          'requester': {'uid': uid, 'role': user?['role'] ?? 'admin'},
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        Map<String, dynamic> errorBody = {};
+        try {
+          errorBody = json.decode(response.body);
+        } catch (_) {}
+
+        // 🚀 التعديل هنا: استخراج التفاصيل الدقيقة للخطأ من السيرفر
+        final String errorMsg = errorBody['error'] ?? 'خطأ غير معروف';
+        final String details = errorBody['details'] ?? 'بدون تفاصيل إضافية';
+        throw Exception('$errorMsg | التفاصيل: $details');
+      }
+    } catch (e) {
+      _log("SEND_AI_ADMIN_QUERY_ERROR", e.toString());
+      throw Exception(e.toString()); // عرض الخطأ كاملاً في الواجهة
+    }
+  }
+
+  /// طلب تقييم ذكي لإجابة نصية مقالية من السيرفر
+  /// طلب تقييم ذكي لإجابة نصية مقالية من السيرفر
+  Future<Map<String, dynamic>> getAiGradingForText({
+    required String questionText,
+    required String traineeAnswer,
+    required int maxPoints,
+  }) async {
+    try {
+      // 1️⃣ حماية استباقية: منع إرسال الطلب إذا كانت إجابة المتدرب فارغة
+      if (traineeAnswer.trim().isEmpty) {
+        throw Exception(
+          "لا يمكن للذكاء الاصطناعي تقييم سؤال لم يكتب المتدرب إجابة عليه!",
+        );
+      }
+
+      final user = ApiService.currentUser;
+      final response = await http.post(
+        Uri.parse('$baseUrl/admin/quizzes/ai-grade-text'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'questionText': questionText,
+          'traineeAnswer': traineeAnswer,
+          'maxPoints': maxPoints,
+          'requester': {
+            'uid': user?['uid'] ?? user?['id'] ?? '',
+            'role': user?['role'] ?? 'admin',
+          },
+        }),
+      );
+
+      // 2️⃣ معالجة الرد الآمنة
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        // حماية من تعطل التطبيق إذا أرسل السيرفر صفحة خطأ HTML بدلاً من JSON
+        try {
+          final errorData = json.decode(response.body);
+          throw Exception(
+            errorData['error'] ?? 'فشل السيرفر في جلب التقييم الذكي',
+          );
+        } catch (_) {
+          throw Exception(
+            'المسار غير موجود في السيرفر! تأكد من إعادة تشغيل (node server.js)',
+          );
+        }
+      }
+    } catch (e) {
+      // تنظيف رسالة الخطأ لتظهر بشكل أنيق للمدير
+      throw Exception(e.toString().replaceAll("Exception: ", ""));
+    }
+  }
+
   // تغيير صلاحية رؤية "الاختبارات النظرية"
   Future<void> toggleQuizzesPermission(String uid, bool canView) async {
     final response = await http.post(

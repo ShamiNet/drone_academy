@@ -202,6 +202,8 @@ class TakeQuizScreen extends StatefulWidget {
 }
 
 class _TakeQuizScreenState extends State<TakeQuizScreen> {
+  // 🟢 أضف هذا المتحكم الجديد هنا
+  final TextEditingController _textController = TextEditingController();
   late List<dynamic> _questions;
   int _currentIndex = 0;
   final Map<int, dynamic> _answers = {};
@@ -219,6 +221,8 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
   void initState() {
     super.initState();
     _questions = widget.quiz['questions'] ?? [];
+    //  🟢 تحديث المتحكم عند البداية
+    _updateTextController();
 
     // ⏱️ 🟢 إعداد وقت الاختبار (الافتراضي 10 دقائق إذا لم يتم تحديده من الإدارة)
     int durationMinutes = widget.quiz['durationMinutes'] ?? 10;
@@ -243,6 +247,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
   @override
   void dispose() {
     _timer?.cancel(); // ⏱️ 🟢 إيقاف المؤقت عند الخروج من الشاشة
+    _textController.dispose(); // 🟢 تنظيف المتحكم من الذاكرة
     super.dispose();
   }
 
@@ -251,6 +256,13 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
     int m = _remainingSeconds ~/ 60;
     int s = _remainingSeconds % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  // 🟢 دالة جديدة للتحقق من النص ووضعه في المربع
+  void _updateTextController() {
+    if (_questions.isNotEmpty && !_isMultipleChoice(_currentIndex)) {
+      _textController.text = _answers[_currentIndex] ?? '';
+    }
   }
 
   // ⏱️ 🟢 دالة سحب الورقة إجبارياً
@@ -284,14 +296,22 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
 
   void _nextQuestion() {
     if (_currentIndex < _questions.length - 1) {
-      setState(() => _currentIndex++);
+      setState(() {
+        _currentIndex++;
+        _updateTextController(); // 🟢 أضف هذا السطر
+      });
     } else {
       _showConfirmDialog();
     }
   }
 
   void _previousQuestion() {
-    if (_currentIndex > 0) setState(() => _currentIndex--);
+    if (_currentIndex > 0) {
+      setState(() {
+        _currentIndex--;
+        _updateTextController(); // 🟢 أضف هذا السطر
+      });
+    }
   }
 
   bool _isMultipleChoice(int index) {
@@ -538,6 +558,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
               border: Border.all(color: Colors.white.withOpacity(0.1)),
             ),
             child: TextField(
+              controller: _textController, // 🟢 تم ربط المتحكم هنا
               maxLines: 8,
               style: const TextStyle(color: Colors.white, fontSize: 16),
               onChanged: (v) => _answers[_currentIndex] = v,

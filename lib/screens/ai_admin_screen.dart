@@ -287,10 +287,314 @@ ___________
     );
   }
 
+  // 2. دالة لفتح نافذة (Dialog) لاختيار المستوى وتفاصيل الاختبار
+  // 1. الدالة المحدثة التي ترسل كافة التفاصيل للسيرفر
+  // ✅ الدالة المحدثة تستقبل 4 متغيرات الآن (المستوى، الملاحظات، عدد الأسئلة، والوقت)
+  Future<void> _requestQuizGeneration(
+    int level,
+    String notes,
+    int questionsCount,
+    int timeLimit,
+  ) async {
+    // صياغة السؤال مع المتغيرات الجديدة بشكل صارم
+    final String question =
+        "قم بإنشاء اختبار نظري للمستوى $level يتكون بالضبط من $questionsCount أسئلة، والوقت المخصص للإجابة عليه هو $timeLimit دقيقة. ركز في الأسئلة على: $notes. تأكد من تنويع أنواع الأسئلة (صح وخطأ، خيارات متعددة، وأسئلة كتابية مقالية) وعدم وضع الإجابة الصحيحة في الخيار الأول دائماً.";
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(
+        child: CircularProgressIndicator(color: Colors.purpleAccent),
+      ),
+    );
+
+    try {
+      final response = await ApiService().sendAiAdminQuery(
+        question: question,
+        mode: 'add_quiz',
+        scope: {'trainings': true},
+      );
+
+      Navigator.pop(context); // إغلاق التحميل
+
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: const Text(
+            'نجاح العملية 🚀',
+            style: TextStyle(color: Colors.greenAccent),
+          ),
+          content: Text(
+            response['answer'] ?? 'تم إنشاء الاختبار بنجاح.',
+            style: const TextStyle(color: Colors.white, height: 1.5),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('حسناً'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      Navigator.pop(context); // إغلاق التحميل
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("حدث خطأ: $e"), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  // 2. النافذة المحدثة بواجهة متطورة (UI)
+  void _showQuizGeneratorWizard() {
+    int selectedLevel = 1;
+    int selectedQuestionsCount = 7; // القيمة الافتراضية
+    int selectedTimeLimit = 15; // القيمة الافتراضية للوقت
+    final TextEditingController notesController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E293B),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+              title: const Row(
+                children: [
+                  Icon(Icons.auto_awesome, color: Colors.purpleAccent),
+                  SizedBox(width: 10),
+                  Text(
+                    'صانع الاختبارات الذكي',
+                    style: TextStyle(color: Colors.white, fontSize: 18),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // --- اختيار المستوى ---
+                    const Text(
+                      'المستوى التدريبي:',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: selectedLevel,
+                          dropdownColor: const Color(0xFF0F172A),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          isExpanded: true,
+                          items: [1, 2, 3, 4, 5]
+                              .map(
+                                (e) => DropdownMenuItem(
+                                  value: e,
+                                  child: Text('متدربي المستوى $e'),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (val) =>
+                              setDialogState(() => selectedLevel = val!),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+
+                    // --- اختيار العدد والوقت في صف واحد ---
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'عدد الأسئلة:',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<int>(
+                                    value: selectedQuestionsCount,
+                                    dropdownColor: const Color(0xFF0F172A),
+                                    style: const TextStyle(
+                                      color: Colors.purpleAccent,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    isExpanded: true,
+                                    items: [5, 7, 10, 15, 20]
+                                        .map(
+                                          (e) => DropdownMenuItem(
+                                            value: e,
+                                            child: Text('$e أسئلة'),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (val) => setDialogState(
+                                      () => selectedQuestionsCount = val!,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'الوقت المخصص:',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<int>(
+                                    value: selectedTimeLimit,
+                                    dropdownColor: const Color(0xFF0F172A),
+                                    style: const TextStyle(
+                                      color: Colors.orangeAccent,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    isExpanded: true,
+                                    items: [5, 10, 15, 20, 30, 45, 60]
+                                        .map(
+                                          (e) => DropdownMenuItem(
+                                            value: e,
+                                            child: Text('$e دقيقة'),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (val) => setDialogState(
+                                      () => selectedTimeLimit = val!,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 15),
+
+                    // --- نقاط التركيز ---
+                    const Text(
+                      'نقاط التركيز (اختياري):',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: notesController,
+                      style: const TextStyle(color: Colors.white),
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        hintText: 'مثال: ركز على الهبوط الاضطراري...',
+                        hintStyle: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 12,
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFF0F172A),
+                        border: OutlineInputBorder(
+                          borderSide: BorderSide.none,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text(
+                    'إلغاء',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purpleAccent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(Icons.memory, size: 18),
+                  label: const Text(
+                    'توليد الاختبار',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _requestQuizGeneration(
+                      selectedLevel,
+                      notesController.text.trim().isNotEmpty
+                          ? notesController.text.trim()
+                          : 'المواضيع التدريبية الأساسية',
+                      selectedQuestionsCount,
+                      selectedTimeLimit,
+                    );
+                  },
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('مساعد الذكاء الاصطناعي')),
+      // ✅ أضف الزر العائم هنا
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showQuizGeneratorWizard,
+        backgroundColor: Colors.purpleAccent.shade700,
+        icon: const Icon(Icons.quiz_outlined, color: Colors.white),
+        label: const Text(
+          'صنع اختبار (AI)',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
       body: !_canUseAI
           ? Center(
               child: Column(

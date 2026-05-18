@@ -1018,6 +1018,25 @@ class _QuizLeaderboardScreenState extends State<QuizLeaderboardScreen> {
                     child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
                   );
                 }
+                // 🟢 إضافة التقاط الأخطاء لعرضها إن حدثت
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text(
+                      'حدث خطأ في الاتصال: ${snapshot.error}',
+                      style: const TextStyle(color: Colors.redAccent),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'لا توجد نقاط مسجلة حالياً',
+                      style: TextStyle(color: Colors.white54),
+                    ),
+                  );
+                }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return const Center(
                     child: Text(

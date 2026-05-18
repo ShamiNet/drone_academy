@@ -912,12 +912,14 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                           ? userAnswers[index]
                           : null;
                       final correctIdx = q['correctOptionIndex'];
+                      // ✅ تم تمرير التابع setModalState لتحديث الكارت من الداخل فور الاعتماد
                       return _buildQuestionReviewBlock(
                         index,
                         q,
                         uAns,
                         correctIdx,
                         result,
+                        setModalState,
                       );
                     } else {
                       return _buildAdminFeedbackSection(
@@ -1005,8 +1007,8 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
     dynamic q,
     dynamic uAns,
     dynamic correctIdx,
-    Map<String, dynamic>
-    result, // نمرر الـ result لاستخراج العلامات اليدوية السابقة
+    Map<String, dynamic> result,
+    StateSetter setModalState, // ✅ إضافة الـ StateSetter لدعم التقييم التفاعلي
   ) {
     bool isWritten = uAns is String;
     String questionText = q['questionText'] ?? 'بدون نص';
@@ -1158,6 +1160,22 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                   height: 1.5,
                 ),
               ),
+            ),
+            // 🤖 [المكان الثاني]: هنا يتم دمج كارت المساعد الذكي تحت إجابة الطالب مباشرة
+            AiGradingCard(
+              questionText: questionText,
+              traineeAnswer: uAns?.toString() ?? '',
+              maxPoints: points,
+              onGradeAccepted: (score, feedback) {
+                // ميكنة إدخال البيانات تلقائياً في التكست فيلد وصندوق التعليقات العام
+                setModalState(() {
+                  _scoreControllers[index]?.text = score.toString();
+                  _feedbackController.text = feedback;
+                });
+                _showSnackBar(
+                  'تم تطبيق درجة الذكاء الاصطناعي والملاحظات في الخانات بنجاح',
+                );
+              },
             ),
             const SizedBox(height: 12),
             Row(
@@ -1337,6 +1355,235 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                     ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+// =========================================================================
+// 🤖 [المكان الأول]: تعريف الـ Component كـ Widget منفصل في نهاية الملف تماماً
+// =========================================================================
+
+class AiGradingCard extends StatefulWidget {
+  final String questionText;
+  final String traineeAnswer;
+  final int maxPoints;
+  final Function(int score, String feedback) onGradeAccepted;
+
+  const AiGradingCard({
+    Key? key,
+    required this.questionText,
+    required this.traineeAnswer,
+    required this.maxPoints,
+    required this.onGradeAccepted,
+  }) : super(key: key);
+
+  @override
+  _AiGradingCardState createState() => _AiGradingCardState();
+}
+
+class _AiGradingCardState extends State<AiGradingCard> {
+  bool _isAnalyzing = false;
+  int? _suggestedScore;
+  String? _aiJustification;
+
+  Future<void> _runAiGrading() async {
+    // 1️⃣ فحص سريع: إذا كانت الإجابة فارغة، لا تتعب السيرفر وأظهر رسالة واضحة للمدير
+    if (widget.traineeAnswer.trim().isEmpty) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: const Text(
+            'عذراً ⚠️',
+            style: TextStyle(color: Colors.orangeAccent),
+          ),
+          content: const Text(
+            'لا يمكن للذكاء الاصطناعي تقييم سؤال لم يكتب المتدرب إجابة عليه أصلاً!',
+            style: TextStyle(color: Colors.white, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'حسناً',
+                style: TextStyle(color: Colors.white54),
+              ),
+            ),
+          ],
+        ),
+      );
+      return; // إيقاف العملية
+    }
+
+    setState(() => _isAnalyzing = true);
+    try {
+      final result = await ApiService().getAiGradingForText(
+        questionText: widget.questionText,
+        traineeAnswer: widget.traineeAnswer,
+        maxPoints: widget.maxPoints,
+      );
+
+      setState(() {
+        _suggestedScore = result['suggestedScore'];
+        _aiJustification = result['aiJustification'];
+        _isAnalyzing = false;
+      });
+    } catch (e) {
+      setState(() => _isAnalyzing = false);
+      // 2️⃣ إظهار الخطأ في نافذة تنبيه أمامية (Dialog) بدلاً من السناك بار المخفي
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: const Text(
+            'خطأ في الاتصال 🚨',
+            style: TextStyle(color: Colors.redAccent),
+          ),
+          content: Text(
+            e.toString().replaceAll("Exception: ", ""),
+            style: const TextStyle(color: Colors.white, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'إغلاق',
+                style: TextStyle(color: Colors.white54),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.purpleAccent.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.psychology_outlined,
+                color: Colors.purpleAccent,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                "المصحح التكتيكي الذكي",
+                style: TextStyle(
+                  color: Colors.purpleAccent.shade100,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const Divider(color: Colors.white10, height: 20),
+
+          if (_suggestedScore == null)
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.purpleAccent.shade700,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: _isAnalyzing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.auto_awesome,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                label: Text(
+                  _isAnalyzing
+                      ? "جاري قراءة وتحليل الإجابة..."
+                      : "استشارة المصحح الذكي 🤖",
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+                onPressed: _isAnalyzing ? null : _runAiGrading,
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.purple.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "الدرجة المقترحة: $_suggestedScore / ${widget.maxPoints}",
+                        style: const TextStyle(
+                          color: Colors.greenAccent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.verified_user_outlined,
+                        color: Colors.greenAccent,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "تبرير الـ AI: $_aiJustification",
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green.shade700,
+                      ),
+                      child: const Text(
+                        "اعتماد هذه الدرجة والتبرير تلقائياً",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onPressed: () => widget.onGradeAccepted(
+                        _suggestedScore!,
+                        _aiJustification!,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
