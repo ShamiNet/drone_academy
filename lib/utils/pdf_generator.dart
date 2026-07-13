@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:drone_academy/models/pdf_report_data.dart';
+import 'package:drone_academy/models/task_model.dart';
+import 'package:drone_academy/models/task_progress_model.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -803,3 +805,194 @@ const String _starSvg =
     '<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>';
 const String _trendingUpSvg =
     '<svg viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>';
+
+// =========================================================================
+// تقرير الواجبات اليومية (Daily Tasks Report) — للأونر/الأدمن
+// =========================================================================
+Future<pw.Document> createTaskReportPdfDocument({
+  required TaskModel task,
+  required List<TaskProgressModel> progressList,
+  required String creatorName,
+}) async {
+  final doc = pw.Document();
+  final assets = await _loadAssets('ar');
+  final now = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
+
+  final completed = progressList.where((p) => p.isCompleted).length;
+  final overdue = progressList.where((p) => p.isOverdue).length;
+  final inProgress = progressList.where((p) => p.isInProgress).length;
+  final pending = progressList.where((p) => p.isPending).length;
+
+  final tableData = progressList.map((p) {
+    return [
+      p.userName,
+      p.userRole,
+      p.progressLabel,
+      '${p.percent}%',
+      p.statusLabel,
+      p.lastUpdateAt != null
+          ? DateFormat('yyyy-MM-dd HH:mm').format(p.lastUpdateAt!)
+          : '-',
+    ];
+  }).toList();
+
+  doc.addPage(
+    pw.MultiPage(
+      maxPages: 1000,
+      pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4,
+        textDirection: pw.TextDirection.rtl,
+        margin: const pw.EdgeInsets.all(20),
+        theme: pw.ThemeData.withFont(base: assets.font, bold: assets.font),
+      ),
+      header: (context) =>
+          _buildHeader(assets.logo, now, 'ar', assets.font, assets.fallbackFont),
+      footer: (context) =>
+          _buildFooter(context, creatorName, assets.font, assets.fallbackFont),
+      build: (context) => [
+        pw.SizedBox(height: 20),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.symmetric(vertical: 12, horizontal: 15),
+          decoration: const pw.BoxDecoration(
+            color: kPrimaryColor,
+            borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
+          ),
+          child: pw.Column(
+            children: [
+              pw.Text(
+                'تقرير واجب: ${task.title}',
+                style: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 18,
+                  fontWeight: pw.FontWeight.bold,
+                  font: assets.font,
+                  fontFallback: [assets.fallbackFont],
+                ),
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                '${task.typeLabel} • ${task.recurrenceLabel} • ${task.assignmentLabel}',
+                style: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 11,
+                  font: assets.font,
+                  fontFallback: [assets.fallbackFont],
+                ),
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 16),
+        pw.Row(
+          children: [
+            _taskStatCard('منجز', completed.toString(), kSuccessColor, assets),
+            pw.SizedBox(width: 8),
+            _taskStatCard(
+              'قيد التنفيذ',
+              inProgress.toString(),
+              kSecondaryColor,
+              assets,
+            ),
+            pw.SizedBox(width: 8),
+            _taskStatCard(
+              'متأخر',
+              overdue.toString(),
+              const PdfColor.fromInt(0xFFC62828),
+              assets,
+            ),
+            pw.SizedBox(width: 8),
+            _taskStatCard('لم يبدأ', pending.toString(), kDarkGrey, assets),
+          ],
+        ),
+        pw.SizedBox(height: 20),
+        pw.Text(
+          'تفاصيل المشاركين (${progressList.length})',
+          style: pw.TextStyle(
+            fontSize: 14,
+            fontWeight: pw.FontWeight.bold,
+            color: kPrimaryColor,
+            font: assets.font,
+            fontFallback: [assets.fallbackFont],
+          ),
+        ),
+        pw.SizedBox(height: 8),
+        pw.TableHelper.fromTextArray(
+          headers: const [
+            'الاسم',
+            'الدور',
+            'الإنجاز',
+            'النسبة',
+            'الحالة',
+            'آخر تحديث',
+          ],
+          data: tableData,
+          border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+          headerStyle: pw.TextStyle(
+            color: kDarkGrey,
+            fontWeight: pw.FontWeight.bold,
+            fontSize: 9,
+            font: assets.font,
+            fontFallback: [assets.fallbackFont],
+          ),
+          headerDecoration: const pw.BoxDecoration(color: kLightGrey),
+          cellStyle: pw.TextStyle(
+            fontSize: 9,
+            color: kDarkGrey,
+            font: assets.font,
+            fontFallback: [assets.fallbackFont],
+          ),
+          cellPadding: const pw.EdgeInsets.symmetric(
+            horizontal: 6,
+            vertical: 6,
+          ),
+          cellAlignment: pw.Alignment.centerRight,
+        ),
+      ],
+    ),
+  );
+
+  return doc;
+}
+
+pw.Widget _taskStatCard(
+  String label,
+  String value,
+  PdfColor color,
+  _Assets assets,
+) {
+  return pw.Expanded(
+    child: pw.Container(
+      padding: const pw.EdgeInsets.symmetric(vertical: 10),
+      decoration: pw.BoxDecoration(
+        color: kLightGrey,
+        borderRadius: pw.BorderRadius.circular(8),
+        border: pw.Border.all(color: color, width: 0.5),
+      ),
+      child: pw.Column(
+        children: [
+          pw.Text(
+            value,
+            style: pw.TextStyle(
+              color: color,
+              fontSize: 16,
+              fontWeight: pw.FontWeight.bold,
+              font: assets.font,
+              fontFallback: [assets.fallbackFont],
+            ),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              color: kDarkGrey,
+              fontSize: 9,
+              font: assets.font,
+              fontFallback: [assets.fallbackFont],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

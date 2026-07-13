@@ -1,34 +1,273 @@
-import 'package:flutter/material.dart';
+// lib/screens/notifications_screen.dart
+//
+// تغذية إشعارات حقيقية مرتبطة بمجموعة user_notifications في Firestore
+// (يكتب فيها Cloud Functions عند: واجب جديد، تحديث تقدم، اكتمال، أو تأخر).
+// تظهر هذه التغذية حتى لو كانت أذونات إشعارات الـ Push مرفوضة على الجهاز.
 
-class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({Key? key}) : super(key: key);
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:drone_academy/screens/manage_tasks_screen.dart';
+import 'package:drone_academy/screens/my_tasks_screen.dart';
+import 'package:drone_academy/services/api_service.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  final Color _bgColor = const Color(0xFF0F172A);
+  final Color _cardColor = const Color(0xFF1E2230);
+  final Color _primaryColor = const Color(0xFFFF9800);
+
+  String? get _uid =>
+      (ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'])
+          ?.toString();
+
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'new_task':
+        return Icons.assignment_add;
+      case 'task_progress':
+        return Icons.trending_up;
+      case 'task_completed':
+        return Icons.celebration;
+      case 'task_overdue':
+      case 'user_overdue':
+        return Icons.warning_amber_rounded;
+      default:
+        return Icons.notifications;
+    }
+  }
+
+  Color _colorForType(String type) {
+    switch (type) {
+      case 'new_task':
+        return Colors.blueAccent;
+      case 'task_progress':
+        return Colors.cyanAccent;
+      case 'task_completed':
+        return Colors.green;
+      case 'task_overdue':
+      case 'user_overdue':
+        return Colors.redAccent;
+      default:
+        return _primaryColor;
+    }
+  }
+
+  Future<void> _markAsRead(DocumentSnapshot doc) async {
+    if (doc.get('isRead') == true) return;
+    await doc.reference.update({'isRead': true});
+  }
+
+  Future<void> _markAllAsRead(List<QueryDocumentSnapshot> docs) async {
+    final unread = docs.where((d) => d.get('isRead') != true).toList();
+    if (unread.isEmpty) return;
+    final batch = FirebaseFirestore.instance.batch();
+    for (final doc in unread) {
+      batch.update(doc.reference, {'isRead': true});
+    }
+    await batch.commit();
+  }
+
+  void _handleNotificationTap(Map<String, dynamic> data) {
+    final notifData = Map<String, dynamic>.from(data['data'] ?? {});
+    final taskId = notifData['taskId'];
+    if (taskId == null) return;
+
+    final role = (ApiService.currentUser?['role'] ?? '').toString();
+    if (role == 'owner' || role == 'admin') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const ManageTasksScreen()),
+      );
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const MyTasksScreen()),
+      );
+    }
+  }
+
+  String _formatTime(Timestamp? timestamp) {
+    if (timestamp == null) return '';
+    final date = timestamp.toDate();
+    final now = DateTime.now();
+    final diff = now.difference(date);
+    if (diff.inMinutes < 1) return 'الآن';
+    if (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} دقيقة';
+    if (diff.inHours < 24) return 'منذ ${diff.inHours} ساعة';
+    if (diff.inDays < 7) return 'منذ ${diff.inDays} يوم';
+    return DateFormat('yyyy-MM-dd HH:mm').format(date);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final uid = _uid;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: _bgColor,
       appBar: AppBar(
         title: const Text('الإشعارات', style: TextStyle(color: Colors.white)),
-        backgroundColor: const Color(0xFF1E2230),
+        backgroundColor: _cardColor,
         iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.notifications_off_outlined,
-              size: 80,
-              color: Colors.white.withOpacity(0.3),
+        actions: [
+          if (uid != null)
+            StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('user_notifications')
+                  .where('uid', isEqualTo: uid)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                final docs = snapshot.data?.docs ?? [];
+                return IconButton(
+                  tooltip: 'تعليم الكل كمقروء',
+                  icon: const Icon(Icons.done_all, color: Colors.white70),
+                  onPressed: docs.isEmpty
+                      ? null
+                      : () => _markAllAsRead(docs),
+                );
+              },
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'لا توجد إشعارات حالياً',
-              style: TextStyle(color: Colors.white70, fontSize: 18),
-            ),
-          ],
-        ),
+        ],
       ),
+      body: uid == null
+          ? const Center(
+              child: Text(
+                'يجب تسجيل الدخول لعرض الإشعارات',
+                style: TextStyle(color: Colors.white70),
+              ),
+            )
+          : StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('user_notifications')
+                  .where('uid', isEqualTo: uid)
+                  .orderBy('createdAt', descending: true)
+                  .limit(100)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Center(
+                    child: CircularProgressIndicator(color: _primaryColor),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text(
+                      'خطأ في تحميل الإشعارات: ${snapshot.error}',
+                      style: const TextStyle(color: Colors.white70),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                final docs = snapshot.data?.docs ?? [];
+
+                if (docs.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.notifications_off_outlined,
+                          size: 80,
+                          color: Colors.white.withOpacity(0.3),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'لا توجد إشعارات حالياً',
+                          style: TextStyle(color: Colors.white70, fontSize: 18),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final doc = docs[index];
+                    final data = doc.data() as Map<String, dynamic>;
+                    final type = (data['data']?['type'] ?? '').toString();
+                    final isRead = data['isRead'] == true;
+
+                    return Card(
+                      color: isRead
+                          ? _cardColor
+                          : _cardColor.withOpacity(0.85),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: isRead
+                            ? BorderSide.none
+                            : BorderSide(
+                                color: _primaryColor.withOpacity(0.4),
+                              ),
+                      ),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: _colorForType(
+                            type,
+                          ).withOpacity(0.15),
+                          child: Icon(
+                            _iconForType(type),
+                            color: _colorForType(type),
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          data['title']?.toString() ?? '',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: isRead
+                                ? FontWeight.normal
+                                : FontWeight.bold,
+                          ),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 4),
+                            Text(
+                              data['body']?.toString() ?? '',
+                              style: const TextStyle(color: Colors.white54),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _formatTime(data['createdAt'] as Timestamp?),
+                              style: const TextStyle(
+                                color: Colors.white38,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                        trailing: isRead
+                            ? null
+                            : Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: _primaryColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                        onTap: () {
+                          _markAsRead(doc);
+                          _handleNotificationTap(data);
+                        },
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
     );
   }
 }

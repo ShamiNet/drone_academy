@@ -1,3 +1,5 @@
+// lib/screens/manage_users_screen.dart
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/add_user_screen.dart';
@@ -6,6 +8,7 @@ import 'package:drone_academy/screens/user_details_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
+import 'package:drone_academy/widgets/trainee_report_wizard.dart'; // استيراد المعالج الجديد
 import 'package:flutter/material.dart';
 
 class ManageUsersScreen extends StatefulWidget {
@@ -123,7 +126,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   String _getRoleLabel(String role, AppLocalizations l10n) {
     switch (role.toLowerCase()) {
       case 'owner':
-        return l10n.generalSupervisor; // ✅ تم التغيير لاستدعاء "المشرف العام"
+        return l10n.generalSupervisor; // المشرف العام
       case 'admin':
         return l10n.admin;
       case 'trainer':
@@ -337,12 +340,9 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                         value: 'All',
                                         child: Text(l10n.all),
                                       ),
-                                      // ✅ تم إضافة هذا الخيار لتجنب المشاكل في الفلترة أيضاً
                                       DropdownMenuItem(
                                         value: 'owner',
-                                        child: Text(
-                                          l10n.generalSupervisor,
-                                        ), // ✅ "المشرف العام"
+                                        child: Text(l10n.generalSupervisor),
                                       ),
                                       DropdownMenuItem(
                                         value: 'admin',
@@ -398,12 +398,10 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                     ],
                                     onChanged: (val) => setState(() {
                                       _selectedUnitFilter = val!;
-                                      // إعادة تعيين التبعية عند تغيير الوحدة
                                       if (val != 'markazia' && val != 'All') {
                                         _selectedAffiliationFilter = 'All';
                                       } else if (val == 'markazia' &&
                                           _selectedAffiliationFilter == 'All') {
-                                        // إذا تم اختيار مركزية وكانت التبعية "الكل"، اجعلها فارغة لإجبار الاختيار
                                         _selectedAffiliationFilter = '';
                                       }
                                     }),
@@ -677,10 +675,8 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Wrap(
-                                      spacing:
-                                          6.0, // المسافة الأفقية بين العناصر
-                                      runSpacing:
-                                          4.0, // المسافة العمودية عند النزول لسطر جديد
+                                      spacing: 6.0,
+                                      runSpacing: 4.0,
                                       children: [
                                         if (unitType.isNotEmpty)
                                           InkWell(
@@ -695,7 +691,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                                     horizontal: 6,
                                                     vertical: 2,
                                                   ),
-                                              // تم إزالة margin من هنا لأن الـ Wrap يتكفل بالمسافات
                                               decoration: BoxDecoration(
                                                 color: _getUnitColor(unitType),
                                                 borderRadius:
@@ -842,6 +837,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   ) {
     final l10n = AppLocalizations.of(context)!;
     final bool isBlocked = user['isBlocked'] == true;
+    final String role = (user['role'] ?? 'trainee').toString().toLowerCase();
 
     showModalBottomSheet(
       context: context,
@@ -864,6 +860,29 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                 ),
               ),
               const Divider(color: Colors.grey),
+
+              // زر معالج التقارير المتقدم المدمج تكتيكياً
+              if (role == 'trainee')
+                ListTile(
+                  leading: const Icon(
+                    Icons.picture_as_pdf,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    'إصدار تقرير أداء فني (PDF)',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    TraineeReportWizard.openReportWizard(
+                      context: context,
+                      traineeUid: (user['id'] ?? user['uid']).toString(),
+                      traineeName: (user['displayName'] ?? 'No Name')
+                          .toString(),
+                    );
+                  },
+                ),
+
               ListTile(
                 leading: const Icon(Icons.edit, color: Colors.blue),
                 title: Text(
@@ -976,7 +995,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. الدور
                     Text(
                       l10n.role,
                       style: const TextStyle(color: Colors.grey, fontSize: 12),
@@ -1013,7 +1031,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 2. المستوى
                     if (currentRole == 'trainee') ...[
                       Text(
                         l10n.traineeLevel,
@@ -1048,7 +1065,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                       const SizedBox(height: 16),
                     ],
 
-                    // 3. نوع الوحدة
                     Text(
                       l10n.unitType,
                       style: const TextStyle(color: Colors.grey, fontSize: 12),
@@ -1079,7 +1095,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 3.5. اللواء
                     const Text(
                       'اللواء',
                       style: TextStyle(color: Colors.grey, fontSize: 12),
@@ -1129,7 +1144,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 4. المدرب المسؤول
                     Text(
                       l10n.responsibleTrainer,
                       style: const TextStyle(color: Colors.grey, fontSize: 12),
@@ -1173,7 +1187,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 5. صلاحية الوصول للمخزون والمعدات
                     if (currentRole == 'trainee') ...[
                       Row(
                         children: [
@@ -1406,7 +1419,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
     required List<DropdownMenuItem<String>> items,
     required ValueChanged<String?> onChanged,
   }) {
-    // Ensure value is in items, otherwise use the first item's value
     String validValue = value;
     if (!items.any((item) => item.value == value)) {
       validValue = items.isNotEmpty ? items.first.value! : '';

@@ -1,3 +1,5 @@
+// lib/screens/profile_screen.dart
+
 import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -7,6 +9,7 @@ import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 import 'package:drone_academy/widgets/language_selector.dart';
 import 'package:drone_academy/widgets/loading_view.dart';
+import 'package:drone_academy/widgets/trainee_report_wizard.dart'; // استيراد معالج التقارير المطور
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -39,7 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _telegramController = TextEditingController();
   final _recommendationController = TextEditingController();
 
-  // --- الحقول الجديدة (Dropdowns) ---
+  // --- Dropdowns ---
   String? _selectedMaritalStatus;
   String? _selectedUnitType;
   String? _selectedAffiliation;
@@ -96,10 +99,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _telegramController.text = data['telegram'] ?? '';
           _recommendationController.text = data['recommendation'] ?? '';
 
-          // [تصحيح الخطأ هنا] ✅
-          // التحقق من القيم القادمة من السيرفر: إذا كانت نصاً فارغاً، نحولها لـ null
-          // لكي لا ينهار الـ DropdownButton
-
           String? ms = data['maritalStatus'];
           if (ms != null &&
               (ms.isEmpty || !['single', 'married'].contains(ms))) {
@@ -150,7 +149,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final imageBytes = await pickedFile.readAsBytes();
     if (!mounted) return;
 
-    // شاشة القص
     final Uint8List? croppedBytes = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -307,7 +305,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logout() async {
-    final l10n = AppLocalizations.of(context)!;
     if (!mounted) return;
 
     await _apiService.logout();
@@ -324,6 +321,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_isLoading) {
       return LoadingView(message: l10n.loading);
     }
+
+    final String targetRole = (_user?['role'] ?? 'trainee')
+        .toString()
+        .toLowerCase();
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -410,7 +411,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               controller: _nicknameController,
             ),
 
-            // --- اختيار التبعية ---
             _buildDropdownField(
               icon: Icons.group_work,
               label: "التبعية",
@@ -426,7 +426,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onChanged: (val) => setState(() => _selectedAffiliation = val),
             ),
 
-            // --- اختيار نوع الوحدة ---
             _buildDropdownField(
               icon: Icons.flag,
               label: l10n.unitType,
@@ -484,7 +483,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isNumber: true,
             ),
 
-            // --- اختيار الحالة الاجتماعية ---
             _buildDropdownField(
               icon: Icons.family_restroom,
               label: "الحالة الاجتماعية",
@@ -536,7 +534,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
               controller: _recommendationController,
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 30),
+
+            // زر معالج التقارير المتقدم المدمج تكتيكياً وهندسيًا داخل البروفايل
+            if (_isSupervisor && targetRole == 'trainee') ...[
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent, width: 1.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text(
+                    'إصدار تقرير الأداء الفني (PDF)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  onPressed: () {
+                    TraineeReportWizard.openReportWizard(
+                      context: context,
+                      traineeUid: (_user!['uid'] ?? _user!['id']).toString(),
+                      traineeName:
+                          (_nameController.text.isNotEmpty
+                                  ? _nameController.text
+                                  : 'مطلب تقييم')
+                              .toString(),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
             SizedBox(
               width: double.infinity,
               height: 50,

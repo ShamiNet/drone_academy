@@ -3,7 +3,31 @@ plugins {
 }
 
 allprojects {
+    buildscript {
+        repositories {
+            maven {
+                url = uri("https://maven.aliyun.com/repository/google")
+            }
+            maven {
+                url = uri("https://maven.aliyun.com/repository/central")
+            }
+            maven {
+                url = uri("https://maven.aliyun.com/repository/public")
+            }
+            google()
+            mavenCentral()
+        }
+    }
     repositories {
+        maven {
+            url = uri("https://maven.aliyun.com/repository/google")
+        }
+        maven {
+            url = uri("https://maven.aliyun.com/repository/central")
+        }
+        maven {
+            url = uri("https://maven.aliyun.com/repository/public")
+        }
         google()
         mavenCentral()
     }
@@ -19,12 +43,27 @@ subprojects {
 
 subprojects {
     project.evaluationDependsOn(":app")
-    
+
+    // إزالة package= من AndroidManifest للمكتبات القديمة (مثل isar_flutter_libs)
+    // لأن AGP 8+ يعتمد على namespace في build.gradle ويظهر Recommendation إن بقي package=
+    val manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
+    if (manifestFile.exists()) {
+        val original = manifestFile.readText()
+        val stripped = original.replace(Regex("""\s+package="[^"]*""""), "")
+        if (stripped != original) {
+            try {
+                manifestFile.writeText(stripped)
+            } catch (_: Exception) {
+                // قد يكون الـ pub-cache للقراءة فقط في بعض البيئات
+            }
+        }
+    }
+
     // 🟢 دالة لتطبيق التعديلات الإجبارية (رفع الـ SDK وإصلاح الـ Namespace)
     val configureAndroid: (Project) -> Unit = { proj ->
         val androidExt = proj.extensions.findByName("android")
         if (androidExt != null) {
-            // 1. إجبار المكتبات على استخدام compileSdk 35 لدعم أندرويد 15 (يحل مشكلة connectivity_plus)
+            // 1. إجبار المكتبات على استخدام compileSdk حديث
             try {
                 androidExt.javaClass.getMethod("setCompileSdk", Int::class.java).invoke(androidExt, 36)
             } catch (e: Exception) {
@@ -32,13 +71,19 @@ subprojects {
                     androidExt.javaClass.getMethod("setCompileSdkVersion", Int::class.java).invoke(androidExt, 36)
                 } catch (e2: Exception) {}
             }
-            
-            // 2. إصلاح مساحة الأسماء للمكتبات القديمة
+
+            // 2. إصلاح مساحة الأسماء للمكتبات القديمة (يفضّل project.group مثل isar)
             try {
                 val getNamespace = androidExt.javaClass.getMethod("getNamespace")
                 val setNamespace = androidExt.javaClass.getMethod("setNamespace", String::class.java)
                 if (getNamespace.invoke(androidExt) == null) {
-                    setNamespace.invoke(androidExt, "com.${proj.name.replace("-", "_")}")
+                    val group = proj.group?.toString().orEmpty()
+                    val namespace = when {
+                        proj.name == "isar_flutter_libs" -> "dev.isar.isar_flutter_libs"
+                        group.isNotBlank() && group != "unspecified" -> group
+                        else -> "com.${proj.name.replace("-", "_")}"
+                    }
+                    setNamespace.invoke(androidExt, namespace)
                 }
             } catch (e: Exception) {}
         }

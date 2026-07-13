@@ -1,3 +1,5 @@
+// lib/screens/manage_equipment_screen.dart
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/edit_equipment_screen.dart';
@@ -5,6 +7,7 @@ import 'package:drone_academy/screens/equipment_history_screen.dart';
 import 'package:drone_academy/services/api_service.dart'; // استيراد الخدمة
 import 'package:drone_academy/widgets/empty_state_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:drone_academy/utils/equipment_action_helper.dart';
 
 class ManageEquipmentScreen extends StatefulWidget {
   const ManageEquipmentScreen({super.key});
@@ -109,11 +112,7 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
               if (!mounted) return;
 
               if (deleted) {
-                setState(() {
-                  _equipmentFuture = _apiService.getEquipment(
-                    forceRefresh: true,
-                  );
-                });
+                _onRefresh();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('تم حذف المعدة بنجاح')),
                 );
@@ -123,6 +122,234 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
                 ).showSnackBar(SnackBar(content: Text(l10n.failed)));
               }
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openEditEquipment(Map<String, dynamic> eq) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => EditEquipmentScreen(equipment: eq)),
+    ).then((_) => _onRefresh());
+  }
+
+  // وبدجت بطاقة المعدة المطورة الشاملة لشريط العمليات التكتيكية السريعة وإدارة العهدة
+  Widget _buildEquipmentTile(
+    Map<String, dynamic> eq,
+    VoidCallback onRefreshNeeded,
+  ) {
+    final status = eq['status'] ?? 'available';
+    final isAvailable = status == 'available';
+    final isBattery = eq['type'] == 'battery';
+    final String? imageUrl = eq['imageUrl'];
+
+    return Card(
+      color: const Color(
+        0xFF111318,
+      ), // تغميق لون الكارت الداخلي للتناسق الشجري البصري
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        children: [
+          ListTile(
+            contentPadding: const EdgeInsets.all(12),
+            leading: GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => EquipmentHistoryScreen(
+                    equipmentId: eq['id'],
+                    equipmentName: eq['name'] ?? '',
+                  ),
+                ),
+              ),
+              child: CircleAvatar(
+                radius: 24,
+                backgroundColor: Colors.grey.shade800,
+                backgroundImage: (imageUrl != null && imageUrl.isNotEmpty)
+                    ? CachedNetworkImageProvider(imageUrl)
+                    : null,
+                child: (imageUrl == null || imageUrl.isEmpty)
+                    ? Icon(
+                        _getIconForType(eq['type'] ?? 'other'),
+                        color: Colors.grey,
+                        size: 22,
+                      )
+                    : null,
+              ),
+            ),
+            title: Text(
+              eq['name'] ?? '',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _getStatusColor(status).withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: _getStatusColor(status),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        _translateKey(status),
+                        style: TextStyle(
+                          color: _getStatusColor(status),
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isAvailable
+                            ? 'متوفرة في المخزن'
+                            : 'مع: ${eq['assignedToName'] ?? 'مجهول'}',
+                        style: TextStyle(
+                          color: isAvailable
+                              ? Colors.greenAccent
+                              : Colors.orangeAccent,
+                          fontSize: 12,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                if (isBattery) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'دورات الشحن: ${eq['totalChargeCycles'] ?? 0}',
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
+                  onPressed: () => _openEditEquipment(eq),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                  onPressed: () =>
+                      _showDeleteConfirmationDialog(eq['id'], eq['name'] ?? ''),
+                ),
+              ],
+            ),
+          ),
+
+          // شريط العمليات السريعة الجديد للتحكم بالبطاريات والعهدة الإدارية بنقرة واحدة
+          Container(
+            color: Colors.black.withOpacity(
+              0.25,
+            ), // ✅ حل احترافي باستخدام الشفافية المطلوبة بدقة
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (isBattery)
+                  TextButton.icon(
+                    icon: const Icon(
+                      Icons.bolt,
+                      color: Colors.yellow,
+                      size: 16,
+                    ),
+                    label: const Text(
+                      'شحنة جديدة',
+                      style: TextStyle(color: Colors.yellow, fontSize: 12),
+                    ),
+                    onPressed: () => EquipmentActionHelper.addChargeCycle(
+                      context,
+                      eq,
+                      onRefreshNeeded,
+                    ),
+                  ),
+                const Spacer(),
+                if (isAvailable)
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF9800),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.outbox,
+                      color: Colors.black,
+                      size: 16,
+                    ),
+                    label: const Text(
+                      'تسليم عهدة',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: () => EquipmentActionHelper.showCheckoutDialog(
+                      context,
+                      eq,
+                      onRefreshNeeded,
+                    ),
+                  )
+                else
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.move_to_inbox,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    label: const Text(
+                      'استرجاع العهدة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: () => EquipmentActionHelper.handleReturn(
+                      context,
+                      eq,
+                      onRefreshNeeded,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -140,13 +367,12 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const EditEquipmentScreen()),
-        ),
+        ).then((_) => _onRefresh()),
         backgroundColor: const Color(0xFFFF9800),
         child: const Icon(Icons.add, color: Colors.black),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
 
-      // استخدام FutureBuilder مع RefreshIndicator
       body: RefreshIndicator(
         onRefresh: _onRefresh,
         child: FutureBuilder<List<dynamic>>(
@@ -172,7 +398,6 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
               );
             }
 
-            // تجميع البيانات (التي أصبحت Map الآن)
             final Map<String, List<dynamic>> equipmentByType = {};
             for (var equipment in equipmentList) {
               final type = equipment['type'] as String? ?? 'other';
@@ -188,184 +413,53 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
                 final type = sortedTypes[index];
                 final items = equipmentByType[type]!;
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
+                // ✅ تم تحويل الـ Container إلى Material لتلافي مشكلة حجب الـ Ink Splash
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Material(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Theme(
-                    data: Theme.of(
-                      context,
-                    ).copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      initiallyExpanded: true,
-                      collapsedIconColor: Colors.grey,
-                      iconColor: const Color(0xFF8FA1B4),
-                      title: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: const Color(
-                              0xFF3F51B5,
-                            ).withOpacity(0.2),
-                            child: Icon(
-                              _getIconForType(type),
-                              color: const Color(0xFF5C6BC0),
-                              size: 20,
+                    clipBehavior: Clip.antiAlias,
+                    child: Theme(
+                      data: Theme.of(
+                        context,
+                      ).copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        initiallyExpanded: false,
+                        collapsedIconColor: Colors.grey,
+                        iconColor: const Color(0xFF8FA1B4),
+                        title: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: const Color(
+                                0xFF3F51B5,
+                              ).withOpacity(0.2),
+                              child: Icon(
+                                _getIconForType(type),
+                                color: const Color(0xFF5C6BC0),
+                                size: 20,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            '${_translateKey(type)} (${items.length})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Colors.white,
+                            const SizedBox(width: 12),
+                            Text(
+                              '${_translateKey(type)} (${items.length})',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        children: items.map((item) {
+                          // استدعاء وبدجت الكارت المطور الداخلي وتمرير تابع تحديث الـ Future الفوري تلقائياً
+                          return _buildEquipmentTile(
+                            item as Map<String, dynamic>,
+                            _onRefresh,
+                          );
+                        }).toList(),
                       ),
-                      children: items.map((item) {
-                        final imageUrl = item['imageUrl'];
-                        final status = item['status'] ?? 'available';
-
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              top: BorderSide(
-                                color: Colors.white.withOpacity(0.05),
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete,
-                                  color: Colors.red,
-                                  size: 20,
-                                ),
-                                onPressed: () => _showDeleteConfirmationDialog(
-                                  item['id'],
-                                  item['name'],
-                                ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
-                              const SizedBox(width: 16),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.edit,
-                                  color: Colors.blue,
-                                  size: 20,
-                                ),
-                                // ملاحظة: يجب تحديث EditEquipmentScreen ليقبل Map أيضاً
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        EditEquipmentScreen(equipment: item),
-                                  ),
-                                ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
-                              const SizedBox(width: 16),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _getStatusColor(
-                                    status,
-                                  ).withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: _getStatusColor(status),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  _translateKey(status),
-                                  style: TextStyle(
-                                    color: _getStatusColor(status),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        _getIconForType(
-                                          item['type'] ?? 'other',
-                                        ),
-                                        color: Colors.white70,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        item['name'] ?? '',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    _translateKey(item['type'] ?? 'other'),
-                                    style: const TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 12),
-                              GestureDetector(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => EquipmentHistoryScreen(
-                                      equipmentId: item['id'],
-                                      equipmentName: item['name'] ?? '',
-                                    ),
-                                  ),
-                                ),
-                                child: CircleAvatar(
-                                  radius: 22,
-                                  backgroundColor: Colors.grey.shade800,
-                                  backgroundImage:
-                                      (imageUrl != null && imageUrl.isNotEmpty)
-                                      ? CachedNetworkImageProvider(imageUrl)
-                                      : null,
-                                  child: (imageUrl == null || imageUrl.isEmpty)
-                                      ? Icon(
-                                          _getIconForType(item['type']),
-                                          color: Colors.grey,
-                                          size: 20,
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
                     ),
                   ),
                 );

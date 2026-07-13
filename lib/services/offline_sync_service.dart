@@ -48,6 +48,8 @@ class OfflineSyncService {
         return _apiService.addDailyNote(mutation.payload);
       case OfflineMutationType.addCompetitionEntry:
         return _apiService.addCompetitionEntry(mutation.payload);
+      case OfflineMutationType.addTaskProgressUpdate:
+        return _apiService.submitTaskProgressUpdate(mutation.payload);
     }
   }
 }

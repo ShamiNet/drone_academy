@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:drone_academy/screens/advanced_permissions_screen.dart';
 import 'package:drone_academy/screens/my_progress_screen.dart';
 import 'package:drone_academy/services/isar_service.dart';
+import 'package:drone_academy/services/offline_evaluation_sync_service.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -35,6 +36,9 @@ import 'package:drone_academy/screens/admin_quizzes_screen.dart';
 import 'package:drone_academy/screens/admin_review_results_screen.dart';
 import 'package:drone_academy/screens/admin_progress_access_screen.dart';
 import 'package:drone_academy/screens/manage_competitions_tab.dart';
+import 'package:drone_academy/screens/manage_tasks_screen.dart';
+import 'package:drone_academy/screens/my_tasks_screen.dart';
+import 'package:drone_academy/screens/notifications_screen.dart';
 
 // 📊 متغير عام لقياس الأداء
 class PerformanceTracker {
@@ -77,7 +81,11 @@ void main() async {
   };
   // تهيئة Isar
   await IsarService().init();
+  // 🆕 تشغيل واستدعاء الخدمة التكتيكية للعمل بدون إنترنت
+  OfflineEvaluationSyncService().listenToNetworkChanges();
 
+  // محاولة المزامنة الفورية عند الإقلاع إذا كان هناك بيانات معلقة مسبقاً
+  await OfflineEvaluationSyncService().syncPendingEvaluations();
   runApp(const MyApp());
 }
 
@@ -199,6 +207,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               const AdvancedPermissionsScreen(),
           // 👇 أضف هذا السطر هنا
           '/my_progress': (context) => const MyProgressScreen(),
+          // 🆕 نظام الواجبات اليومية
+          '/manage_tasks': (context) => const ManageTasksScreen(),
+          '/my_tasks': (context) => const MyTasksScreen(),
+          '/notifications': (context) => const NotificationsScreen(),
         },
 
         home: AppStatusWrapper(

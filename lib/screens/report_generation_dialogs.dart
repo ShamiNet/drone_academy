@@ -5,7 +5,7 @@ import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/models/pdf_report_data.dart';
 import 'package:drone_academy/services/ai_analyzer_service.dart';
 import 'package:drone_academy/services/api_service.dart';
-import 'package:drone_academy/utils/pdf_generator.dart';
+import 'package:drone_academy/utils/pdf_generator.dart'; // استهلاك محرك التوليد المصلح الشامل للغات[cite: 4]
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -205,7 +205,7 @@ Future<void> _showReportOptionsDialog(
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 🆕 اختيار اللغة
+                // اختيار اللغة الموحدة
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -215,7 +215,7 @@ Future<void> _showReportOptionsDialog(
                     color: const Color(0xFF2A3142),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: const Color(0xFF8FA1B4).withValues(alpha: 0.3),
+                      color: const Color(0xFF8FA1B4).withOpacity(0.3),
                     ),
                   ),
                   child: DropdownButtonHideUnderline(
@@ -290,9 +290,7 @@ Future<void> _showReportOptionsDialog(
                 ),
                 child: const Text('إنشاء'),
                 onPressed: () {
-                  print(
-                    '🎯 تم اختيار اللغة: $selectedLanguage (العربية=ar, الإنجليزية=en, الروسية=ru)',
-                  );
+                  print('🎯 تم اختيار اللغة: $selectedLanguage');
                   print('🤖 تضمين الذكاء الاصطناعي: $includeAi');
                   print('💧 العلامة المائية: $showWatermark');
                   Navigator.of(dialogContext).pop();
@@ -301,8 +299,7 @@ Future<void> _showReportOptionsDialog(
                     selectedTraineeIds,
                     includeAiAnalysis: includeAi,
                     showWatermark: showWatermark,
-                    selectedLanguage:
-                        selectedLanguage, // 🆕 تمرير اللغة المختارة
+                    selectedLanguage: selectedLanguage,
                   );
                 },
               ),
@@ -320,7 +317,7 @@ Future<void> _processAndShowSuccessDialog(
   List<String> selectedTraineeIds, {
   required bool includeAiAnalysis,
   required bool showWatermark,
-  required String selectedLanguage, // 🆕 معامل جديد
+  required String selectedLanguage,
 }) async {
   final l10n = AppLocalizations.of(context)!;
   final currentUser = FirebaseAuth.instance.currentUser;
@@ -333,14 +330,12 @@ Future<void> _processAndShowSuccessDialog(
   print('   منشئ التقرير: $creatorName');
   print('═══════════════════════════════════════════════════════════');
 
-  // حفظ BuildContext الصحيح قبل إغلاق أي dialogs
-  // نستخدم rootNavigator للتأكد من أننا نعمل مع أعلى مستوى
   late NavigatorState navigator;
   late BuildContext safeContext;
 
   try {
     navigator = Navigator.of(context, rootNavigator: true);
-    safeContext = context; // حفظ context قبل أي عملية async
+    safeContext = context;
     print('✅ تم الحصول على Navigator و context بنجاح');
   } catch (e) {
     print('⚠️ خطأ في الحصول على Navigator: $e');
@@ -382,11 +377,7 @@ Future<void> _processAndShowSuccessDialog(
     final allResults = initialData[2] as List<dynamic>;
     final allNotes = initialData[3] as List<dynamic>;
 
-    print('✅ تم جلب البيانات:');
-    print('   📚 عدد التدريبات: ${allTrainings.length}');
-    print('   👥 عدد المستخدمين: ${allUsers.length}');
-    print('   📈 عدد النتائج: ${allResults.length}');
-    print('   📝 عدد الملاحظات: ${allNotes.length}');
+    print('✅ تم جلب البيانات');
 
     final traineeDocs = allUsers.where((u) {
       final uid = u['uid'] ?? u['id'];
@@ -408,20 +399,16 @@ Future<void> _processAndShowSuccessDialog(
           notesForAiAnalysis[uid] = notesList;
         }
       }
-      print('   📌 عدد المتدربين لديهم ملاحظات: ${notesForAiAnalysis.length}');
 
       if (notesForAiAnalysis.isNotEmpty) {
         try {
           aiSummaries = await AiAnalyzerService.summarizeAllTraineesNotes(
             notesForAiAnalysis,
           ).timeout(const Duration(seconds: 60));
-          print('✅ تم إنشاء ${aiSummaries.length} تلخيص ذكاء اصطناعي');
         } catch (e) {
           print('⚠️ خطأ في تحليل الذكاء الاصطناعي: $e');
         }
       }
-    } else {
-      print('⊘ تم تخطي تحليل الذكاء الاصطناعي');
     }
 
     print('📋 جاري معالجة بيانات المتدربين...');
@@ -433,13 +420,6 @@ Future<void> _processAndShowSuccessDialog(
 
       final myResults = resultsByTrainee[traineeId] ?? [];
       final myNotes = notesByTrainee[traineeId] ?? [];
-
-      print('   🔄 معالجة متدرب ${i + 1}/${traineeDocs.length}: $traineeName');
-      print('      ├─ النتائج: ${myResults.length}');
-      print('      ├─ الملاحظات: ${myNotes.length}');
-      print(
-        '      └─ تحليل ذكاء اصطناعي: ${aiSummaries.containsKey(traineeId) ? '✅' : '❌'}',
-      );
 
       myResults.sort((a, b) {
         DateTime dateA = DateTime.tryParse(a['date'] ?? '') ?? DateTime(2000);
@@ -511,75 +491,40 @@ Future<void> _processAndShowSuccessDialog(
       );
     }
 
-    print('═══════════════════════════════════════════════════════════');
-    print('📄 جاري إنشاء وثيقة PDF...');
-    print('   🎨 الخط: ${selectedLanguage == 'ar' ? 'Cairo' : 'Roboto'}');
-    print(
-      '   ↔️ اتجاه النص: ${selectedLanguage == 'ar' ? 'من اليمين لليسار (RTL)' : 'من اليسار لليمين (LTR)'}',
-    );
-    print('   💧 العلامة المائية: ${showWatermark ? '✅' : '❌'}');
-
-    // ✅ تمرير كود اللغة إلى مولد الـ PDF
+    // استدعاء دالة التوليد الموحدة لجميع المتدربين دفعة واحدة بنجاح[cite: 4]
     final pdfDoc = await createAllTraineesPdfDocument(
       allTraineesData,
       creatorName: creatorName,
       showWatermark: showWatermark,
-      languageCode:
-          selectedLanguage, // 🆕 استخدام اللغة المختارة بدلاً من locale
+      languageCode: selectedLanguage,
     );
 
-    print('✅ تم إنشاء وثيقة PDF بنجاح');
-    print('═══════════════════════════════════════════════════════════');
-
-    // إغلاق dialog التحميل
-    print('🔍 محاولة إغلاق dialog التحميل...');
     try {
       navigator.pop();
-      print('✅ تم إغلاق dialog التحميل من خلال Navigator');
     } catch (e) {
       print('⚠️ خطأ في إغلاق dialog: $e');
     }
 
-    // انتظار 500ms لضمان انغلاق الـ dialog تماماً
-    print('⏳ انتظار 500ms لإنهاء عملية إغلاق dialog...');
     await Future.delayed(const Duration(milliseconds: 500));
-    print('✅ انتهى الانتظار');
 
-    // عرض نافذة النجاح باستخدام Future.delayed بدون اعتماد على context.mounted
-    // لأن context قد يكون من dialog تم إغلاقه
-    print('📞 جدولة عرض نافذة النجاح...');
     // ignore: unawaited_futures
     Future.delayed(Duration.zero).then((_) {
-      print('🎯 محاولة عرض نافذة النجاح...');
       try {
-        // نحاول أولاً مع safeContext
         if (safeContext.mounted) {
-          print('✅ safeContext آمن - عرض النافذة');
           showReportReadyDialog(safeContext, pdfDoc);
         } else {
-          print('⚠️ safeContext غير صالح - محاولة بديلة');
-          // إذا فشل safeContext، نحاول عرض النافذة مباشرة من خلال Navigator
-          // باستخدام Material route
-          try {
-            navigator.push(
-              MaterialPageRoute(
-                builder: (ctx) => _ReportReadyPage(pdfDoc: pdfDoc),
-                fullscreenDialog: true,
-              ),
-            );
-            print('✅ تم عرض نافذة النجاح عبر Navigator');
-          } catch (e2) {
-            print('❌ فشل عرض النافذة: $e2');
-          }
+          navigator.push(
+            MaterialPageRoute(
+              builder: (ctx) => _ReportReadyPage(pdfDoc: pdfDoc),
+              fullscreenDialog: true,
+            ),
+          );
         }
       } catch (e) {
         print('❌ خطأ في عرض نافذة النجاح: $e');
       }
     });
   } catch (e) {
-    print('═══════════════════════════════════════════════════════════');
-    print('❌ خطأ أثناء إنشاء التقرير: $e');
-    print('═══════════════════════════════════════════════════════════');
     if (context.mounted) {
       navigator.pop();
       showCustomSnackBar(context, 'خطأ أثناء إنشاء التقرير: $e');
@@ -587,17 +532,13 @@ Future<void> _processAndShowSuccessDialog(
   }
 }
 
-// ... (الدوال المتبقية showReportReadyDialog و savePdfToDownloads كما هي في النسخة السابقة) ...
 void showReportReadyDialog(BuildContext context, pw.Document pdfDoc) {
-  print('🎉 ==================== بدء عرض نافذة النجاح ====================');
-  print('📱 استدعاء showDialog...');
   final l10n = AppLocalizations.of(context)!;
   try {
     showDialog(
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
-        print('🎨 بناء محتوى نافذة النجاح...');
         return Dialog(
           backgroundColor: const Color(0xFF1E2230),
           shape: RoundedRectangleBorder(
@@ -660,11 +601,8 @@ void showReportReadyDialog(BuildContext context, pw.Document pdfDoc) {
         );
       },
     );
-    print('✅ تم استدعاء showDialog بنجاح - النافذة يجب أن تظهر الآن');
-    print('🎉 ==================== نافذة النجاح معروضة ====================');
   } catch (e) {
     print('❌ خطأ في showReportReadyDialog: $e');
-    print('📋 Stack trace: $e');
   }
 }
 
@@ -698,7 +636,6 @@ Future<void> savePdfToDownloads(
   }
 }
 
-// --- Page Widget لعرض نافذة النجاح (بديل آمن للـ showDialog) ---
 class _ReportReadyPage extends StatelessWidget {
   final pw.Document pdfDoc;
 
@@ -706,7 +643,6 @@ class _ReportReadyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    print('🎉 ==================== عرض صفحة نافذة النجاح ====================');
     final l10n = AppLocalizations.of(context)!;
 
     return Dialog(
@@ -737,7 +673,6 @@ class _ReportReadyPage extends StatelessWidget {
               height: 50,
               child: ElevatedButton.icon(
                 onPressed: () async {
-                  print('🖨️ استدعاء وظيفة الطباعة');
                   await Printing.layoutPdf(
                     onLayout: (format) async => await pdfDoc.save(),
                   );
@@ -756,7 +691,6 @@ class _ReportReadyPage extends StatelessWidget {
             const SizedBox(height: 16),
             TextButton.icon(
               onPressed: () async {
-                print('💾 استدعاء وظيفة حفظ PDF');
                 await savePdfToDownloads(context, pdfDoc);
               },
               icon: const Icon(Icons.download),

@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:drone_academy/models/task_model.dart';
+import 'package:drone_academy/models/task_progress_model.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -120,5 +122,57 @@ class ExportService {
       }
     });
     return processedData;
+  }
+
+  /// تصدير تقرير واجب معيّن (بمشاركيه وتقدمهم) إلى ملف CSV بسيط
+  static Future<String> exportTaskReportCsv(
+    TaskModel task,
+    List<TaskProgressModel> progressList,
+  ) async {
+    var manageStatus = await Permission.manageExternalStorage.request();
+    var storageStatus = await Permission.storage.request();
+    if (!manageStatus.isGranted && !storageStatus.isGranted) {
+      throw Exception('إذن الوصول للتخزين مرفوض');
+    }
+
+    final buffer = StringBuffer();
+    buffer.writeln('الاسم,الدور,الهدف/الإنجاز,النسبة,الحالة,آخر تحديث');
+    for (final p in progressList) {
+      final lastUpdate = p.lastUpdateAt != null
+          ? DateFormat('yyyy-MM-dd HH:mm').format(p.lastUpdateAt!)
+          : '';
+      buffer.writeln(
+        [
+          _csvEscape(p.userName),
+          _csvEscape(p.userRole),
+          _csvEscape(p.progressLabel),
+          '${p.percent}%',
+          _csvEscape(p.statusLabel),
+          lastUpdate,
+        ].join(','),
+      );
+    }
+
+    final directory = await getDownloadsDirectory();
+    if (directory == null) {
+      throw Exception('لا يمكن إيجاد مسار لحفظ الملف');
+    }
+
+    final safeTitle = task.title.replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '_');
+    final fileName =
+        'task_report_${safeTitle}_${DateFormat('yyyy-MM-dd_HH-mm').format(DateTime.now())}.csv';
+    final path = '${directory.path}/$fileName';
+    final file = File(path);
+
+    // إضافة BOM لضمان ظهور النص العربي بشكل صحيح عند فتح الملف في Excel
+    await file.writeAsString('\uFEFF${buffer.toString()}');
+    return path;
+  }
+
+  static String _csvEscape(String value) {
+    if (value.contains(',') || value.contains('"') || value.contains('\n')) {
+      return '"${value.replaceAll('"', '""')}"';
+    }
+    return value;
   }
 }

@@ -18,12 +18,33 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
   // متغير لحفظ المستوى الحالي (الافتراضي 1)
   int _userLevel = 1;
   late Future<List<dynamic>> _trainingsFuture;
+  int _pendingTasksCount = 0;
 
   @override
   void initState() {
     super.initState();
     _trainingsFuture = _apiService.getTrainings();
     _refreshUserData();
+    _refreshTasksBadge();
+  }
+
+  // جلب عدد الواجبات المعلقة/المتأخرة لعرضها كشارة على أيقونة "واجباتي"
+  Future<void> _refreshTasksBadge() async {
+    try {
+      final currentUid =
+          ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'];
+      if (currentUid == null) return;
+      final tasks = await _apiService.fetchMyTasks(currentUid);
+      final count = tasks.where((t) {
+        final status = (t['progress']?['status'] ?? '').toString();
+        return status == 'pending' ||
+            status == 'in_progress' ||
+            status == 'overdue';
+      }).length;
+      if (mounted) setState(() => _pendingTasksCount = count);
+    } catch (e) {
+      debugPrint('Error refreshing tasks badge: $e');
+    }
   }
 
   // دالة لجلب أحدث بيانات للمستخدم من السيرفر
@@ -50,6 +71,7 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
       _trainingsFuture = _apiService.getTrainings(forceRefresh: true);
     });
     await _refreshUserData();
+    await _refreshTasksBadge();
   }
 
   @override
@@ -80,6 +102,24 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _onRefresh,
+          ),
+
+          // زر "واجباتي" مع شارة عدد المعلق/المتأخر
+          IconButton(
+            icon: Badge(
+              label: Text('$_pendingTasksCount'),
+              isLabelVisible: _pendingTasksCount > 0,
+              backgroundColor: Colors.redAccent,
+              child: const Icon(
+                Icons.assignment_turned_in,
+                color: Colors.deepPurpleAccent,
+              ),
+            ),
+            tooltip: 'واجباتي',
+            onPressed: () async {
+              await Navigator.pushNamed(context, '/my_tasks');
+              _refreshTasksBadge();
+            },
           ),
 
           // زر سجل التدريبات (يظهر فقط إذا كانت الصلاحية true)

@@ -45,13 +45,13 @@ dependencies:
   cached_network_image: ^3.4.1
   permission_handler: ^12.0.1
   cropperx: ^1.1.1
-  share_plus: ^12.0.1
+  share_plus: ^13.2.0
   shared_preferences: ^2.2.2
-  animate_do: ^3.3.4
-  font_awesome_flutter: ^10.12.0
-  device_info_plus: ^9.0.0
+  animate_do: ^5.1.0
+  font_awesome_flutter: ^11.0.0
+  device_info_plus: ^13.2.0
   toastification: ^3.0.3
-  package_info_plus: ^8.0.0
+  package_info_plus: ^10.2.0
   translator: ^1.0.0
   # pdfx: ^2.9.0
   isar: ^3.1.0+1
@@ -62,16 +62,23 @@ dependencies:
   lottie: ^3.1.2
   google_nav_bar: ^5.0.6
   glassmorphism: ^3.0.0
+  mobile_scanner: ^5.2.0 # حزمة سريعة وممتازة لقراءة الأكواد والكاميرا
+
+
+
+
+
+
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   # قواعد تحليل وتحسين جودة الكود
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
   change_app_package_name: ^1.5.0
   # توليد أيقونة التطبيق
-  flutter_launcher_icons: "^0.13.1"
+  flutter_launcher_icons: ^0.14.4
   isar_generator: ^3.1.0+1
   build_runner: any
 

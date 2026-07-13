@@ -11,18 +11,44 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
-        // Ensure Google's Maven and the Gradle Plugin portal are available
-        // (some plugin artifacts such as the Android Gradle Plugin are hosted on Google's Maven)
+        // مرآة عند حجب Google Maven (يعيد 404 في بعض الشبكات)
+        maven {
+            url = uri("https://maven.aliyun.com/repository/google")
+        }
+        maven {
+            url = uri("https://maven.aliyun.com/repository/central")
+        }
+        maven {
+            url = uri("https://maven.aliyun.com/repository/gradle-plugin")
+        }
+        maven {
+            url = uri("https://maven.aliyun.com/repository/public")
+        }
         maven {
             url = uri("https://dl.google.com/dl/android/maven2/")
         }
         google()
         mavenCentral()
-        // Explicit plugin portal URL as a fallback for plugin resolution
         maven {
             url = uri("https://plugins.gradle.org/m2/")
         }
         gradlePluginPortal()
+    }
+
+    // ربط معرّفات الـ plugins بـ Maven modules (لأن markers قد لا تتوفر عبر المرايا)
+    resolutionStrategy {
+        eachPlugin {
+            when (requested.id.id) {
+                "com.android.application" ->
+                    useModule("com.android.tools.build:gradle:${requested.version}")
+                "com.android.library" ->
+                    useModule("com.android.tools.build:gradle:${requested.version}")
+                "com.google.gms.google-services" ->
+                    useModule("com.google.gms:google-services:${requested.version}")
+                "org.jetbrains.kotlin.android" ->
+                    useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
+            }
+        }
     }
 }
 

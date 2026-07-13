@@ -7,6 +7,7 @@ import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart'; // إضافة حزمة المسح
 
 class EditEquipmentScreen extends StatefulWidget {
   final Map<String, dynamic>? equipment;
@@ -24,6 +25,8 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
   final _notesController = TextEditingController();
   final _flightHoursController = TextEditingController();
   final _chargeCyclesController = TextEditingController();
+  final _barcodeController =
+      TextEditingController(); // إضافة متحكم حقل الباركود
 
   String _selectedType = 'drone';
   String _selectedStatus = 'available';
@@ -45,6 +48,8 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
       final data = widget.equipment!;
       _nameController.text = data['name'] ?? '';
       _notesController.text = data['notes'] ?? '';
+      _barcodeController.text =
+          data['barcode'] ?? ''; // تعبئة الباركود في التعديل
       _flightHoursController.text = (data['totalFlightHours'] ?? 0).toString();
       _chargeCyclesController.text = (data['totalChargeCycles'] ?? 0)
           .toString();
@@ -52,6 +57,33 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
       _selectedStatus = data['status'] ?? 'available';
       _imageUrl = data['imageUrl'];
     }
+  }
+
+  // دالة فتح الكاميرا لمسح الباركود المتقدم والتقريب البصري[cite: 13]
+  void _openBarcodeScanner() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => _BarcodeScannerPage(
+          onBarcodeScanned: (code) {
+            if (code != null) {
+              debugPrint('✅ [BARCODE] تم رصد كود تكتيكي: $code');
+              if (mounted) {
+                setState(() {
+                  _barcodeController.text = code;
+                });
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('تم رصد الكود بنجاح: $code'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _pickAndUploadImage() async {
@@ -119,6 +151,8 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
     if (_formKey.currentState!.validate()) {
       final data = {
         'name': _nameController.text,
+        'barcode': _barcodeController.text
+            .trim(), // حفظ الباركود التكتيكي[cite: 13]
         'type': _selectedType,
         'status': _selectedStatus,
         'imageUrl': _imageUrl ?? '',
@@ -148,13 +182,40 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
   void dispose() {
     _nameController.dispose();
     _notesController.dispose();
+    _barcodeController.dispose(); // تفريغ متحكم الباركود
     _flightHoursController.dispose();
     _chargeCyclesController.dispose();
     super.dispose();
   }
 
+  /// Optimizes a Cloudinary URL to fetch a smaller, faster-loading image.
+  ///
+  /// This adds transformations for height, quality, and format to the URL.
+  String _getOptimizedImageUrl(String? originalUrl) {
+    if (originalUrl == null ||
+        originalUrl.isEmpty ||
+        !originalUrl.contains('res.cloudinary.com')) {
+      return originalUrl ?? '';
+    }
+
+    // Split the URL at the /upload/ part to inject transformations
+    final parts = originalUrl.split('/upload/');
+    if (parts.length == 2) {
+      // h_400: height of 400px (for high-dpi screens, as the container is 200)
+      // q_auto:good: automatically adjust quality to a good level
+      // f_auto: automatically select the best format (like webp)
+      const transformations = 'h_400,q_auto:good,f_auto';
+      return '${parts[0]}/upload/$transformations/${parts[1]}';
+    }
+
+    // Fallback to the original URL if the structure is unexpected
+    return originalUrl;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final optimizedUrl = _getOptimizedImageUrl(_imageUrl);
+
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
@@ -206,14 +267,14 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
                             offset: const Offset(0, 5),
                           ),
                         ],
-                        image: (_imageUrl != null && _imageUrl!.isNotEmpty)
+                        image: (optimizedUrl.isNotEmpty)
                             ? DecorationImage(
-                                image: CachedNetworkImageProvider(_imageUrl!),
+                                image: CachedNetworkImageProvider(optimizedUrl),
                                 fit: BoxFit.contain,
                               )
                             : null,
                       ),
-                      child: (_imageUrl == null || _imageUrl!.isEmpty)
+                      child: (optimizedUrl.isEmpty)
                           ? Center(
                               child: Icon(
                                 Icons.precision_manufacturing_outlined,
@@ -258,7 +319,52 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
 
               const SizedBox(height: 30),
 
-              // 2. البيانات الأساسية
+              // 💥 2. حقل الباركود المطور مع زر الكاميرا (تمت إضافته هنا تكتيكياً)[cite: 13]
+              FadeInUp(
+                delay: const Duration(milliseconds: 100),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _buildInputCard(
+                        icon: Icons.qr_code,
+                        label: "باركود / QR القطعة",
+                        child: TextFormField(
+                          controller: _barcodeController,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: "اضغط على الزر الجانبي للمسح الضوئي",
+                            hintStyle: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        padding: const EdgeInsets.all(16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.qr_code_scanner,
+                        color: Colors.black,
+                      ),
+                      onPressed: _openBarcodeScanner,
+                      tooltip: 'تصوير الكود والتقريب المتقدم',
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 3. البيانات الأساسية
               FadeInUp(
                 delay: const Duration(milliseconds: 200),
                 child: _buildInputCard(
@@ -408,7 +514,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
 
               const SizedBox(height: 16),
 
-              // الملاحظات
+              // Mلاحظات
               FadeInUp(
                 delay: const Duration(milliseconds: 400),
                 child: _buildInputCard(
@@ -428,7 +534,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
 
               const SizedBox(height: 40),
 
-              // زر الحفظ
+              // زر الحفظ الشامل
               FadeInUp(
                 delay: const Duration(milliseconds: 500),
                 child: SizedBox(
@@ -511,6 +617,111 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 26.0, bottom: 4),
             child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============== 🔍 صفحة فحص الكود المتقدمة المدمجة بالكامل مع ميزة الـ ZOOM[cite: 13] ============= //
+
+class _BarcodeScannerPage extends StatefulWidget {
+  final Function(String? code) onBarcodeScanned;
+
+  const _BarcodeScannerPage({required this.onBarcodeScanned});
+
+  @override
+  State<_BarcodeScannerPage> createState() => _BarcodeScannerPageState();
+}
+
+class _BarcodeScannerPageState extends State<_BarcodeScannerPage> {
+  final MobileScannerController _scannerController = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    facing: CameraFacing.back,
+    torchEnabled: false,
+  );
+  double _zoomScale =
+      0.0; // البداية من صفر لرؤية كاملة ثم التحكم بالـ Slider[cite: 13]
+
+  @override
+  void dispose() {
+    _scannerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('امسح باركود / QR القطعة'),
+        backgroundColor: const Color(0xFF111318),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.flash_on, color: Colors.amber),
+            onPressed: () => _scannerController.toggleTorch(),
+          ),
+        ],
+      ),
+      body: Stack(
+        alignment: Alignment.center,
+        children: [
+          MobileScanner(
+            controller: _scannerController,
+            onDetect: (capture) {
+              final List<Barcode> barcodes = capture.barcodes;
+              if (barcodes.isNotEmpty) {
+                widget.onBarcodeScanned(barcodes.first.rawValue);
+              }
+            },
+          ),
+          // مؤشر شريط التقريب المطور لقطع الداتا ماتركس الصغيرة[cite: 13]
+          Positioned(
+            bottom: 40,
+            left: 20,
+            right: 20,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.7),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Icon(Icons.zoom_out, color: Colors.white70),
+                      Text(
+                        'مستوى التقريب: ${(_zoomScale * 100).toInt()}%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const Icon(Icons.zoom_in, color: Colors.white70),
+                    ],
+                  ),
+                  Slider(
+                    value: _zoomScale,
+                    min: 0.0,
+                    max: 1.0,
+                    activeColor: const Color(0xFFFF9800),
+                    inactiveColor: Colors.white24,
+                    onChanged: (value) {
+                      setState(() {
+                        _zoomScale = value;
+                        _scannerController.setZoomScale(
+                          value,
+                        ); // دفع مستوى التكبير للعدسة[cite: 13]
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

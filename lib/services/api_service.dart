@@ -158,6 +158,33 @@ class ApiService {
     print("تم حفظ التقييم محلياً (Offline)");
   }
 
+  /// إرسال إشعار تعميم فوري لجميع المتدربين عبر السيرفر
+  Future<bool> sendBroadcastNotification(String title, String body) async {
+    try {
+      final response = await http.post(
+        Uri.parse(
+          '$baseUrl/notifications/broadcast',
+        ), // تأكد من مطابقة هذا المسار مع الـ Node.js
+        headers: {
+          "Content-Type": "application/json",
+          // أضف توكن المصادقة هنا إذا كان السيرفر يتطلب ذلك
+          // "Authorization": "Bearer $_token"
+        },
+        body: jsonEncode({'title': title, 'body': body}),
+      );
+
+      if (response.statusCode == 200) {
+        return true;
+      } else {
+        debugPrint('❌ فشل إرسال الإشعار من السيرفر: ${response.body}');
+        return false;
+      }
+    } catch (e) {
+      debugPrint('❌ خطأ في الاتصال بسيرفر الإشعارات: $e');
+      return false;
+    }
+  }
+
   // داخل ملف api_service.dart
   // دالة حذف جميع أخطاء النظام
   // دالة حذف جميع أخطاء النظام (مع تتبع الأخطاء)
@@ -509,7 +536,12 @@ class ApiService {
 
       if (response.statusCode == 200 && data['success'] == true) {
         _log("SIGNUP", "Signup Successful: ${data['uid']}");
-        // تسجيل الدخول تلقائياً بعد النجاح
+
+        // 🛠️ تأمين وتوحيد حقل المعرف الفريد فور إنشاء الحساب
+        final String resolvedUid = data['uid'] ?? data['id'] ?? '';
+        data['uid'] = resolvedUid;
+        data['id'] = resolvedUid;
+
         await login(email, password);
         return {'success': true};
       } else {
@@ -527,11 +559,22 @@ class ApiService {
   }
 
   // استبدل دالة login القديمة بهذه الدالة المحدثة
+  // استبدل دالة login القديمة بهذه الدالة المحدثة
   Future<Map<String, dynamic>> login(String email, String password) async {
     _log("LOGIN", "Attempting login for: $email");
     _log("LOGIN", "Server URL: $baseUrl/login");
 
     final deviceId = await _getDeviceId();
+
+    // ✅ 1. جلب التوكن الخاص بالجهاز الجديد
+    String? currentFcmToken;
+    try {
+      currentFcmToken = await FirebaseMessaging.instance.getToken();
+      _log("LOGIN", "FCM Token Fetched: $currentFcmToken");
+    } catch (e) {
+      print("FCM Token Error during login: $e");
+    }
+
     try {
       final response = await http
           .post(
@@ -541,6 +584,7 @@ class ApiService {
               'email': email,
               'password': password,
               'deviceId': deviceId,
+              'fcmToken': currentFcmToken, // ✅ 2. إرسال التوكن مع الطلب للسيرفر
             }),
           )
           .timeout(
@@ -555,16 +599,21 @@ class ApiService {
       final data = json.decode(response.body);
 
       if (response.statusCode == 200) {
+        // 🛠️ تأمين وتوحيد حقل المعرف الفريد للـ Stream
+        final Map<String, dynamic> data = json.decode(response.body);
+        final String resolvedUid = data['uid'] ?? data['id'] ?? '';
+        data['uid'] = resolvedUid;
+        data['id'] = resolvedUid;
+
         currentUser = data;
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_userKey, json.encode(data));
-        _log("LOGIN", "✅ Login successful for: $email");
+        _log("LOGIN", "✅ Login successful for: $email (UID: $resolvedUid)");
         return {'success': true};
       } else {
         String errorReason = data['error'] ?? 'Login failed';
         String? banReason = data['reason'];
 
-        // [تعديل] هنا نمرر الإيميل ليظهر في السجل بدلاً من Unknown
         _logError(
           "LOGIN_FAIL",
           "Status: ${response.statusCode} - Error: $errorReason - Body: ${response.body}",
@@ -598,7 +647,6 @@ class ApiService {
             'Cannot reach the server. Check your internet connection or try again later.',
       };
     } catch (e) {
-      // [تعديل] وهنا أيضاً نمرر الإيميل
       _logError(
         "LOGIN_EXCEPTION",
         "Unexpected error: ${e.runtimeType} - $e - Server: $baseUrl",
@@ -2922,5 +2970,249 @@ class ApiService {
       _logError("AI_HISTORY_STATS", e.toString());
       return {'total': 0};
     }
+  }
+
+  // ===========================================================================
+  // 8. Daily Tasks (نظام الواجبات اليومية)
+  // ===========================================================================
+
+  Stream<List<dynamic>> streamTasks() =>
+      _createSmartStream(fetcher: fetchTasks, cacheKey: 'CACHE_TASKS');
+
+  Future<List<dynamic>> fetchTasks() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/tasks'));
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      _logError("FETCH_TASKS", "Status: ${response.statusCode}");
+      return [];
+    } catch (e) {
+      _logError("FETCH_TASKS", e.toString());
+      return [];
+    }
+  }
+
+  Future<bool> addTask(Map<String, dynamic> data) async {
+    try {
+      final requesterUid = currentUser?['uid'] ?? currentUser?['id'];
+      final response = await http.post(
+        Uri.parse('$baseUrl/tasks'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          ...data,
+          'requester': {
+            'uid': requesterUid,
+            'role': currentUser?['role'] ?? '',
+          },
+          'createdByName':
+              currentUser?['displayName'] ?? currentUser?['email'] ?? '',
+        }),
+      );
+      if (response.statusCode != 200) {
+        _logError("ADD_TASK", response.body);
+        return false;
+      }
+      await _invalidateCacheKey('CACHE_TASKS');
+      return true;
+    } catch (e) {
+      _logError("ADD_TASK", e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> updateTask(String id, Map<String, dynamic> data) async {
+    try {
+      final requesterUid = currentUser?['uid'] ?? currentUser?['id'];
+      final response = await http.put(
+        Uri.parse('$baseUrl/tasks/$id'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          ...data,
+          'requester': {
+            'uid': requesterUid,
+            'role': currentUser?['role'] ?? '',
+          },
+        }),
+      );
+      if (response.statusCode != 200) {
+        _logError("UPDATE_TASK", response.body);
+        return false;
+      }
+      await _invalidateCacheKey('CACHE_TASKS');
+      return true;
+    } catch (e) {
+      _logError("UPDATE_TASK", e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> deleteTask(String id) async {
+    try {
+      final requesterUid = currentUser?['uid'] ?? currentUser?['id'];
+      final response = await http.delete(
+        Uri.parse('$baseUrl/tasks/$id?requesterUid=$requesterUid'),
+      );
+      if (response.statusCode != 200) {
+        _logError("DELETE_TASK", response.body);
+        return false;
+      }
+      await _invalidateCacheKey('CACHE_TASKS');
+      return true;
+    } catch (e) {
+      _logError("DELETE_TASK", e.toString());
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchTasksOverview() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/tasks/overview'));
+      if (response.statusCode == 200) {
+        return Map<String, dynamic>.from(json.decode(response.body));
+      }
+      _logError("FETCH_TASKS_OVERVIEW", "Status: ${response.statusCode}");
+      return {};
+    } catch (e) {
+      _logError("FETCH_TASKS_OVERVIEW", e.toString());
+      return {};
+    }
+  }
+
+  // واجبات مستخدم معيّن اليوم (السيرفر يُنشئ سجلات التقدم تلقائياً عند الحاجة)
+  Stream<List<dynamic>> streamMyTasks(String uid) => _createSmartStream(
+    fetcher: () => fetchMyTasks(uid),
+    cacheKey: 'CACHE_MY_TASKS_$uid',
+    emitEmptyResults: true,
+  );
+
+  Future<List<dynamic>> fetchMyTasks(String uid) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/tasks/my-tasks/$uid'),
+      );
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      _logError("FETCH_MY_TASKS", "Status: ${response.statusCode}");
+      return [];
+    } catch (e) {
+      _logError("FETCH_MY_TASKS", e.toString());
+      return [];
+    }
+  }
+
+  // كل تقدم المستخدمين لواجب معيّن (لوحة المتابعة عند الأونر/الأدمن)
+  Stream<List<dynamic>> streamTaskProgressForTask(String taskId) =>
+      _createSmartStream(
+        fetcher: () => fetchTaskProgressForTask(taskId),
+        cacheKey: 'CACHE_TASK_PROGRESS_$taskId',
+        emitEmptyResults: true,
+      );
+
+  Future<List<dynamic>> fetchTaskProgressForTask(String taskId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/tasks/$taskId/progress'),
+      );
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      _logError("FETCH_TASK_PROGRESS", "Status: ${response.statusCode}");
+      return [];
+    } catch (e) {
+      _logError("FETCH_TASK_PROGRESS", e.toString());
+      return [];
+    }
+  }
+
+  // تاريخ واجبات مستخدم معيّن (لكل المهام، لتقرير أو ملف شخصي)
+  Future<List<dynamic>> fetchUserTaskHistory(String uid) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/task_progress/user/$uid'),
+      );
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      _logError("FETCH_USER_TASK_HISTORY", "Status: ${response.statusCode}");
+      return [];
+    } catch (e) {
+      _logError("FETCH_USER_TASK_HISTORY", e.toString());
+      return [];
+    }
+  }
+
+  // السجل الزمني الكامل لتحديثات تقدم معيّن (مع الصور والملاحظات)
+  Future<List<dynamic>> fetchTaskProgressUpdates(String progressId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/task_progress/$progressId/updates'),
+      );
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      _logError(
+        "FETCH_TASK_PROGRESS_UPDATES",
+        "Status: ${response.statusCode}",
+      );
+      return [];
+    } catch (e) {
+      _logError("FETCH_TASK_PROGRESS_UPDATES", e.toString());
+      return [];
+    }
+  }
+
+  /// إرسال تحديث تقدم مباشرة (data يجب أن تحتوي 'progressId')
+  Future<bool> submitTaskProgressUpdate(Map<String, dynamic> data) async {
+    try {
+      final progressId = data['progressId'];
+      final requesterUid = currentUser?['uid'] ?? currentUser?['id'];
+      final response = await http.post(
+        Uri.parse('$baseUrl/task_progress/$progressId/update'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          ...data,
+          'requester': {'uid': requesterUid},
+        }),
+      );
+      if (response.statusCode != 200) {
+        _logError("SUBMIT_TASK_PROGRESS", response.body);
+        return false;
+      }
+      if (requesterUid != null) {
+        await _invalidateCacheKey('CACHE_MY_TASKS_$requesterUid');
+      }
+      return true;
+    } catch (e) {
+      _logError("SUBMIT_TASK_PROGRESS", e.toString());
+      return false;
+    }
+  }
+
+  /// إرسال تحديث تقدم مع دعم العمل بدون اتصال (يُحفظ محلياً ويُزامن تلقائياً لاحقاً)
+  Future<OfflineSubmitStatus> submitTaskProgressUpdateWithOfflineFallback(
+    Map<String, dynamic> data,
+  ) async {
+    final payload = Map<String, dynamic>.from(data);
+    payload['clientMutationId'] ??= createClientMutationId(
+      'task_progress_update',
+    );
+
+    final saved = await submitTaskProgressUpdate(payload);
+    if (saved) {
+      return OfflineSubmitStatus.synced;
+    }
+
+    final connectivity = await testServerConnectivity();
+    if (connectivity['success'] == true) {
+      return OfflineSubmitStatus.failed;
+    }
+
+    await OfflineOutboxService.instance.enqueue(
+      type: OfflineMutationType.addTaskProgressUpdate,
+      payload: payload,
+    );
+    return OfflineSubmitStatus.queued;
   }
 }

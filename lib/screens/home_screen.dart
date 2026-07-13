@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/main.dart';
 import 'package:drone_academy/screens/admin_dashboard.dart';
@@ -7,6 +8,7 @@ import 'package:drone_academy/screens/equipment_checkout_screen.dart';
 import 'package:drone_academy/screens/inventory_screen.dart';
 import 'package:drone_academy/screens/login_screen.dart';
 import 'package:drone_academy/screens/my_progress_screen.dart';
+import 'package:drone_academy/screens/notifications_screen.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/trainee_competitions_screen.dart';
 import 'package:drone_academy/screens/trainee_dashboard.dart';
@@ -103,6 +105,40 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     }
+  }
+
+  // جرس الإشعارات مع شارة عدد غير المقروء (مرتبط بمجموعة user_notifications)
+  Widget _buildNotificationsBell() {
+    final uid = ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'];
+    if (uid == null) return const SizedBox.shrink();
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('user_notifications')
+          .where('uid', isEqualTo: uid)
+          .where('isRead', isEqualTo: false)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final unreadCount = snapshot.data?.docs.length ?? 0;
+        return IconButton(
+          tooltip: 'الإشعارات',
+          icon: Badge(
+            label: Text('$unreadCount'),
+            isLabelVisible: unreadCount > 0,
+            backgroundColor: Colors.redAccent,
+            child: const Icon(Icons.notifications_outlined),
+          ),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const NotificationsScreen(),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   // ⚡ Lazy load trainee screens and cache them
@@ -205,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(_userName ?? l10n.home),
         actions: [
+          _buildNotificationsBell(),
           IconButton(
             icon: Icon(
               brightness == Brightness.dark
@@ -220,6 +257,17 @@ class _HomeScreenState extends State<HomeScreen> {
               await ThemeService.saveThemeMode(newMode);
             },
           ),
+          // زر "واجباتي" للمدرب (المتدرب لديه زره الخاص داخل TraineeDashboard،
+          // والأونر/الأدمن لديهم بطاقة/عنصر مخصص داخل لوحاتهم الخاصة)
+          if (_userRole == 'trainer')
+            IconButton(
+              tooltip: 'واجباتي',
+              icon: const Icon(
+                Icons.assignment_turned_in,
+                color: Colors.deepPurpleAccent,
+              ),
+              onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: GestureDetector(

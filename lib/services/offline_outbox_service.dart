@@ -3,7 +3,12 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum OfflineMutationType { addResult, addDailyNote, addCompetitionEntry }
+enum OfflineMutationType {
+  addResult,
+  addDailyNote,
+  addCompetitionEntry,
+  addTaskProgressUpdate,
+}
 
 class PendingOfflineMutation {
   PendingOfflineMutation({

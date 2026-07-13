@@ -134,6 +134,15 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                       },
                     ),
                     _buildFeatureCard(
+                      "الواجبات اليومية",
+                      "إنشاء ومتابعة الواجبات",
+                      Icons.assignment_turned_in,
+                      Colors.deepPurpleAccent,
+                      () {
+                        Navigator.pushNamed(context, '/manage_tasks');
+                      },
+                    ),
+                    _buildFeatureCard(
                       "مراجعة التقارير",
                       "نتائج المتدربين",
                       Icons.analytics,

@@ -107,7 +107,7 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('حذف التدريب'),
-        content: Text('هل تريد حذف "${training['title'] ?? ''}"؟'),
+        content: Text('هل تريد حذف "${training['title'] ?? ''}"？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -265,12 +265,12 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     final bool hasImage = imageUrl != null && imageUrl.isNotEmpty;
     final orderValue = _trainingOrder(training);
 
-    return Container(
+    return Card(
+      color: const Color(0xFF151922),
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF151922),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         onTap: () => _openTrainingDetails(training),
@@ -461,12 +461,17 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                       final trainingsInLevel = groupedTrainings[level]!;
                       final isSavingLevel = _savingLevels.contains(level);
 
-                      return Container(
+                      return Card(
+                        color: const Color(
+                          0xFF1E2230,
+                        ), // نقل اللون هنا ليوفر طبقة مادية (Material) للـ ListTile
                         margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E2230),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
+                        clipBehavior: Clip
+                            .antiAlias, // يضمن بقاء وميض الضغط داخل الحواف الدائرية
                         child: Theme(
                           data: Theme.of(
                             context,
