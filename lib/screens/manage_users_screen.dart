@@ -8,7 +8,7 @@ import 'package:drone_academy/screens/user_details_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
-import 'package:drone_academy/widgets/trainee_report_wizard.dart'; // استيراد المعالج الجديد
+import 'package:drone_academy/widgets/trainee_report_wizard.dart';
 import 'package:flutter/material.dart';
 
 class ManageUsersScreen extends StatefulWidget {
@@ -54,19 +54,19 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   Color _getAffiliationColor(String? affiliation) {
     switch (affiliation) {
       case 'first':
-        return const Color(0xFF4CAF50); // أخضر
+        return const Color(0xFF4CAF50);
       case 'second':
-        return const Color(0xFF2196F3); // أزرق
+        return const Color(0xFF2196F3);
       case 'third':
-        return const Color(0xFFFF9800); // برتقالي
+        return const Color(0xFFFF9800);
       case 'fourth':
-        return const Color(0xFF9C27B0); // بنفسجي
+        return const Color(0xFF9C27B0);
       case 'artillery':
-        return const Color(0xFFF44336); // أحمر
+        return const Color(0xFFF44336);
       case 'central':
-        return const Color(0xFF607D8B); // رمادي أزرق
+        return const Color(0xFF607D8B);
       case 'administrative':
-        return const Color(0xFF795548); // بني
+        return const Color(0xFF795548);
       default:
         return _cardColor;
     }
@@ -126,7 +126,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   String _getRoleLabel(String role, AppLocalizations l10n) {
     switch (role.toLowerCase()) {
       case 'owner':
-        return l10n.generalSupervisor; // المشرف العام
+        return l10n.generalSupervisor;
       case 'admin':
         return l10n.admin;
       case 'trainer':
@@ -178,16 +178,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
       MaterialPageRoute(
         builder: (context) =>
             UserDetailsScreen(userData: user, forceInfoView: true),
-      ),
-    );
-  }
-
-  void _navigateToTrainingDetails(Map<String, dynamic> user) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) =>
-            UserDetailsScreen(userData: user, forceInfoView: false),
       ),
     );
   }
@@ -288,35 +278,54 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
             return Column(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(16.0),
+                  // تقليص البادينغ الكلي لتوفير مساحة عمودية للكيبورد
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12.0,
+                    vertical: 8.0,
+                  ),
                   color: _bgColor,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       TextField(
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: InputDecoration(
                           hintText: l10n.searchTrainee,
-                          hintStyle: const TextStyle(color: Colors.grey),
+                          hintStyle: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 13,
+                          ),
                           prefixIcon: const Icon(
                             Icons.search,
                             color: Colors.grey,
+                            size: 18,
                           ),
                           filled: true,
                           fillColor: _cardColor,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide.none,
                           ),
+                          // ضغط حقل الإدخال عمودياً لأقصى حد آمن
+                          isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
-                            vertical: 0,
+                            vertical: 8.0,
+                            horizontal: 10.0,
                           ),
                         ),
                         onChanged: (val) => setState(() => _searchQuery = val),
                       ),
-                      const SizedBox(height: 12),
+
+                      // تقليص الفراغ الفاصل بين حقل البحث والفلاتر
+                      const SizedBox(height: 6),
+
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,36 +334,53 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                   l10n.role,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2), // تقليص من 4 إلى 2
                                 SizedBox(
-                                  width: 120,
+                                  width: 110,
+                                  height:
+                                      36, // قفل الارتفاع عمودياً بشكل تكتيكي مضغوط
                                   child: _buildDropdownFilter(
                                     value: _selectedRoleFilter,
                                     label: l10n.role,
                                     items: [
                                       DropdownMenuItem(
                                         value: 'All',
-                                        child: Text(l10n.all),
+                                        child: Text(
+                                          l10n.all,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       DropdownMenuItem(
                                         value: 'owner',
-                                        child: Text(l10n.generalSupervisor),
+                                        child: Text(
+                                          l10n.generalSupervisor,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       DropdownMenuItem(
                                         value: 'admin',
-                                        child: Text(l10n.admin),
+                                        child: Text(
+                                          l10n.admin,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       DropdownMenuItem(
                                         value: 'trainer',
-                                        child: Text(l10n.trainers),
+                                        child: Text(
+                                          l10n.trainers,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       DropdownMenuItem(
                                         value: 'trainee',
-                                        child: Text(l10n.trainees),
+                                        child: Text(
+                                          l10n.trainees,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                     ],
                                     onChanged: (val) => setState(
@@ -364,7 +390,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -372,28 +398,38 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                   l10n.unitType,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2), // تقليص من 4 إلى 2
                                 SizedBox(
-                                  width: 130,
+                                  width: 115,
+                                  height: 36, // قفل الارتفاع عمودياً
                                   child: _buildDropdownFilter(
                                     value: _selectedUnitFilter,
                                     label: l10n.unitType,
                                     items: [
                                       DropdownMenuItem(
                                         value: 'All',
-                                        child: Text(l10n.all),
+                                        child: Text(
+                                          l10n.all,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       DropdownMenuItem(
                                         value: 'liwa',
-                                        child: Text(l10n.liwa),
+                                        child: Text(
+                                          l10n.liwa,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       DropdownMenuItem(
                                         value: 'markazia',
-                                        child: Text(l10n.markazia),
+                                        child: Text(
+                                          l10n.markazia,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                     ],
                                     onChanged: (val) => setState(() {
@@ -409,7 +445,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             if (_selectedUnitFilter == 'markazia' ||
                                 _selectedUnitFilter == 'liwa' ||
                                 _selectedUnitFilter == 'All')
@@ -426,13 +462,14 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                               _selectedAffiliationFilter.isEmpty
                                           ? Colors.red
                                           : Colors.white,
-                                      fontSize: 12,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 2), // تقليص من 4 إلى 2
                                   SizedBox(
-                                    width: 120,
+                                    width: 110,
+                                    height: 36, // قفل الارتفاع عمودياً
                                     child: _buildDropdownFilter(
                                       value: _selectedAffiliationFilter,
                                       label: _selectedUnitFilter == 'markazia'
@@ -446,58 +483,119 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                                   'اختر السرية',
                                                   style: TextStyle(
                                                     color: Colors.red,
+                                                    fontSize: 12,
                                                   ),
                                                 ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'first',
-                                                child: Text('الأولى'),
+                                                child: Text(
+                                                  'الأولى',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'second',
-                                                child: Text('الثانية'),
+                                                child: Text(
+                                                  'الثانية',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'third',
-                                                child: Text('الثالثة'),
+                                                child: Text(
+                                                  'الثالثة',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'fourth',
-                                                child: Text('الرابعة'),
+                                                child: Text(
+                                                  'الرابعة',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'administrative',
-                                                child: Text('إداري'),
+                                                child: Text(
+                                                  'إداري',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                             ]
                                           : const [
                                               DropdownMenuItem(
                                                 value: 'All',
-                                                child: Text('الكل'),
+                                                child: Text(
+                                                  'الكل',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'first',
-                                                child: Text('الأول'),
+                                                child: Text(
+                                                  'الأول',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'second',
-                                                child: Text('الثاني'),
+                                                child: Text(
+                                                  'الثاني',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'third',
-                                                child: Text('الثالث'),
+                                                child: Text(
+                                                  'الثالث',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'fourth',
-                                                child: Text('الرابع'),
+                                                child: Text(
+                                                  'الرابع',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'artillery',
-                                                child: Text('المدفعية'),
+                                                child: Text(
+                                                  'المدفعية',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                               DropdownMenuItem(
                                                 value: 'central',
-                                                child: Text('المركزية'),
+                                                child: Text(
+                                                  'المركزية',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
                                             ],
                                       onChanged: (val) => setState(
@@ -507,7 +605,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                   ),
                                 ],
                               ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -515,26 +613,33 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                   l10n.filterByManager,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2), // تقليص من 4 إلى 2
                                 SizedBox(
-                                  width: 150,
+                                  width: 130,
+                                  height: 36, // قفل الارتفاع عمودياً
                                   child: _buildDropdownFilter(
                                     value: _selectedManagerFilter,
                                     label: l10n.filterByManager,
                                     items: [
                                       DropdownMenuItem(
                                         value: 'All',
-                                        child: Text(l10n.allManagers),
+                                        child: Text(
+                                          l10n.allManagers,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                       ...managers.map(
                                         (m) => DropdownMenuItem(
                                           value: m['id'] ?? m['uid'],
                                           child: Text(
                                             m['displayName'] ?? 'Unknown',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                            ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -861,7 +966,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
               ),
               const Divider(color: Colors.grey),
 
-              // زر معالج التقارير المتقدم المدمج تكتيكياً
               if (role == 'trainee')
                 ListTile(
                   leading: const Icon(

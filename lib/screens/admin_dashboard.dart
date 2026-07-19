@@ -326,6 +326,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       length: 5,
       child: Scaffold(
         backgroundColor: _bgColor,
+        resizeToAvoidBottomInset: false,
         drawer: _buildProfessionalDrawer(l10n),
         appBar: AppBar(
           backgroundColor: _appBarColor,
