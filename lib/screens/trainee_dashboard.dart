@@ -97,6 +97,7 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
         ),
         centerTitle: true,
         automaticallyImplyLeading: false,
+
         actions: [
           // زر التحديث (متاح دائماً)
           IconButton(
@@ -154,6 +155,16 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
               },
             ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.pushNamed(context, '/terminology'),
+        backgroundColor: const Color(0xFFFF9800),
+        foregroundColor: Colors.black,
+        icon: const Icon(Icons.translate),
+        label: const Text(
+          'المصطلحات',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _onRefresh,

@@ -34,7 +34,7 @@ class ApiService {
   Timer? _statusCheckTimer;
 
   // تأكد من أن هذا الرابط صحيح ويعمل
-  final String baseUrl = 'http://qaaz.live:3000/api';
+  final String baseUrl = 'http://72.60.80.201:3000/api';
   // ⚡ تحسين: تقليل معدل الـ polling من 5 ثوانٍ إلى 60 ثانية لتوفير الحصص
   final Duration pollingInterval = const Duration(seconds: 60);
 
@@ -114,6 +114,123 @@ class ApiService {
     }
   }
 
+  // جلب بنك المصطلحات التكتيكية (بالكاش المحلي)
+  Future<List<dynamic>> getTerminology({
+    String category = 'all',
+    bool forceRefresh = false,
+  }) {
+    final cacheKey = 'CACHE_TERMINOLOGY_$category';
+    return fetchWithCache(
+      cacheKey: cacheKey,
+      fetcher: () async {
+        String url = '$baseUrl/terminology';
+        if (category != 'all') {
+          url += '?category=$category';
+        }
+        final response = await http.get(Uri.parse(url));
+        if (response.statusCode == 200) {
+          return List<dynamic>.from(json.decode(response.body));
+        }
+        return [];
+      },
+      forceRefresh: forceRefresh,
+    );
+  }
+
+  /// إرسال نتيجة تحدي المصطلحات للسيرفر
+  Future<bool> submitChallengeResult(Map<String, dynamic> challengeData) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/terminology/challenge/submit'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(challengeData),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      _logError("SUBMIT_CHALLENGE", e.toString());
+      return false;
+    }
+  }
+
+  /// جلب لوحة الصدارة لمتسابقي تحدي المصطلحات
+  Future<List<dynamic>> fetchChallengeLeaderboard() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/terminology/challenge/leaderboard'),
+      );
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      return [];
+    } catch (e) {
+      _logError("FETCH_LEADERBOARD", e.toString());
+      return [];
+    }
+  }
+
+  /// جلب كافة سجلات التحديات التفصيلية (خاص بالمالك)
+  Future<List<dynamic>> fetchOwnerAllChallenges() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/admin/terminology/challenges/all'),
+      );
+      if (response.statusCode == 200) {
+        return List<dynamic>.from(json.decode(response.body));
+      }
+      return [];
+    } catch (e) {
+      _logError("FETCH_ALL_CHALLENGES", e.toString());
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchChallengeConfig() async {
+    try {
+      final res = await http.get(
+        Uri.parse('$baseUrl/terminology/challenge/config'),
+      );
+      if (res.statusCode == 200) {
+        return json.decode(res.body);
+      }
+    } catch (e) {
+      _logError("FETCH_CHALLENGE_CONFIG", e.toString());
+    }
+    return {
+      'isEnabled': true,
+      'secondsPerQuestion': 10,
+      'questionCount': 10,
+      'targetCategory': 'all',
+      'enableCombo': true,
+      'pointsPerQuestion': 100,
+    };
+  }
+
+  Future<bool> updateChallengeConfig(Map<String, dynamic> config) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$baseUrl/terminology/challenge/config'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(config),
+      );
+      return res.statusCode == 200;
+    } catch (e) {
+      _logError("UPDATE_CHALLENGE_CONFIG", e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> resetChallengeLeaderboard() async {
+    try {
+      final res = await http.delete(
+        Uri.parse('$baseUrl/terminology/challenge/reset-leaderboard'),
+      );
+      return res.statusCode == 200;
+    } catch (e) {
+      _logError("RESET_LEADERBOARD", e.toString());
+      return false;
+    }
+  }
+
   /// هذه هي الدالة التي ستقوم باستدعائها عند ضغط زر "حفظ التقييم"
   Future<void> submitEvaluation(Map<String, dynamic> evaluationData) async {
     // 1. فحص حالة الاتصال بالإنترنت
@@ -183,6 +300,38 @@ class ApiService {
       debugPrint('❌ خطأ في الاتصال بسيرفر الإشعارات: $e');
       return false;
     }
+  }
+
+  Future<Map<String, dynamic>> sendCustomNotification({
+    required String title,
+    required String body,
+    String targetType = 'all',
+    dynamic targetValue = '',
+    String priority = 'high',
+    String categoryType = 'broadcast',
+    String actionRoute = '/notifications',
+  }) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$baseUrl/notifications/custom-send'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'title': title,
+          'body': body,
+          'targetType': targetType,
+          'targetValue': targetValue,
+          'priority': priority,
+          'categoryType': categoryType,
+          'actionRoute': actionRoute,
+        }),
+      );
+      if (res.statusCode == 200) {
+        return json.decode(res.body);
+      }
+    } catch (e) {
+      _logError("SEND_CUSTOM_NOTIF", e.toString());
+    }
+    return {'success': false};
   }
 
   // داخل ملف api_service.dart

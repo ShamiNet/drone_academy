@@ -5,6 +5,8 @@ import 'package:drone_academy/screens/app_status_wrapper.dart';
 import 'package:drone_academy/screens/home_screen.dart';
 import 'package:drone_academy/screens/login_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/services/app_update_service.dart';
+import 'package:drone_academy/services/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -44,6 +46,11 @@ class _SplashScreenState extends State<SplashScreen> {
     _loadAppVersion();
     _startTipRotation(); // بدء تغيير النصائح
     _checkLoginStatus();
+    // 🔔 تفعيل الإشعارات اللحظية المنبثقة فور توفر سياق الشاشة
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService().initNotifications(context: context);
+      AppUpdateService.checkAppUpdate(context, silent: true);
+    });
   }
 
   Future<void> _loadAppVersion() async {

@@ -257,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
               await ThemeService.saveThemeMode(newMode);
             },
           ),
+
           // زر "واجباتي" للمدرب (المتدرب لديه زره الخاص داخل TraineeDashboard،
           // والأونر/الأدمن لديهم بطاقة/عنصر مخصص داخل لوحاتهم الخاصة)
           if (_userRole == 'trainer')

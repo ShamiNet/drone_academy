@@ -114,7 +114,66 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
 
                   // 3. التدريب، التقييم والتصاريح (القسم الجديد)
                   _buildSectionTitle("🎓 التدريب والتقييم والتصاريح"),
+                  Card(
+                    color: const Color(0xFF1E2230),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: const Color(0xFFFF9800).withOpacity(0.3),
+                      ),
+                    ),
+                    child: ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF9800).withOpacity(0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          color: Color(0xFFFF9800),
+                        ),
+                      ),
+                      title: const Text(
+                        'إدارة التحدي السريع',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'تعديل زمن الأسئلة، التصنيفات، وتصفير لوحة الصدارة',
+                        style: TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                      trailing: const Icon(
+                        Icons.arrow_forward_ios,
+                        color: Color(0xFFFF9800),
+                        size: 16,
+                      ),
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/owner_challenge_settings',
+                      ),
+                    ),
+                  ),
                   _buildGridSection([
+                    _buildControlCard(
+                      context: context,
+                      title: 'سجل تحديات المصطلحات',
+                      subtitle: 'مراقبة نتائج المتدربين، السرعة، ونقاط الضعف',
+                      icon: Icons.query_stats_rounded,
+                      iconColor: const Color(0xFFFF9800),
+                      badgeText: 'محدث',
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/owner_challenge_reports',
+                      ),
+                    ),
+
                     _buildFeatureCard(
                       "إدارة الاختبارات",
                       "التحكم بالـ Quizzes",
@@ -176,6 +235,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
 
                   // 4. الهيكلة والمستخدمين
                   _buildSectionTitle("🏢 الهيكلة والمستخدمين"),
+
                   _buildGridSection([
                     _buildFeatureCard(
                       "الهيكل التنظيمي",
@@ -333,6 +393,76 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
       mainAxisSpacing: 12,
       childAspectRatio: 1.3,
       children: children,
+    );
+  }
+
+  Widget _buildControlCard({
+    required BuildContext context,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color iconColor,
+    String? badgeText,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: iconColor.withOpacity(0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(icon, color: iconColor, size: 28),
+                if (badgeText != null && badgeText.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: iconColor.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      badgeText,
+                      style: TextStyle(
+                        color: iconColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(color: Colors.white54, fontSize: 10),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

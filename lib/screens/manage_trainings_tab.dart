@@ -1,3 +1,5 @@
+// lib/screens/manage_trainings_tab.dart
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/edit_training_screen.dart';
@@ -38,15 +40,6 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     return int.tryParse(training['order']?.toString() ?? '') ?? 999999;
   }
 
-  String _describeLevelTrainings(List<dynamic> trainings) {
-    return trainings
-        .map(
-          (training) =>
-              '${training['title'] ?? training['id']}[${_trainingOrder(training)}]',
-        )
-        .join(' | ');
-  }
-
   Future<void> _loadTrainings({bool forceRefresh = false}) async {
     if (mounted) {
       setState(() {
@@ -58,9 +51,6 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     try {
       final trainings = await _apiService.getTrainings(
         forceRefresh: forceRefresh,
-      );
-      debugPrint(
-        '[TRAINING_REORDER][LOAD] forceRefresh=$forceRefresh count=${trainings.length}',
       );
       if (!mounted) return;
 
@@ -106,16 +96,21 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف التدريب'),
-        content: Text('هل تريد حذف "${training['title'] ?? ''}"？'),
+        backgroundColor: const Color(0xFF1E2230),
+        title: const Text('حذف التدريب', style: TextStyle(color: Colors.white)),
+        content: Text(
+          'هل أنت متأكد من رغبتك بحذف "${training['title'] ?? ''}"؟',
+          style: const TextStyle(color: Colors.white70),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
+            child: const Text('إلغاء', style: TextStyle(color: Colors.white60)),
           ),
-          TextButton(
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            child: const Text('حذف', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -185,20 +180,12 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
       newIndex -= 1;
     }
 
-    debugPrint(
-      '[TRAINING_REORDER][UI] level=$level oldIndex=$oldIndex newIndex=$newIndex before=${_describeLevelTrainings(levelTrainings)}',
-    );
-
     final movedTraining = levelTrainings.removeAt(oldIndex);
     levelTrainings.insert(newIndex, movedTraining);
 
     for (var index = 0; index < levelTrainings.length; index++) {
       levelTrainings[index]['order'] = index;
     }
-
-    debugPrint(
-      '[TRAINING_REORDER][UI] level=$level afterLocal=${_describeLevelTrainings(levelTrainings)}',
-    );
 
     final updatedById = {
       for (final training in levelTrainings) training['id']: training,
@@ -219,23 +206,6 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     if (success) {
       final refreshedTrainings = await _apiService.getTrainings(
         forceRefresh: true,
-      );
-      final refreshedLevelTrainings =
-          refreshedTrainings
-              .where((training) => _trainingLevel(training) == level)
-              .toList()
-            ..sort((a, b) {
-              final orderComparison = _trainingOrder(
-                a,
-              ).compareTo(_trainingOrder(b));
-              if (orderComparison != 0) return orderComparison;
-              return (a['title'] ?? '').toString().compareTo(
-                (b['title'] ?? '').toString(),
-              );
-            });
-
-      debugPrint(
-        '[TRAINING_REORDER][VERIFY] level=$level persisted=${_describeLevelTrainings(refreshedLevelTrainings)}',
       );
 
       setState(() {
@@ -260,96 +230,185 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     );
   }
 
-  Widget _buildTrainingTile(Map<String, dynamic> training) {
+  // 💎 كارد تدريب أفقي متكامل واحترافي
+  Widget _buildTrainingCard(
+    Map<String, dynamic> training,
+    int index, {
+    bool canReorder = true,
+  }) {
+    final String title = (training['title'] ?? '').toString();
     final String? imageUrl = training['imageUrl'];
-    final bool hasImage = imageUrl != null && imageUrl.isNotEmpty;
+    final String description = (training['description'] ?? '')
+        .toString()
+        .trim();
     final orderValue = _trainingOrder(training);
+    final String displayOrder = orderValue == 999999
+        ? '#-'
+        : '#${orderValue + 1}';
 
-    return Card(
-      color: const Color(0xFF151922),
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        onTap: () => _openTrainingDetails(training),
-        leading: hasImage
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: CachedNetworkImage(
-                    imageUrl: imageUrl!,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFF151922),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openTrainingDetails(training),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                // 1. مقبض السحب لإعادة الترتيب
+                if (canReorder)
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
+                      margin: const EdgeInsets.only(left: 6),
+                      child: const Icon(
+                        Icons.drag_indicator,
+                        color: Colors.white30,
+                        size: 20,
+                      ),
                     ),
-                    errorWidget: (context, url, error) =>
-                        const Icon(Icons.broken_image, color: Colors.grey),
+                  ),
+
+                // 2. صورة التدريب أو الأيقونة الافتراضية
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    color: const Color(0xFF111318),
+                    child: (imageUrl != null && imageUrl.isNotEmpty)
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFFFF9800),
+                                ),
+                              ),
+                            ),
+                            errorWidget: (_, __, ___) => const Icon(
+                              Icons.flight,
+                              color: Colors.white24,
+                              size: 26,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.flight_takeoff,
+                            color: Colors.white24,
+                            size: 26,
+                          ),
                   ),
                 ),
-              )
-            : Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade800,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.flight, color: Colors.white54),
-              ),
-        title: Text(
-          training['title'] ?? '',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        subtitle: Text(
-          training['description']?.toString().trim().isNotEmpty == true
-              ? training['description']
-              : 'بدون وصف',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white60),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              orderValue == 999999 ? '#-' : '#${orderValue + 1}',
-              style: const TextStyle(color: Colors.white54),
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.blue),
-              onPressed: () => _openEditTraining(training),
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () => _deleteTraining(training),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+                const SizedBox(width: 12),
 
-  Widget _buildReorderableTile(Map<String, dynamic> training, int index) {
-    return Container(
-      key: ValueKey(training['id']),
-      child: Row(
-        children: [
-          Expanded(child: _buildTrainingTile(training)),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ReorderableDragStartListener(
-              index: index,
-              child: const Icon(Icons.drag_indicator, color: Colors.white54),
+                // 3. المحتوى النصي والشارة
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(
+                                0xFFFF9800,
+                              ).withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              displayOrder,
+                              style: const TextStyle(
+                                color: Color(0xFFFF9800),
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                height: 1.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description.isNotEmpty ? description : 'بدون وصف إضافي',
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 11,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 4. أزرار التحكم (تعديل وحذف)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.blueAccent,
+                        size: 19,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.all(4),
+                      constraints: const BoxConstraints(),
+                      tooltip: 'تعديل',
+                      onPressed: () => _openEditTraining(training),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.redAccent,
+                        size: 19,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.all(4),
+                      constraints: const BoxConstraints(),
+                      tooltip: 'حذف',
+                      onPressed: () => _deleteTraining(training),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -377,21 +436,33 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'ابحث عن تدريب...',
-                hintStyle: const TextStyle(color: Colors.grey),
-                prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: Colors.grey,
+                  size: 20,
+                ),
                 suffixIcon: _searchQuery.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.grey),
+                        icon: const Icon(
+                          Icons.clear,
+                          color: Colors.grey,
+                          size: 18,
+                        ),
                         onPressed: () => setState(() => _searchQuery = ''),
                       ),
                 filled: true,
                 fillColor: const Color(0xFF1E2230),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                  horizontal: 12,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -406,11 +477,11 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
               alignment: Alignment.centerRight,
               child: Text(
                 canReorder
-                    ? 'اسحب من أيقونة الترتيب لتغيير ترتيب التدريبات داخل نفس المستوى.'
+                    ? 'اسحب من مقبض الترتيب لتغيير تسلسل التدريبات داخل المستوى.'
                     : 'إعادة الترتيب تتوقف مؤقتاً أثناء البحث. امسح البحث لتفعيل السحب والإفلات.',
                 style: TextStyle(
-                  color: canReorder ? Colors.white60 : Colors.amber,
-                  fontSize: 12,
+                  color: canReorder ? Colors.white54 : Colors.amber,
+                  fontSize: 11,
                 ),
                 textAlign: TextAlign.right,
               ),
@@ -423,7 +494,11 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
               child: Builder(
                 builder: (context) {
                   if (_isLoading) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFFFF9800),
+                      ),
+                    );
                   }
 
                   if (_errorMessage != null) {
@@ -462,16 +537,16 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                       final isSavingLevel = _savingLevels.contains(level);
 
                       return Card(
-                        color: const Color(
-                          0xFF1E2230,
-                        ), // نقل اللون هنا ليوفر طبقة مادية (Material) للـ ListTile
+                        color: const Color(0xFF1E2230),
                         margin: const EdgeInsets.only(bottom: 12),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.05),
+                          ),
                         ),
-                        clipBehavior: Clip
-                            .antiAlias, // يضمن بقاء وميض الضغط داخل الحواف الدائرية
+                        clipBehavior: Clip.antiAlias,
                         child: Theme(
                           data: Theme.of(
                             context,
@@ -488,42 +563,46 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                               });
                             },
                             collapsedIconColor: Colors.grey,
-                            iconColor: Colors.blue,
+                            iconColor: const Color(0xFFFF9800),
                             leading: CircleAvatar(
+                              radius: 18,
                               backgroundColor: const Color(0xFF3F51B5),
                               child: Text(
                                 '$level',
-                                style: const TextStyle(color: Colors.white),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
-                            title: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'المستوى $level',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  '${trainingsInLevel.length} تدريب',
-                                  style: const TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                            title: Text(
+                              'المستوى $level',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${trainingsInLevel.length} تدريب متاح',
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                              ),
                             ),
                             children: [
                               if (isSavingLevel)
-                                const LinearProgressIndicator(minHeight: 2),
+                                const LinearProgressIndicator(
+                                  minHeight: 2,
+                                  color: Color(0xFFFF9800),
+                                ),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  0,
-                                  12,
-                                  12,
+                                  10,
+                                  4,
+                                  10,
+                                  10,
                                 ),
                                 child: canReorder
                                     ? ReorderableListView.builder(
@@ -542,18 +621,26 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                                           final training =
                                               trainingsInLevel[itemIndex]
                                                   as Map<String, dynamic>;
-                                          return _buildReorderableTile(
-                                            training,
-                                            itemIndex,
+                                          return Container(
+                                            key: ValueKey(training['id']),
+                                            child: _buildTrainingCard(
+                                              training,
+                                              itemIndex,
+                                              canReorder: true,
+                                            ),
                                           );
                                         },
                                       )
                                     : Column(
                                         children: trainingsInLevel
+                                            .asMap()
+                                            .entries
                                             .map(
-                                              (training) => _buildTrainingTile(
-                                                training
+                                              (entry) => _buildTrainingCard(
+                                                entry.value
                                                     as Map<String, dynamic>,
+                                                entry.key,
+                                                canReorder: false,
                                               ),
                                             )
                                             .toList(),
@@ -574,7 +661,7 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openEditTraining(),
         backgroundColor: const Color(0xFFFF9800),
-        child: const Icon(Icons.add, color: Colors.black),
+        child: const Icon(Icons.add, color: Colors.black, size: 28),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
     );

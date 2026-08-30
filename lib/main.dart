@@ -3,6 +3,9 @@
 import 'dart:ui';
 import 'package:drone_academy/screens/advanced_permissions_screen.dart';
 import 'package:drone_academy/screens/my_progress_screen.dart';
+import 'package:drone_academy/screens/owner_challenge_reports_screen.dart';
+import 'package:drone_academy/screens/owner_challenge_settings_screen.dart';
+import 'package:drone_academy/screens/terminology_screen.dart';
 import 'package:drone_academy/services/isar_service.dart';
 import 'package:drone_academy/services/offline_evaluation_sync_service.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
@@ -22,7 +25,7 @@ import 'package:drone_academy/services/notification_service.dart';
 import 'package:drone_academy/services/offline_sync_service.dart';
 import 'package:drone_academy/theme/app_theme.dart';
 
-// استيراد شاشات لوحة تحكم المالك الجديدة والحساسة
+// استيراد شاشات لوحة تحكم المالك
 import 'package:drone_academy/screens/owner_control_center_screen.dart';
 import 'package:drone_academy/screens/admin_app_control_panel.dart';
 import 'package:drone_academy/screens/error_logs_screen.dart';
@@ -30,7 +33,6 @@ import 'package:drone_academy/screens/org_chart_screen.dart';
 import 'package:drone_academy/screens/user_org_chart_screen.dart';
 import 'package:drone_academy/screens/user_blocking_screen.dart';
 import 'package:drone_academy/screens/ai_admin_screen.dart';
-
 import 'package:drone_academy/screens/ai_history_screen.dart';
 import 'package:drone_academy/screens/admin_quizzes_screen.dart';
 import 'package:drone_academy/screens/admin_review_results_screen.dart';
@@ -39,6 +41,8 @@ import 'package:drone_academy/screens/manage_competitions_tab.dart';
 import 'package:drone_academy/screens/manage_tasks_screen.dart';
 import 'package:drone_academy/screens/my_tasks_screen.dart';
 import 'package:drone_academy/screens/notifications_screen.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 // 📊 متغير عام لقياس الأداء
 class PerformanceTracker {
@@ -60,8 +64,6 @@ void main() async {
     persistenceEnabled: true,
   );
 
-  NotificationService().initNotifications().ignore();
-
   // التقاط أخطاء Flutter
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
@@ -79,13 +81,16 @@ void main() async {
     );
     return true;
   };
+
   // تهيئة Isar
   await IsarService().init();
+
   // 🆕 تشغيل واستدعاء الخدمة التكتيكية للعمل بدون إنترنت
   OfflineEvaluationSyncService().listenToNetworkChanges();
 
   // محاولة المزامنة الفورية عند الإقلاع إذا كان هناك بيانات معلقة مسبقاً
   await OfflineEvaluationSyncService().syncPendingEvaluations();
+
   runApp(const MyApp());
 }
 
@@ -148,9 +153,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return ToastificationWrapper(
       child: MaterialApp(
+        navigatorKey: navigatorKey, // 👈 أضف هذا السطر هنا
         title: 'Drone Academy',
         theme: FlexThemeData.light(
-          scheme: FlexScheme.blueWhale, // لون أزرق تقني عميق
+          scheme: FlexScheme.blueWhale,
           surfaceMode: FlexSurfaceMode.highSurfaceLowScaffold,
           blendLevel: 7,
           subThemesData: const FlexSubThemesData(
@@ -184,7 +190,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           GlobalCupertinoLocalizations.delegate,
         ],
 
-        // 🛡️ تعريف المسارات (Routes) لحل مشكلة عدم إيجاد الصفحات
+        // 🛡️ تعريف المسارات (Routes)
         routes: {
           '/owner_control': (context) => const OwnerControlCenterScreen(),
           '/admin_app_control': (context) => const AdminAppControlPanel(),
@@ -193,24 +199,25 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           '/user_org_chart': (context) => const UserOrgChartScreen(),
           '/user_blocking': (context) => const UserBlockingScreen(),
           '/ai_admin_query': (context) => const AiAdminScreen(),
-          // 🆕 المسارات الجديدة المضافة للتو
           '/ai_history': (context) => const AiHistoryScreen(),
           '/admin_quizzes': (context) => const AdminQuizzesScreen(),
           '/admin_review_results': (context) =>
               const AdminReviewResultsScreen(),
           '/admin_progress_access': (context) =>
               const AdminProgressAccessScreen(),
-          // بما أن المسابقات عبارة عن Tab، قمنا بتغليفها بـ Scaffold لتعمل كصفحة مستقلة هنا
           '/manage_competitions': (context) =>
               const Scaffold(body: SafeArea(child: ManageCompetitionsTab())),
           '/advanced_permissions': (context) =>
               const AdvancedPermissionsScreen(),
-          // 👇 أضف هذا السطر هنا
           '/my_progress': (context) => const MyProgressScreen(),
-          // 🆕 نظام الواجبات اليومية
           '/manage_tasks': (context) => const ManageTasksScreen(),
           '/my_tasks': (context) => const MyTasksScreen(),
           '/notifications': (context) => const NotificationsScreen(),
+          '/terminology': (context) => const TerminologyScreen(),
+          '/owner_challenge_reports': (context) =>
+              const OwnerChallengeReportsScreen(),
+          '/owner_challenge_settings': (context) =>
+              const OwnerChallengeSettingsScreen(),
         },
 
         home: AppStatusWrapper(

@@ -371,7 +371,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 22,
+                      fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -590,6 +590,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       Navigator.pop(context);
                       _goToSettings();
                     },
+                  ),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.translate,
+                      color: Color(0xFFFF9800),
+                    ),
+                    title: const Text('قاموس المصطلحات والأوامر'),
+                    subtitle: const Text('بطاقات ذكية وتحدي سرعة الحفظ'),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () => Navigator.pushNamed(context, '/terminology'),
                   ),
                   _buildDrawerItem(
                     icon: Icons.help_outline,

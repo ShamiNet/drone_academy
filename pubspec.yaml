@@ -6,7 +6,7 @@ publish_to: 'none'
 
 # إصدار التطبيق: صيغة الإصدار هي buildName+buildNumber
 # يجب زيادة buildNumber عند كل رفع جديد للمتجر
-version: 1.1.2+3
+version: 1.2.0+4
 
 environment:
   sdk: ^3.9.0
@@ -63,6 +63,9 @@ dependencies:
   google_nav_bar: ^5.0.6
   glassmorphism: ^3.0.0
   mobile_scanner: ^5.2.0 # حزمة سريعة وممتازة لقراءة الأكواد والكاميرا
+  flutter_local_notifications: ^17.2.2
+  dio: ^5.7.0 
+  open_filex: ^4.5.0 
 
 
 

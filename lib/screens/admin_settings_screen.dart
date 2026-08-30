@@ -11,8 +11,10 @@ import 'package:drone_academy/screens/report_generation_dialogs.dart';
 import 'package:drone_academy/screens/user_blocking_screen.dart';
 import 'package:drone_academy/screens/user_org_chart_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/services/app_update_service.dart';
 import 'package:drone_academy/services/export_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
+import 'package:drone_academy/widgets/advanced_broadcast_dialog.dart';
 import 'package:drone_academy/widgets/language_selector.dart';
 import 'package:flutter/material.dart';
 
@@ -294,6 +296,22 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             icon: Icons.cell_tower,
             iconColor: Colors.redAccent, // تمييز أيقونة البث
             onTap: () => _showBroadcastNotificationDialog(context),
+          ),
+          const SizedBox(height: 20),
+          _buildSettingItem(
+            title: 'مركز التحكم بالبث الميداني',
+            subtitle: 'تخصيص الفئات المستهدفة وقنوات وأولويات الإشعار',
+            icon: Icons.cell_tower,
+            iconColor: Colors.redAccent,
+            onTap: () => AdvancedBroadcastDialog.show(context),
+          ),
+          const SizedBox(height: 20),
+          _buildSettingItem(
+            title: 'رقم الإصدار والتحقق من التحديثات',
+            subtitle: 'عرض الإصدار الحالي والبحث عن تحديث جديد للسيرفر',
+            icon: Icons.system_update_alt_rounded,
+            onTap: () =>
+                AppUpdateService.checkAppUpdate(context, silent: false),
           ),
           const SizedBox(height: 20),
 

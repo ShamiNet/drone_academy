@@ -1,13 +1,10 @@
 // lib/screens/notifications_screen.dart
-//
-// تغذية إشعارات حقيقية مرتبطة بمجموعة user_notifications في Firestore
-// (يكتب فيها Cloud Functions عند: واجب جديد، تحديث تقدم، اكتمال، أو تأخر).
-// تظهر هذه التغذية حتى لو كانت أذونات إشعارات الـ Push مرفوضة على الجهاز.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/screens/manage_tasks_screen.dart';
 import 'package:drone_academy/screens/my_tasks_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -38,6 +35,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       case 'task_overdue':
       case 'user_overdue':
         return Icons.warning_amber_rounded;
+      case 'broadcast':
+        return Icons.campaign;
       default:
         return Icons.notifications;
     }
@@ -54,8 +53,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       case 'task_overdue':
       case 'user_overdue':
         return Colors.redAccent;
-      default:
+      case 'broadcast':
         return _primaryColor;
+      default:
+        return Colors.white70;
     }
   }
 
@@ -72,6 +73,48 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       batch.update(doc.reference, {'isRead': true});
     }
     await batch.commit();
+  }
+
+  Future<void> _deleteAllNotifications(List<QueryDocumentSnapshot> docs) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardColor,
+        title: const Text(
+          'مسح الإشعارات',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'هل أنت متأكد من حذف كافة الإشعارات الخاصة بك؟',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'تأكيد الحذف',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      if (mounted) {
+        AppNotifications.showSuccess(context, 'تم حذف كافة الإشعارات');
+      }
+    }
   }
 
   void _handleNotificationTap(Map<String, dynamic> data) {
@@ -112,7 +155,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
-        title: const Text('الإشعارات', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'مركز الإشعارات',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: _cardColor,
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
@@ -124,12 +170,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   .snapshots(),
               builder: (context, snapshot) {
                 final docs = snapshot.data?.docs ?? [];
-                return IconButton(
-                  tooltip: 'تعليم الكل كمقروء',
-                  icon: const Icon(Icons.done_all, color: Colors.white70),
-                  onPressed: docs.isEmpty
-                      ? null
-                      : () => _markAllAsRead(docs),
+                if (docs.isEmpty) return const SizedBox();
+                return Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'تعليم الكل كمقروء',
+                      icon: const Icon(Icons.done_all, color: Colors.white70),
+                      onPressed: () => _markAllAsRead(docs),
+                    ),
+                    IconButton(
+                      tooltip: 'حذف جميع الإشعارات',
+                      icon: const Icon(
+                        Icons.delete_sweep,
+                        color: Colors.redAccent,
+                      ),
+                      onPressed: () => _deleteAllNotifications(docs),
+                    ),
+                  ],
                 );
               },
             ),
@@ -197,71 +254,85 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     final type = (data['data']?['type'] ?? '').toString();
                     final isRead = data['isRead'] == true;
 
-                    return Card(
-                      color: isRead
-                          ? _cardColor
-                          : _cardColor.withOpacity(0.85),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: isRead
-                            ? BorderSide.none
-                            : BorderSide(
-                                color: _primaryColor.withOpacity(0.4),
-                              ),
+                    return Dismissible(
+                      key: Key(doc.id),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.only(left: 20),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade900,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.delete, color: Colors.white),
                       ),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: _colorForType(
-                            type,
-                          ).withOpacity(0.15),
-                          child: Icon(
-                            _iconForType(type),
-                            color: _colorForType(type),
-                            size: 20,
-                          ),
+                      onDismissed: (_) => doc.reference.delete(),
+                      child: Card(
+                        color: isRead
+                            ? _cardColor
+                            : _cardColor.withOpacity(0.85),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: isRead
+                              ? BorderSide.none
+                              : BorderSide(
+                                  color: _primaryColor.withOpacity(0.4),
+                                ),
                         ),
-                        title: Text(
-                          data['title']?.toString() ?? '',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: isRead
-                                ? FontWeight.normal
-                                : FontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 4),
-                            Text(
-                              data['body']?.toString() ?? '',
-                              style: const TextStyle(color: Colors.white54),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: _colorForType(
+                              type,
+                            ).withOpacity(0.15),
+                            child: Icon(
+                              _iconForType(type),
+                              color: _colorForType(type),
+                              size: 20,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _formatTime(data['createdAt'] as Timestamp?),
-                              style: const TextStyle(
-                                color: Colors.white38,
-                                fontSize: 11,
+                          ),
+                          title: Text(
+                            data['title']?.toString() ?? '',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: isRead
+                                  ? FontWeight.normal
+                                  : FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 4),
+                              Text(
+                                data['body']?.toString() ?? '',
+                                style: const TextStyle(color: Colors.white70),
                               ),
-                            ),
-                          ],
-                        ),
-                        trailing: isRead
-                            ? null
-                            : Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: _primaryColor,
-                                  shape: BoxShape.circle,
+                              const SizedBox(height: 4),
+                              Text(
+                                _formatTime(data['createdAt'] as Timestamp?),
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 11,
                                 ),
                               ),
-                        onTap: () {
-                          _markAsRead(doc);
-                          _handleNotificationTap(data);
-                        },
+                            ],
+                          ),
+                          trailing: isRead
+                              ? null
+                              : Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: _primaryColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                          onTap: () {
+                            _markAsRead(doc);
+                            _handleNotificationTap(data);
+                          },
+                        ),
                       ),
                     );
                   },

@@ -15,7 +15,7 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
   bool _isLoading = false;
 
   // رابط سيرفرك
-  final String baseUrl = 'http://qaaz.live:3000/api';
+  final String baseUrl = 'http://72.60.80.201:3000/api';
 
   void _log(String message) {
     print("DEBUG_TEST: $message"); // يطبع في الكونسول
