@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:animate_do/animate_do.dart'; // تأكد أن المكتبة مضافة، أو يمكننا استخدام حركات Flutter العادية
-import 'package:drone_academy/main.dart';
 import 'package:drone_academy/screens/app_status_wrapper.dart';
 import 'package:drone_academy/screens/home_screen.dart';
 import 'package:drone_academy/screens/login_screen.dart';

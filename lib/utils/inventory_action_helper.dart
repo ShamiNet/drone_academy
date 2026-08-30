@@ -83,7 +83,7 @@ class InventoryActionHelper {
                       labelStyle: const TextStyle(color: Colors.grey),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
-                          color: Colors.white.withOpacity(0.1),
+                          color: Colors.white.withValues(alpha: 0.1),
                         ),
                       ),
                     ),
@@ -91,8 +91,9 @@ class InventoryActionHelper {
                       if (val == null || val.isEmpty) return 'مطلوب';
                       final qty = int.tryParse(val) ?? 0;
                       if (qty <= 0) return 'يجب أن تكون الكمية أكبر من صفر';
-                      if (qty > availableQty)
+                      if (qty > availableQty) {
                         return 'الكمية تتجاوز المتاح في المخزن';
+                      }
                       return null;
                     },
                   ),
@@ -105,7 +106,7 @@ class InventoryActionHelper {
                       labelStyle: const TextStyle(color: Colors.grey),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
-                          color: Colors.white.withOpacity(0.1),
+                          color: Colors.white.withValues(alpha: 0.1),
                         ),
                       ),
                     ),

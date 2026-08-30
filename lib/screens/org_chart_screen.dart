@@ -122,8 +122,9 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
       ).create();
       await file.writeAsBytes(pngBytes);
       await Gal.putImage(file.path, album: 'Drone Academy');
-      if (mounted)
+      if (mounted) {
         showCustomSnackBar(context, 'تم حفظ الصورة!', isError: false);
+      }
     } catch (e) {
       if (mounted) showCustomSnackBar(context, 'فشل الحفظ: $e');
     }
@@ -290,8 +291,9 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
             child: FutureBuilder<List<dynamic>>(
               future: _nodesFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting)
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
+                }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return Center(
                     child: ElevatedButton(
@@ -329,10 +331,11 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                   }
                 }
 
-                if (_chartKey.currentContext == null)
+                if (_chartKey.currentContext == null) {
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => _fitToScreen(),
                   );
+                }
 
                 return InteractiveViewer(
                   transformationController: _transformationController,
@@ -348,7 +351,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                         graph: graph,
                         algorithm: SugiyamaAlgorithm(builder),
                         paint: Paint()
-                          ..color = Colors.grey.withOpacity(0.3)
+                          ..color = Colors.grey.withValues(alpha: 0.3)
                           ..strokeWidth = 1.5
                           ..style = PaintingStyle.stroke,
                         builder: (Node node) {
@@ -435,7 +438,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
             ),
             boxShadow: [
               BoxShadow(
-                color: nodeColor.withOpacity(0.4),
+                color: nodeColor.withValues(alpha: 0.4),
                 spreadRadius: 1,
                 blurRadius: 8,
                 offset: const Offset(0, 4),
@@ -469,7 +472,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                 Text(
                   nodeData['role'],
                   style: TextStyle(
-                    color: nodeColor.withOpacity(0.8),
+                    color: nodeColor.withValues(alpha: 0.8),
                     fontSize: 10,
                   ),
                 ),
@@ -547,7 +550,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
     final isEditing = node != null;
     final nameCtrl = TextEditingController(text: isEditing ? node['name'] : '');
     final roleCtrl = TextEditingController(text: isEditing ? node['role'] : '');
-    int? selectedColorValue = isEditing ? node!['nodeColor'] : null;
+    int? selectedColorValue = isEditing ? node['nodeColor'] : null;
 
     showDialog(
       context: context,
@@ -616,18 +619,18 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                     ..._colorPalette.map(
                       (color) => GestureDetector(
                         onTap: () =>
-                            setSt(() => selectedColorValue = color.value),
+                            setSt(() => selectedColorValue = color.toARGB32()),
                         child: Container(
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
                             color: color,
                             shape: BoxShape.circle,
-                            border: selectedColorValue == color.value
+                            border: selectedColorValue == color.toARGB32()
                                 ? Border.all(color: Colors.white, width: 2)
                                 : null,
                           ),
-                          child: selectedColorValue == color.value
+                          child: selectedColorValue == color.toARGB32()
                               ? const Icon(
                                   Icons.check,
                                   size: 16,
@@ -655,9 +658,9 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                     'role': roleCtrl.text,
                     'nodeColor': selectedColorValue,
                   };
-                  if (isEditing)
-                    await _apiService.updateOrgNode(node!['id'], data);
-                  else {
+                  if (isEditing) {
+                    await _apiService.updateOrgNode(node['id'], data);
+                  } else {
                     data['parentId'] = parentNodeId;
                     await _apiService.addOrgNode(data);
                   }

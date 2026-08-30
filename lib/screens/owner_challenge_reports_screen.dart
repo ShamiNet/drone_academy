@@ -89,7 +89,7 @@ class _OwnerChallengeReportsScreenState
                     margin: const EdgeInsets.only(bottom: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: Colors.white.withOpacity(0.05)),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
                     ),
                     child: ExpansionTile(
                       iconColor: const Color(0xFFFF9800),
@@ -97,7 +97,7 @@ class _OwnerChallengeReportsScreenState
                       leading: CircleAvatar(
                         backgroundColor: const Color(
                           0xFFFF9800,
-                        ).withOpacity(0.2),
+                        ).withValues(alpha: 0.2),
                         child: const Icon(
                           Icons.person,
                           color: Color(0xFFFF9800),

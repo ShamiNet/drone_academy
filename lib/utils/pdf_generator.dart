@@ -731,7 +731,7 @@ List<pw.Widget> _buildNotesSection(
           ],
         ),
       );
-    }).toList(),
+    }),
   ];
 }
 

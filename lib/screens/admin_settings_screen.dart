@@ -1,15 +1,11 @@
 // lib/screens/admin_settings_screen.dart
 
 import 'package:drone_academy/l10n/app_localizations.dart';
-import 'package:drone_academy/screens/admin_app_control_panel.dart';
 import 'package:drone_academy/screens/app_features_screen.dart';
 import 'package:drone_academy/screens/app_version_screen.dart';
 import 'package:drone_academy/screens/contact_developer_screen.dart';
-import 'package:drone_academy/screens/org_chart_screen.dart';
 import 'package:drone_academy/screens/privacy_policy_screen.dart';
 import 'package:drone_academy/screens/report_generation_dialogs.dart';
-import 'package:drone_academy/screens/user_blocking_screen.dart';
-import 'package:drone_academy/screens/user_org_chart_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/services/app_update_service.dart';
 import 'package:drone_academy/services/export_service.dart';
@@ -89,7 +85,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     labelStyle: const TextStyle(color: Colors.grey),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -109,7 +105,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     labelStyle: const TextStyle(color: Colors.grey),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -265,7 +261,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFF1E2230),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.05)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
             ),
             child: SwitchListTile(
               title: const Text(
@@ -280,7 +276,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                 'إرسال تنبيهات المواعيد النهائية وإسناد الواجبات',
                 style: TextStyle(color: Colors.grey, fontSize: 11),
               ),
-              activeColor: const Color(0xFFFF9800),
+              activeThumbColor: const Color(0xFFFF9800),
               value: _autoNotificationsEnabled,
               onChanged: (bool value) {
                 setState(() {
@@ -405,7 +401,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -417,7 +413,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: Colors.white.withValues(alpha: 0.05),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: iconColor, size: 20),

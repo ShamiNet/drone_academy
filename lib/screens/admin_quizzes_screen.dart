@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -8,7 +7,7 @@ import 'package:drone_academy/services/api_service.dart';
 final cloudinary = CloudinaryPublic('dvocrpapc', 'ml_default', cache: false);
 
 class AdminQuizzesScreen extends StatefulWidget {
-  const AdminQuizzesScreen({Key? key}) : super(key: key);
+  const AdminQuizzesScreen({super.key});
   @override
   _AdminQuizzesScreenState createState() => _AdminQuizzesScreenState();
 }
@@ -118,7 +117,7 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
                     decoration: BoxDecoration(
                       color: cardDark,
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +220,7 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
       decoration: BoxDecoration(
         color: cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
@@ -229,7 +228,7 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
           width: 45,
           height: 45,
           decoration: BoxDecoration(
-            color: accentColor.withOpacity(0.1),
+            color: accentColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(Icons.assignment_outlined, color: accentColor),
@@ -294,9 +293,9 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
         text,
@@ -340,7 +339,7 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
 
 class AddQuizScreen extends StatefulWidget {
   final Map<String, dynamic>? quizToEdit;
-  const AddQuizScreen({Key? key, this.quizToEdit}) : super(key: key);
+  const AddQuizScreen({super.key, this.quizToEdit});
   @override
   _AddQuizScreenState createState() => _AddQuizScreenState();
 }
@@ -391,7 +390,9 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
 
   @override
   void dispose() {
-    for (var q in _questions) q.dispose();
+    for (var q in _questions) {
+      q.dispose();
+    }
     super.dispose();
   }
 
@@ -452,7 +453,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       decoration: BoxDecoration(
         color: cardDark,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accentColor.withOpacity(0.1)),
+        border: Border.all(color: accentColor.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,7 +469,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
           _inputLabel('رتبة الصعوبة'),
           DropdownButtonFormField<int>(
             dropdownColor: cardDark,
-            value: _level,
+            initialValue: _level,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.bold,
@@ -512,7 +513,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
   Widget _typeChip(String label, IconData icon, Color color, String type) {
     return ActionChip(
       backgroundColor: cardDark,
-      side: BorderSide(color: color.withOpacity(0.3)),
+      side: BorderSide(color: color.withValues(alpha: 0.3)),
       avatar: Icon(icon, size: 16, color: color),
       label: Text(
         label,
@@ -534,7 +535,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(15),
         gradient: LinearGradient(
-          colors: [accentColor, accentColor.withOpacity(0.7)],
+          colors: [accentColor, accentColor.withValues(alpha: 0.7)],
         ),
       ),
       child: ElevatedButton(
@@ -593,7 +594,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
     child: Text(
       t,
       style: TextStyle(
-        color: accentColor.withOpacity(0.7),
+        color: accentColor.withValues(alpha: 0.7),
         fontSize: 11,
         fontWeight: FontWeight.bold,
       ),
@@ -626,7 +627,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.03)),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.03)),
         ),
       );
 }
@@ -636,11 +637,11 @@ class QuestionEditorItem extends StatefulWidget {
   final int index;
   final VoidCallback onDelete;
   const QuestionEditorItem({
-    Key? key,
+    super.key,
     required this.questionData,
     required this.index,
     required this.onDelete,
-  }) : super(key: key);
+  });
   @override
   _QuestionEditorItemState createState() => _QuestionEditorItemState();
 }
@@ -679,14 +680,14 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.03),
+              color: Colors.white.withValues(alpha: 0.03),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(20),
                 topRight: Radius.circular(20),
@@ -749,7 +750,7 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
                     decoration: BoxDecoration(
                       color: const Color(0xFF0F172A),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: accentColor.withOpacity(0.1)),
+                      border: Border.all(color: accentColor.withValues(alpha: 0.1)),
                     ),
                     child: _isUploading
                         ? Center(
@@ -792,7 +793,7 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
                             children: [
                               Icon(
                                 Icons.add_photo_alternate_outlined,
-                                color: accentColor.withOpacity(0.4),
+                                color: accentColor.withValues(alpha: 0.4),
                                 size: 35,
                               ),
                               const SizedBox(height: 8),
@@ -850,10 +851,10 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: sel ? accent.withOpacity(0.05) : const Color(0xFF0F172A),
+        color: sel ? accent.withValues(alpha: 0.05) : const Color(0xFF0F172A),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: sel ? accent.withOpacity(0.5) : Colors.white.withOpacity(0.03),
+          color: sel ? accent.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.03),
         ),
       ),
       child: Row(
@@ -898,8 +899,9 @@ class QuestionData {
 
   QuestionData({required this.type}) {
     if (type == 'multiple_choice') {
-      for (int i = 0; i < 4; i++)
+      for (int i = 0; i < 4; i++) {
         optionControllers.add(TextEditingController());
+      }
     } else if (type == 'true_false') {
       optionControllers.addAll([
         TextEditingController(text: 'صح'),
@@ -911,7 +913,9 @@ class QuestionData {
   void dispose() {
     questionController.dispose();
     imageUrlController.dispose();
-    for (var c in optionControllers) c.dispose();
+    for (var c in optionControllers) {
+      c.dispose();
+    }
   }
 
   Map<String, dynamic> toMap() {
@@ -928,7 +932,7 @@ class QuestionData {
 }
 
 class QuizLeaderboardScreen extends StatefulWidget {
-  const QuizLeaderboardScreen({Key? key}) : super(key: key);
+  const QuizLeaderboardScreen({super.key});
   @override
   State<QuizLeaderboardScreen> createState() => _QuizLeaderboardScreenState();
 }
@@ -1054,13 +1058,13 @@ class _QuizLeaderboardScreenState extends State<QuizLeaderboardScreen> {
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E293B),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                     ),
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: const Color(
                           0xFF38BDF8,
-                        ).withOpacity(0.1),
+                        ).withValues(alpha: 0.1),
                         child: Text(
                           '${i + 1}',
                           style: const TextStyle(

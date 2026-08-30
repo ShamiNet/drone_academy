@@ -1,6 +1,5 @@
 // lib/services/offline_evaluation_sync_service.dart
 
-import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drone_academy/models/offline_request.dart';
 import 'package:drone_academy/services/isar_service.dart';

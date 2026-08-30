@@ -184,7 +184,7 @@ class _AdvancedBroadcastDialogState extends State<AdvancedBroadcastDialog> {
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _targetType,
+                initialValue: _targetType,
                 isExpanded: true,
                 dropdownColor: const Color(0xFF1E293B),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -217,7 +217,7 @@ class _AdvancedBroadcastDialogState extends State<AdvancedBroadcastDialog> {
               if (_targetType == 'role') ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _selectedRole,
+                  initialValue: _selectedRole,
                   isExpanded: true,
                   dropdownColor: const Color(0xFF1E293B),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -251,7 +251,7 @@ class _AdvancedBroadcastDialogState extends State<AdvancedBroadcastDialog> {
               if (_targetType == 'affiliation') ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _selectedAffiliation,
+                  initialValue: _selectedAffiliation,
                   isExpanded: true,
                   dropdownColor: const Color(0xFF1E293B),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -316,7 +316,7 @@ class _AdvancedBroadcastDialogState extends State<AdvancedBroadcastDialog> {
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _priority,
+                initialValue: _priority,
                 isExpanded: true,
                 dropdownColor: const Color(0xFF1E293B),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -359,7 +359,7 @@ class _AdvancedBroadcastDialogState extends State<AdvancedBroadcastDialog> {
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _actionRoute,
+                initialValue: _actionRoute,
                 isExpanded: true,
                 dropdownColor: const Color(0xFF1E293B),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -429,8 +429,8 @@ class _AdvancedBroadcastDialogState extends State<AdvancedBroadcastDialog> {
         label,
         style: const TextStyle(color: Colors.white, fontSize: 11),
       ),
-      backgroundColor: color.withOpacity(0.2),
-      side: BorderSide(color: color.withOpacity(0.5)),
+      backgroundColor: color.withValues(alpha: 0.2),
+      side: BorderSide(color: color.withValues(alpha: 0.5)),
       onPressed: onTap,
     );
   }

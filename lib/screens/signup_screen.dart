@@ -148,7 +148,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
                 ),
-                value: _selectedDivision,
+                initialValue: _selectedDivision,
                 dropdownColor: const Color(0xFF1E2230),
                 style: const TextStyle(color: Colors.white),
                 items: const [

@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 import 'package:animate_do/animate_do.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -39,7 +39,6 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
   final Color _bgColor = const Color(0xFF111318);
   final Color _cardColor = const Color(0xFF1E2230);
   final Color _primaryColor = const Color(0xFFFF9800);
-  final Color _accentColor = const Color(0xFF3F51B5);
 
   @override
   void initState() {
@@ -258,11 +257,11 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
                         color: _cardColor,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.05),
+                          color: Colors.white.withValues(alpha: 0.05),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
+                            color: Colors.black.withValues(alpha: 0.3),
                             blurRadius: 10,
                             offset: const Offset(0, 5),
                           ),
@@ -279,7 +278,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
                               child: Icon(
                                 Icons.precision_manufacturing_outlined,
                                 size: 60,
-                                color: Colors.grey.withOpacity(0.3),
+                                color: Colors.grey.withValues(alpha: 0.3),
                               ),
                             )
                           : null,
@@ -300,7 +299,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.3),
+                                color: Colors.black.withValues(alpha: 0.3),
                                 blurRadius: 5,
                               ),
                             ],
@@ -591,7 +590,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         boxShadow: [
           BoxShadow(
             color: Colors.black12,
@@ -683,7 +682,7 @@ class _BarcodeScannerPageState extends State<_BarcodeScannerPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.7),
+                color: Colors.black.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(

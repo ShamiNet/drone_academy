@@ -112,7 +112,7 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
                             'تطبيق على جميع المتدربين (قوة كاملة)',
                           ),
                           value: _applyToAll,
-                          activeColor: Colors.redAccent,
+                          activeThumbColor: Colors.redAccent,
                           onChanged: (val) => setState(() => _applyToAll = val),
                         ),
                         if (!_applyToAll) ...[
@@ -147,7 +147,7 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
                 // 2. قسم شمولية الأمر
                 Card(
                   elevation: 4,
-                  color: Colors.blueGrey.withOpacity(0.1),
+                  color: Colors.blueGrey.withValues(alpha: 0.1),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(15),
                   ),
@@ -157,7 +157,7 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
                       'تفعيل هذا الخيار سيطبق المنع/السماح على حسابات الإدارة والمشرفين.',
                     ),
                     value: _includeAdmins,
-                    activeColor: Colors.orange,
+                    activeThumbColor: Colors.orange,
                     onChanged: (val) => setState(() => _includeAdmins = val),
                   ),
                 ),

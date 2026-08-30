@@ -113,7 +113,7 @@ class _EditCompetitionScreenState extends State<EditCompetitionScreen> {
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: _accentColor.withOpacity(0.2),
+                              color: _accentColor.withValues(alpha: 0.2),
                               blurRadius: 15,
                               offset: const Offset(0, 5),
                             ),
@@ -124,7 +124,7 @@ class _EditCompetitionScreenState extends State<EditCompetitionScreen> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.1),
+                                color: Colors.white.withValues(alpha: 0.1),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -212,8 +212,8 @@ class _EditCompetitionScreenState extends State<EditCompetitionScreen> {
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: _isActive
-                                ? Colors.green.withOpacity(0.3)
-                                : Colors.red.withOpacity(0.3),
+                                ? Colors.green.withValues(alpha: 0.3)
+                                : Colors.red.withValues(alpha: 0.3),
                           ),
                         ),
                         child: SwitchListTile(
@@ -234,7 +234,7 @@ class _EditCompetitionScreenState extends State<EditCompetitionScreen> {
                             ),
                           ),
                           value: _isActive,
-                          activeColor: Colors.green,
+                          activeThumbColor: Colors.green,
                           secondary: Icon(
                             _isActive ? Icons.check_circle : Icons.cancel,
                             color: _isActive ? Colors.green : Colors.grey,
@@ -272,7 +272,7 @@ class _EditCompetitionScreenState extends State<EditCompetitionScreen> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             elevation: 10,
-                            shadowColor: _primaryColor.withOpacity(0.4),
+                            shadowColor: _primaryColor.withValues(alpha: 0.4),
                           ),
                         ),
                       ),
@@ -295,7 +295,7 @@ class _EditCompetitionScreenState extends State<EditCompetitionScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         boxShadow: [
           BoxShadow(
             color: Colors.black12,

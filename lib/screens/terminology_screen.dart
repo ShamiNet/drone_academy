@@ -1,10 +1,9 @@
-// lib/screens/terminology_screen.dart
+﻿// lib/screens/terminology_screen.dart
 
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
-import 'package:drone_academy/utils/app_notifications.dart';
 
 class TerminologyScreen extends StatefulWidget {
   const TerminologyScreen({super.key});
@@ -246,7 +245,7 @@ class _TerminologyScreenState extends State<TerminologyScreen>
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: BorderSide(
-                            color: Colors.white.withOpacity(0.05),
+                            color: Colors.white.withValues(alpha: 0.05),
                           ),
                         ),
                         child: ExpansionTile(
@@ -256,7 +255,7 @@ class _TerminologyScreenState extends State<TerminologyScreen>
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFF9800).withOpacity(0.15),
+                              color: const Color(0xFFFF9800).withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Center(
@@ -477,7 +476,7 @@ class _FlashcardWidgetState extends State<_FlashcardWidget>
                   BoxShadow(
                     color:
                         (isUnder ? Colors.blueAccent : const Color(0xFFFF9800))
-                            .withOpacity(0.2),
+                            .withValues(alpha: 0.2),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -630,12 +629,12 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
   List<String> _options = [];
   String _correctAnswer = '';
   bool _isAnswered = false;
+  bool _isSubmitting = false;
   String? _selectedOption;
   final List<Map<String, dynamic>> _wrongTermsDetails = [];
 
   // حالة العرض: loading, quiz, summary, leaderboard, disabled
   String _viewState = 'loading';
-  bool _isSubmitting = false;
   List<dynamic> _leaderboard = [];
 
   @override
@@ -954,7 +953,7 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.2),
+                    color: Colors.orange.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: Colors.orange, width: 0.5),
                   ),
@@ -995,11 +994,11 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: const Color(0xFFFF9800).withOpacity(0.4),
+                color: const Color(0xFFFF9800).withValues(alpha: 0.4),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFFFF9800).withOpacity(0.1),
+                  color: const Color(0xFFFF9800).withValues(alpha: 0.1),
                   blurRadius: 15,
                 ),
               ],
@@ -1174,9 +1173,9 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.08),
+                  color: Colors.red.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                  border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   children: [
@@ -1267,7 +1266,7 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
         decoration: BoxDecoration(
           color: const Color(0xFF1E2230),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         ),
         child: Column(
           children: [
@@ -1343,8 +1342,9 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
                     Color rankColor = Colors.white54;
                     if (rank == 1) rankColor = const Color(0xFFFFD700); // ذهبي
                     if (rank == 2) rankColor = const Color(0xFFC0C0C0); // فضي
-                    if (rank == 3)
+                    if (rank == 3) {
                       rankColor = const Color(0xFFCD7F32); // برونزي
+                    }
 
                     return Card(
                       color: const Color(0xFF1E2230),
@@ -1353,7 +1353,7 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
                           color: (rank <= 3)
-                              ? rankColor.withOpacity(0.5)
+                              ? rankColor.withValues(alpha: 0.5)
                               : Colors.transparent,
                         ),
                       ),
@@ -1362,7 +1362,7 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: rankColor.withOpacity(0.15),
+                            color: rankColor.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -1406,3 +1406,5 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
     );
   }
 }
+
+

@@ -1,6 +1,4 @@
-import 'dart:math';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // للتوافق فقط
+// للتوافق فقط
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/models/pdf_report_data.dart';
 import 'package:drone_academy/widgets/empty_state_widget.dart';
@@ -291,7 +289,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                   style: TextStyle(color: Colors.white),
                 ),
                 value: showWatermark,
-                activeColor: const Color(0xFF8FA1B4),
+                activeThumbColor: const Color(0xFF8FA1B4),
                 onChanged: (val) => st(() => showWatermark = val),
               ),
             ],
@@ -496,7 +494,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                       child: Column(
                         children: [
                           DropdownButtonFormField<String>(
-                            value: _selectedTrainingIdForChart,
+                            initialValue: _selectedTrainingIdForChart,
                             decoration: const InputDecoration(
                               prefixIcon: Icon(
                                 Icons.show_chart,
@@ -547,7 +545,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                                             colors: [
                                               const Color(
                                                 0xFFFF9800,
-                                              ).withOpacity(0.3),
+                                              ).withValues(alpha: 0.3),
                                               Colors.transparent,
                                             ],
                                             begin: Alignment.topCenter,
@@ -716,16 +714,18 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
     return FutureBuilder<List<dynamic>>(
       future: _apiService.getResults(traineeUid: _traineeId),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting)
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
+        }
         final traineeResults = snapshot.data ?? [];
 
         // منطق التجميع
         final Map<String, List<dynamic>> resultsGroupedByTraining = {};
         for (var result in traineeResults) {
           final tId = result['trainingId'] as String;
-          if (resultsGroupedByTraining[tId] == null)
+          if (resultsGroupedByTraining[tId] == null) {
             resultsGroupedByTraining[tId] = [];
+          }
           resultsGroupedByTraining[tId]!.add(result);
         }
 
@@ -827,7 +827,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                       ),
                     ),
                     value: _showOnlyWithResults,
-                    activeColor: const Color(0xFFFF9800),
+                    activeThumbColor: const Color(0xFFFF9800),
                     contentPadding: EdgeInsets.zero,
                     onChanged: (v) => setState(() => _showOnlyWithResults = v),
                   ),
@@ -859,7 +859,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: hasResults
-                                  ? Colors.green.withOpacity(0.3)
+                                  ? Colors.green.withValues(alpha: 0.3)
                                   : Colors.white10,
                             ),
                           ),
@@ -873,7 +873,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                                 decoration: BoxDecoration(
                                   color:
                                       (hasResults ? Colors.green : Colors.grey)
-                                          .withOpacity(0.1),
+                                          .withValues(alpha: 0.1),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
@@ -1033,7 +1033,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: colors.first.withOpacity(0.4),
+              color: colors.first.withValues(alpha: 0.4),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
@@ -1046,7 +1046,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(icon, color: Colors.white.withOpacity(0.8), size: 28),
+                Icon(icon, color: Colors.white.withValues(alpha: 0.8), size: 28),
                 CircularPercentIndicator(
                   radius: 20.0,
                   lineWidth: 4.0,
@@ -1060,7 +1060,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                     ),
                   ),
                   progressColor: Colors.white,
-                  backgroundColor: Colors.white.withOpacity(0.2),
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
                 ),
               ],
             ),
@@ -1122,11 +1122,12 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                     builder: (ctx2) =>
                         _buildTrainingSelectionDialog(ctx2, trainings),
                   );
-                  if (res != null)
+                  if (res != null) {
                     setSt(() {
                       selectedId = res['id'];
                       selectedTitle = res['title'];
                     });
+                  }
                 },
                 shape: RoundedRectangleBorder(
                   side: const BorderSide(color: Colors.grey),
@@ -1377,14 +1378,16 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
           child: FutureBuilder<List<dynamic>>(
             future: _apiService.getDailyNotes(traineeUid: _traineeId),
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting)
+              if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
+              }
               final notes = snapshot.data ?? [];
-              if (notes.isEmpty)
+              if (notes.isEmpty) {
                 return EmptyStateWidget(
                   message: l10n.noNotesRecorded,
                   imagePath: 'assets/illustrations/no_data.svg',
                 );
+              }
               return ListView.builder(
                 itemCount: notes.length,
                 itemBuilder: (context, index) {

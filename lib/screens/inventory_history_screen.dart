@@ -37,7 +37,7 @@ class _InventoryHistoryScreenState extends State<InventoryHistoryScreen> {
               style: TextStyle(
                 color: Theme.of(
                   context,
-                ).appBarTheme.foregroundColor?.withOpacity(0.7),
+                ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
               ),
             ),
           ),
@@ -102,7 +102,7 @@ class _InventoryHistoryScreenState extends State<InventoryHistoryScreen> {
                 margin: const EdgeInsets.symmetric(vertical: 6.0),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: color.withOpacity(0.1),
+                    backgroundColor: color.withValues(alpha: 0.1),
                     child: Icon(icon, color: color),
                   ),
                   title: Text(

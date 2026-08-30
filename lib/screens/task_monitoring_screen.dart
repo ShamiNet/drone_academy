@@ -114,7 +114,7 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -292,7 +292,7 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _statusColor(progress.status).withOpacity(0.15),
+                          color: _statusColor(progress.status).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(

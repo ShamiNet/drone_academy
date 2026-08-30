@@ -69,11 +69,11 @@ class _LoadingViewState extends State<LoadingView> {
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   border: Border.all(color: const Color(0xFFFF9800), width: 2),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFFF9800).withOpacity(0.2),
+                      color: const Color(0xFFFF9800).withValues(alpha: 0.2),
                       blurRadius: 20,
                     ),
                   ],

@@ -6,7 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 class AdminReviewResultsScreen extends StatefulWidget {
-  const AdminReviewResultsScreen({Key? key}) : super(key: key);
+  const AdminReviewResultsScreen({super.key});
 
   @override
   _AdminReviewResultsScreenState createState() =>
@@ -260,7 +260,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: filterStatus,
+                    initialValue: filterStatus,
                     dropdownColor: cardDark,
                     style: const TextStyle(
                       color: Colors.white,
@@ -268,7 +268,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                     ),
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: Colors.white.withOpacity(0.05),
+                      fillColor: Colors.white.withValues(alpha: 0.05),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                       ),
@@ -332,9 +332,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                   Container(
                     height: 150, // ارتفاع ثابت للقائمة لكي لا تملأ الشاشة
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.03),
+                      color: Colors.white.withValues(alpha: 0.03),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                     ),
                     child: ListView(
                       shrinkWrap: true,
@@ -378,7 +378,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                       'يعرض متوسط الدرجات للأسماء المحددة أعلاه',
                       style: TextStyle(color: Colors.white38, fontSize: 12),
                     ),
-                    activeColor: accentColor,
+                    activeThumbColor: accentColor,
                     value: includeStats,
                     onChanged: (v) => setModalState(() => includeStats = v),
                   ),
@@ -704,7 +704,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
             IconButton(
               icon: Icon(
                 Icons.delete_sweep,
-                color: errorColor.withOpacity(0.8),
+                color: errorColor.withValues(alpha: 0.8),
               ),
               tooltip: 'مسح السجل بالكامل',
               onPressed: _confirmDeleteAll,
@@ -736,7 +736,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
           Icon(
             Icons.analytics_outlined,
             size: 80,
-            color: accentColor.withOpacity(0.1),
+            color: accentColor.withValues(alpha: 0.1),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -774,7 +774,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
       background: Container(
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: errorColor.withOpacity(0.8),
+          color: errorColor.withValues(alpha: 0.8),
           borderRadius: BorderRadius.circular(16),
         ),
         alignment: Alignment.centerLeft,
@@ -786,7 +786,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
         decoration: BoxDecoration(
           color: cardDark,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         ),
         child: InkWell(
           onTap: () {
@@ -816,13 +816,13 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                   width: 60,
                   height: 60,
                   decoration: BoxDecoration(
-                    color: (isPassed ? successColor : errorColor).withOpacity(
-                      0.1,
+                    color: (isPassed ? successColor : errorColor).withValues(
+                      alpha: 0.1,
                     ),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: (isPassed ? successColor : errorColor).withOpacity(
-                        0.3,
+                      color: (isPassed ? successColor : errorColor).withValues(
+                        alpha: 0.3,
                       ),
                     ),
                   ),
@@ -981,7 +981,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: successColor.withOpacity(0.1),
+                  color: successColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -1075,8 +1075,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
           if (!isWritten) ...[
             ...List.generate(4, (optIdx) {
               final options = q['options'] as List?;
-              if (options == null || options.length <= optIdx)
+              if (options == null || options.length <= optIdx) {
                 return const SizedBox();
+              }
               final optText = options[optIdx].toString();
               if (optText.trim().isEmpty) return const SizedBox();
 
@@ -1088,9 +1089,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: isCorrectAnswer
-                      ? successColor.withOpacity(0.1)
+                      ? successColor.withValues(alpha: 0.1)
                       : (isStudentPick
-                            ? errorColor.withOpacity(0.1)
+                            ? errorColor.withValues(alpha: 0.1)
                             : cardDark),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
@@ -1098,7 +1099,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                         ? successColor
                         : (isStudentPick
                               ? errorColor
-                              : Colors.white.withOpacity(0.05)),
+                              : Colors.white.withValues(alpha: 0.05)),
                     width: isCorrectAnswer || isStudentPick ? 1.5 : 1.0,
                   ),
                 ),
@@ -1148,12 +1149,12 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
+                color: Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.white10),
               ),
               child: Text(
-                uAns?.toString() ?? 'لم يكتب إجابة',
+                uAns.toString() ?? 'لم يكتب إجابة',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -1164,7 +1165,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
             // 🤖 [المكان الثاني]: هنا يتم دمج كارت المساعد الذكي تحت إجابة الطالب مباشرة
             AiGradingCard(
               questionText: questionText,
-              traineeAnswer: uAns?.toString() ?? '',
+              traineeAnswer: uAns.toString() ?? '',
               maxPoints: points,
               onGradeAccepted: (score, feedback) {
                 // ميكنة إدخال البيانات تلقائياً في التكست فيلد وصندوق التعليقات العام
@@ -1203,7 +1204,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                         color: Colors.white38,
                         fontSize: 12,
                       ),
-                      fillColor: Colors.white.withOpacity(0.05),
+                      fillColor: Colors.white.withValues(alpha: 0.05),
                       filled: true,
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -1235,7 +1236,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
       decoration: BoxDecoration(
         color: cardDark,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: accentColor.withOpacity(0.2)),
+        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1371,12 +1372,12 @@ class AiGradingCard extends StatefulWidget {
   final Function(int score, String feedback) onGradeAccepted;
 
   const AiGradingCard({
-    Key? key,
+    super.key,
     required this.questionText,
     required this.traineeAnswer,
     required this.maxPoints,
     required this.onGradeAccepted,
-  }) : super(key: key);
+  });
 
   @override
   _AiGradingCardState createState() => _AiGradingCardState();
@@ -1466,7 +1467,7 @@ class _AiGradingCardState extends State<AiGradingCard> {
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.purpleAccent.withOpacity(0.2)),
+        border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1528,7 +1529,7 @@ class _AiGradingCardState extends State<AiGradingCard> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.purple.withOpacity(0.08),
+                color: Colors.purple.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(

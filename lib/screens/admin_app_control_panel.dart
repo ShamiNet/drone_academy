@@ -110,7 +110,7 @@ class _AdminAppControlPanelState extends State<AdminAppControlPanel> {
               _isEnabled ? "التطبيق يعمل بشكل طبيعي" : "التطبيق في وضع الصيانة",
             ),
             value: _isEnabled,
-            activeColor: Colors.green,
+            activeThumbColor: Colors.green,
             onChanged: (val) => setState(() => _isEnabled = val),
           ),
           const Divider(),

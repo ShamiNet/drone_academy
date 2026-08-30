@@ -1,4 +1,4 @@
-import 'package:animate_do/animate_do.dart';
+﻿import 'package:animate_do/animate_do.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +25,6 @@ class _EditInventoryItemScreenState extends State<EditInventoryItemScreen> {
   final Color _bgColor = const Color(0xFF111318);
   final Color _cardColor = const Color(0xFF1E2230);
   final Color _primaryColor = const Color(0xFFFF9800); // برتقالي
-  final Color _accentColor = const Color(0xFF3F51B5); // أزرق
 
   @override
   void initState() {
@@ -123,13 +122,13 @@ class _EditInventoryItemScreenState extends State<EditInventoryItemScreen> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: _primaryColor.withOpacity(0.2),
+                              color: _primaryColor.withValues(alpha: 0.2),
                               blurRadius: 20,
                               spreadRadius: 5,
                             ),
                           ],
                           border: Border.all(
-                            color: _primaryColor.withOpacity(0.5),
+                            color: _primaryColor.withValues(alpha: 0.5),
                             width: 2,
                           ),
                         ),
@@ -203,7 +202,7 @@ class _EditInventoryItemScreenState extends State<EditInventoryItemScreen> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             elevation: 8,
-                            shadowColor: _primaryColor.withOpacity(0.4),
+                            shadowColor: _primaryColor.withValues(alpha: 0.4),
                           ),
                           icon: const Icon(
                             Icons.check_circle_outline,
@@ -238,7 +237,7 @@ class _EditInventoryItemScreenState extends State<EditInventoryItemScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         boxShadow: [
           BoxShadow(
             color: Colors.black12,

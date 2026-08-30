@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 
 class AdminProgressAccessScreen extends StatefulWidget {
-  const AdminProgressAccessScreen({Key? key}) : super(key: key);
+  const AdminProgressAccessScreen({super.key});
   @override
   _AdminProgressAccessScreenState createState() =>
       _AdminProgressAccessScreenState();
@@ -106,7 +106,7 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
                       // اسم المتدرب
                       ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: accentColor.withOpacity(0.1),
+                          backgroundColor: accentColor.withValues(alpha: 0.1),
                           child: const Icon(Icons.person, color: Colors.white),
                         ),
                         title: Text(
@@ -127,7 +127,7 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
                       const Divider(color: Colors.white10, height: 1),
                       // مفتاح تصريح التدريبات
                       SwitchListTile(
-                        activeColor: Colors.greenAccent,
+                        activeThumbColor: Colors.greenAccent,
                         title: const Text(
                           'رؤية سجل التدريبات (تقدمي)',
                           style: TextStyle(color: Colors.white70, fontSize: 14),
@@ -139,7 +139,7 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
                       // ... تحت سويتش المسابقات أضف:
                       const Divider(color: Colors.white10, height: 1),
                       SwitchListTile(
-                        activeColor: Colors.blueAccent,
+                        activeThumbColor: Colors.blueAccent,
                         title: const Text(
                           'رؤية الاختبارات النظرية',
                           style: TextStyle(color: Colors.white70, fontSize: 14),

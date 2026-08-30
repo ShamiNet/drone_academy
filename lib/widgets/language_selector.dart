@@ -31,9 +31,9 @@ class LanguageSelector extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.1),
+        color: Colors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.3)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
       ),
       child: DropdownButton<String>(
         value: currentLocale.languageCode,
@@ -106,8 +106,8 @@ class LanguageSelector extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: isSelected
-            ? Colors.blue.withOpacity(0.2)
-            : Colors.white.withOpacity(0.05),
+            ? Colors.blue.withValues(alpha: 0.2)
+            : Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: isSelected ? Colors.blue : Colors.transparent,
@@ -120,7 +120,7 @@ class LanguageSelector extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: isSelected ? Colors.blue : Colors.white.withOpacity(0.1),
+            color: isSelected ? Colors.blue : Colors.white.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Center(

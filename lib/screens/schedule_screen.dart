@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart'; // نحتاجها فقط لنوع Timestamp إذا كان مستخدماً في مكان ما، لكن سنحاول تجنبه
+// نحتاجها فقط لنوع Timestamp إذا كان مستخدماً في مكان ما، لكن سنحاول تجنبه
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -109,8 +109,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           firstDate: DateTime(2020),
                           lastDate: DateTime(2030),
                         );
-                        if (pickedDate != null)
+                        if (pickedDate != null) {
                           setDialogState(() => selectedDate = pickedDate);
+                        }
                       },
                     ),
                     ListTile(
@@ -129,8 +130,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           context: context,
                           initialTime: TimeOfDay.now(),
                         );
-                        if (pickedTime != null)
+                        if (pickedTime != null) {
                           setDialogState(() => startTime = pickedTime);
+                        }
                       },
                     ),
                     ListTile(
@@ -146,8 +148,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           context: context,
                           initialTime: TimeOfDay.now(),
                         );
-                        if (pickedTime != null)
+                        if (pickedTime != null) {
                           setDialogState(() => endTime = pickedTime);
+                        }
                       },
                     ),
                   ],

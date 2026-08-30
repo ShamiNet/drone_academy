@@ -148,7 +148,7 @@ class _OwnerChallengeSettingsScreenState
                     style: TextStyle(color: Colors.white60),
                   ),
                   value: _isEnabled,
-                  activeColor: const Color(0xFFFF9800),
+                  activeThumbColor: const Color(0xFFFF9800),
                   onChanged: (v) => setState(() => _isEnabled = v),
                 ),
                 const Divider(color: Colors.white12),
@@ -219,7 +219,7 @@ class _OwnerChallengeSettingsScreenState
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: DropdownButtonFormField<String>(
-                    value: _targetCategory,
+                    initialValue: _targetCategory,
                     dropdownColor: const Color(0xFF1E293B),
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
@@ -253,7 +253,7 @@ class _OwnerChallengeSettingsScreenState
                     style: TextStyle(color: Colors.white60),
                   ),
                   value: _enableCombo,
-                  activeColor: const Color(0xFFFF9800),
+                  activeThumbColor: const Color(0xFFFF9800),
                   onChanged: (v) => setState(() => _enableCombo = v),
                 ),
                 const SizedBox(height: 24),

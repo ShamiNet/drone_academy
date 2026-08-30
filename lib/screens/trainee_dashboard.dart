@@ -247,7 +247,7 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
                     borderRadius: BorderRadius.circular(10),
                     border: isCurrentLevel
                         ? Border.all(
-                            color: const Color(0xFF3F51B5).withOpacity(0.5),
+                            color: const Color(0xFF3F51B5).withValues(alpha: 0.5),
                           )
                         : null,
                   ),

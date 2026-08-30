@@ -193,7 +193,7 @@ class _MyTasksScreenState extends State<MyTasksScreen>
             Icon(
               Icons.assignment_turned_in_outlined,
               size: 60,
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withValues(alpha: 0.2),
             ),
             const SizedBox(height: 12),
             Text(emptyLabel, style: const TextStyle(color: Colors.white54)),
@@ -235,7 +235,7 @@ class _MyTasksScreenState extends State<MyTasksScreen>
                       CircleAvatar(
                         backgroundColor: _statusColor(
                           progress.status,
-                        ).withOpacity(0.15),
+                        ).withValues(alpha: 0.15),
                         child: Icon(
                           _typeIcon(task.type),
                           color: _statusColor(progress.status),
@@ -274,7 +274,7 @@ class _MyTasksScreenState extends State<MyTasksScreen>
                         decoration: BoxDecoration(
                           color: _statusColor(
                             progress.status,
-                          ).withOpacity(0.15),
+                          ).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(

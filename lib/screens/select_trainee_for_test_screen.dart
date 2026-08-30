@@ -206,7 +206,7 @@ class _SelectTraineeForTestScreenState
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
+                    color: Colors.white.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -229,7 +229,7 @@ class _SelectTraineeForTestScreenState
                   "استخدم الفلاتر للعثور على المتدرب المطلوب",
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
                 ),
               ],
@@ -255,7 +255,7 @@ class _SelectTraineeForTestScreenState
                         borderRadius: BorderRadius.circular(15),
                         boxShadow: [
                           BoxShadow(
-                            color: _accentColor.withOpacity(0.1),
+                            color: _accentColor.withValues(alpha: 0.1),
                             blurRadius: 10,
                             offset: const Offset(0, 5),
                           ),
@@ -296,14 +296,14 @@ class _SelectTraineeForTestScreenState
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: _accentColor.withOpacity(0.1),
+                            color: _accentColor.withValues(alpha: 0.1),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
                         ],
                       ),
                       child: DropdownButtonFormField<String>(
-                        value: _selectedLevel,
+                        initialValue: _selectedLevel,
                         dropdownColor: _cardColor,
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
@@ -374,14 +374,14 @@ class _SelectTraineeForTestScreenState
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: _accentColor.withOpacity(0.1),
+                            color: _accentColor.withValues(alpha: 0.1),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
                         ],
                       ),
                       child: DropdownButtonFormField<String>(
-                        value: _selectedUnit,
+                        initialValue: _selectedUnit,
                         dropdownColor: _cardColor,
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
@@ -431,14 +431,14 @@ class _SelectTraineeForTestScreenState
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: _accentColor.withOpacity(0.1),
+                            color: _accentColor.withValues(alpha: 0.1),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
                         ],
                       ),
                       child: DropdownButtonFormField<String>(
-                        value: _selectedDivision,
+                        initialValue: _selectedDivision,
                         dropdownColor: _cardColor,
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
@@ -541,7 +541,7 @@ class _SelectTraineeForTestScreenState
                               borderRadius: BorderRadius.circular(15),
                               boxShadow: [
                                 BoxShadow(
-                                  color: _accentColor.withOpacity(0.1),
+                                  color: _accentColor.withValues(alpha: 0.1),
                                   blurRadius: 10,
                                   offset: const Offset(0, 5),
                                 ),
@@ -555,7 +555,7 @@ class _SelectTraineeForTestScreenState
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: _primaryColor.withOpacity(0.3),
+                                    color: _primaryColor.withValues(alpha: 0.3),
                                     width: 2,
                                   ),
                                 ),

@@ -233,7 +233,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         Icon(
                           Icons.notifications_off_outlined,
                           size: 80,
-                          color: Colors.white.withOpacity(0.3),
+                          color: Colors.white.withValues(alpha: 0.3),
                         ),
                         const SizedBox(height: 16),
                         const Text(
@@ -270,21 +270,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       child: Card(
                         color: isRead
                             ? _cardColor
-                            : _cardColor.withOpacity(0.85),
+                            : _cardColor.withValues(alpha: 0.85),
                         margin: const EdgeInsets.only(bottom: 8),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: isRead
                               ? BorderSide.none
                               : BorderSide(
-                                  color: _primaryColor.withOpacity(0.4),
+                                  color: _primaryColor.withValues(alpha: 0.4),
                                 ),
                         ),
                         child: ListTile(
                           leading: CircleAvatar(
                             backgroundColor: _colorForType(
                               type,
-                            ).withOpacity(0.15),
+                            ).withValues(alpha: 0.15),
                             child: Icon(
                               _iconForType(type),
                               color: _colorForType(type),

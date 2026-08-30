@@ -1,7 +1,6 @@
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/competition_details_screen.dart';
 import 'package:drone_academy/screens/edit_competition_screen.dart';
-import 'package:drone_academy/screens/leaderboard_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:flutter/material.dart';
 
@@ -47,8 +46,9 @@ class _ManageCompetitionsTabState extends State<ManageCompetitionsTab> {
             child: StreamBuilder<List<dynamic>>(
               stream: _apiService.streamCompetitions(),
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting)
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
+                }
                 final docs = snapshot.data ?? [];
 
                 final filtered = docs
@@ -59,13 +59,14 @@ class _ManageCompetitionsTabState extends State<ManageCompetitionsTab> {
                     )
                     .toList();
 
-                if (filtered.isEmpty)
+                if (filtered.isEmpty) {
                   return Center(
                     child: Text(
                       l10n.noResultsFound,
                       style: const TextStyle(color: Colors.grey),
                     ),
                   );
+                }
 
                 return ListView.builder(
                   itemCount: filtered.length,

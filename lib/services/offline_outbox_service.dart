@@ -140,6 +140,6 @@ class OfflineOutboxService {
   String _generateId() {
     final timestamp = DateTime.now().microsecondsSinceEpoch;
     final randomPart = _random.nextInt(1 << 32).toRadixString(16);
-    return 'offline_$timestamp\_$randomPart';
+    return 'offline_${timestamp}_$randomPart';
   }
 }

@@ -4,7 +4,6 @@ import 'package:drone_academy/services/api_service.dart'; // استيراد ال
 import 'package:drone_academy/widgets/empty_state_widget.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 class EquipmentCheckoutScreen extends StatefulWidget {
   const EquipmentCheckoutScreen({super.key});
@@ -225,7 +224,7 @@ class _EquipmentCheckoutScreenState extends State<EquipmentCheckoutScreen> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: DropdownButtonFormField<String>(
-              value: _filterStatus,
+              initialValue: _filterStatus,
               decoration: const InputDecoration(
                 labelText: 'Filter by Status',
                 border: OutlineInputBorder(),

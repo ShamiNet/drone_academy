@@ -1,16 +1,10 @@
-import 'dart:async';
-import 'dart:io';
+﻿import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // إضافة حزمة فورتور للاستماع الحي
 import 'package:drone_academy/l10n/app_localizations.dart';
-import 'package:drone_academy/screens/admin_progress_access_screen.dart';
 import 'package:drone_academy/screens/admin_quizzes_screen.dart';
-import 'package:drone_academy/screens/admin_review_results_screen.dart';
 import 'package:drone_academy/screens/admin_settings_screen.dart';
-import 'package:drone_academy/screens/ai_admin_screen.dart';
-import 'package:drone_academy/screens/ai_history_screen.dart';
 import 'package:drone_academy/screens/contact_developer_screen.dart';
-import 'package:drone_academy/screens/error_logs_screen.dart';
 import 'package:drone_academy/screens/manage_competitions_tab.dart';
 import 'package:drone_academy/screens/manage_equipment_screen.dart';
 import 'package:drone_academy/screens/manage_inventory_screen.dart';
@@ -203,8 +197,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
         // فلترة لون الشريط البصري طبقاً للنوع المستلم[cite: 8]
         Color notifColor = _primaryColor;
         if (type == 'task_completed') notifColor = Colors.green;
-        if (type == 'task_overdue' || type == 'user_overdue')
+        if (type == 'task_overdue' || type == 'user_overdue') {
           notifColor = Colors.redAccent;
+        }
 
         return GestureDetector(
           onTap: () {
@@ -223,13 +218,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isRead
-                    ? Colors.white.withOpacity(0.05)
-                    : notifColor.withOpacity(0.4),
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : notifColor.withValues(alpha: 0.4),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
@@ -239,7 +234,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               children: [
                 CircleAvatar(
                   radius: 16,
-                  backgroundColor: notifColor.withOpacity(0.15),
+                  backgroundColor: notifColor.withValues(alpha: 0.15),
                   child: Icon(
                     isRead
                         ? Icons.notifications_none
@@ -278,7 +273,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: notifColor.withOpacity(0.2),
+                                color: notifColor.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: const Text(
@@ -491,7 +486,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             width: 1.5,
                           ),
                         ),
-                        tileColor: Colors.redAccent.withOpacity(0.1),
+                        tileColor: Colors.redAccent.withValues(alpha: 0.1),
                         leading: const Icon(
                           Icons.security,
                           color: Colors.redAccent,
@@ -533,11 +528,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
-                            color: _primaryColor.withOpacity(0.7),
+                            color: _primaryColor.withValues(alpha: 0.7),
                             width: 1.5,
                           ),
                         ),
-                        tileColor: _primaryColor.withOpacity(0.05),
+                        tileColor: _primaryColor.withValues(alpha: 0.05),
                         leading: Icon(
                           Icons.analytics_outlined,
                           color: _primaryColor,
@@ -724,7 +719,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ),
       ),
       onTap: onTap,
-      hoverColor: Colors.white.withOpacity(0.05),
+      hoverColor: Colors.white.withValues(alpha: 0.05),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
     );

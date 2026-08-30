@@ -201,7 +201,7 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: _getStatusColor(status).withOpacity(0.2),
+                        color: _getStatusColor(status).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                           color: _getStatusColor(status),
@@ -261,8 +261,8 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
 
           // شريط العمليات السريعة الجديد للتحكم بالبطاريات والعهدة الإدارية بنقرة واحدة
           Container(
-            color: Colors.black.withOpacity(
-              0.25,
+            color: Colors.black.withValues(
+              alpha: 0.25,
             ), // ✅ حل احترافي باستخدام الشفافية المطلوبة بدقة
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
@@ -378,8 +378,9 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
         child: FutureBuilder<List<dynamic>>(
           future: _equipmentFuture,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting)
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
+            }
 
             if (snapshot.hasError) {
               return Center(
@@ -434,7 +435,7 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
                               radius: 18,
                               backgroundColor: const Color(
                                 0xFF3F51B5,
-                              ).withOpacity(0.2),
+                              ).withValues(alpha: 0.2),
                               child: Icon(
                                 _getIconForType(type),
                                 color: const Color(0xFF5C6BC0),

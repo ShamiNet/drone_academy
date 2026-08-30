@@ -121,8 +121,9 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       await file.writeAsBytes(pngBytes);
 
       await Gal.putImage(file.path, album: 'Drone Academy');
-      if (mounted)
+      if (mounted) {
         showCustomSnackBar(context, 'تم حفظ الصورة في المعرض!', isError: false);
+      }
     } catch (e) {
       if (mounted) showCustomSnackBar(context, 'فشل حفظ الصورة: $e');
     }
@@ -418,7 +419,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                         graph: graph,
                         algorithm: SugiyamaAlgorithm(builder),
                         paint: Paint()
-                          ..color = Colors.grey.withOpacity(0.3)
+                          ..color = Colors.grey.withValues(alpha: 0.3)
                           ..strokeWidth = 1.5
                           ..style = PaintingStyle.stroke,
                         builder: (Node node) {
@@ -512,15 +513,15 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                 : null,
             gradient: LinearGradient(
               colors: [
-                const Color(0xFF1E2230).withOpacity(0.9),
-                const Color(0xFF111318).withOpacity(0.9),
+                const Color(0xFF1E2230).withValues(alpha: 0.9),
+                const Color(0xFF111318).withValues(alpha: 0.9),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             boxShadow: [
               BoxShadow(
-                color: endColor.withOpacity(0.3),
+                color: endColor.withValues(alpha: 0.3),
                 spreadRadius: 1,
                 blurRadius: 8,
                 offset: const Offset(0, 4),
@@ -793,8 +794,9 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                                 (user['id'] ?? user['uid']) == currentParentId,
                             orElse: () => null,
                           );
-                          if (p != null)
+                          if (p != null) {
                             info += " | حالياً مع: ${p['displayName']}";
+                          }
                         }
 
                         return ListTile(
@@ -803,10 +805,10 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                                 (u['photoUrl'] != null && u['photoUrl'] != '')
                                 ? CachedNetworkImageProvider(u['photoUrl'])
                                 : null,
+                            radius: 16,
                             child: (u['photoUrl'] == null)
                                 ? const Icon(Icons.person, size: 16)
                                 : null,
-                            radius: 16,
                           ),
                           title: Text(
                             u['displayName'] ?? 'Unknown',

@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 import 'package:animate_do/animate_do.dart'; // مكتبة الحركات
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -37,7 +37,6 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
   final Color _bgColor = const Color(0xFF111318);
   final Color _cardColor = const Color(0xFF1E2230);
   final Color _primaryColor = const Color(0xFFFF9800); // برتقالي
-  final Color _secondaryColor = const Color(0xFF3F51B5); // أزرق
 
   @override
   void initState() {
@@ -122,9 +121,9 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
 
       if (_isEditing || _currentTrainingId != null) {
         await _apiService.updateTraining(_currentTrainingId!, data);
-        if (mounted && _isEditing)
+        if (mounted && _isEditing) {
           Navigator.of(context).pop();
-        else if (mounted)
+        } else if (mounted)
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('تم حفظ التعديلات!')));
@@ -134,12 +133,13 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
         final newId = await _apiService.addTraining(data);
         if (newId != null) {
           setState(() => _currentTrainingId = newId);
-          if (mounted)
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('تم الإنشاء! يمكنك الآن إضافة الخطوات.'),
               ),
             );
+          }
         }
       }
     }
@@ -257,7 +257,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: (step['type'] == 'video' ? Colors.red : Colors.green)
-              .withOpacity(0.1),
+              .withValues(alpha: 0.1),
           child: Icon(
             step['type'] == 'video' ? Icons.videocam : Icons.check_box,
             color: step['type'] == 'video' ? Colors.red : Colors.green,
@@ -432,7 +432,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           DropdownButtonFormField<String>(
-            value: stepType,
+            initialValue: stepType,
             dropdownColor: const Color(0xFF2C2C2C),
             decoration: const InputDecoration(
               labelText: "نوع الخطوة",
@@ -528,7 +528,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
             IconButton(
               icon: const Icon(Icons.visibility, color: Colors.white),
               onPressed: () {
-                if (mounted)
+                if (mounted) {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -544,6 +544,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
                       ),
                     ),
                   );
+                }
               },
             ),
           IconButton(
@@ -587,7 +588,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.3),
+                          color: Colors.black.withValues(alpha: 0.3),
                           blurRadius: 10,
                           offset: const Offset(0, 5),
                         ),
@@ -604,7 +605,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
                             child: Icon(
                               Icons.image_outlined,
                               size: 60,
-                              color: Colors.grey.withOpacity(0.3),
+                              color: Colors.grey.withValues(alpha: 0.3),
                             ),
                           )
                         : null,
@@ -626,7 +627,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.black.withValues(alpha: 0.3),
                               blurRadius: 5,
                             ),
                           ],
@@ -730,8 +731,9 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
               StreamBuilder<List<dynamic>>(
                 stream: _apiService.streamSteps(_currentTrainingId!),
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting)
+                  if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
+                  }
                   final steps = _stepsDraft ?? _copySteps(snapshot.data ?? []);
 
                   if (steps.isEmpty) {
@@ -739,7 +741,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
                       padding: const EdgeInsets.all(30),
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: _cardColor.withOpacity(0.5),
+                        color: _cardColor.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: Colors.white10,
@@ -824,7 +826,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         boxShadow: [
           BoxShadow(
             color: Colors.black12,

@@ -291,7 +291,7 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                         ? CachedNetworkImage(
                             imageUrl: imageUrl,
                             fit: BoxFit.cover,
-                            placeholder: (_, __) => const Center(
+                            placeholder: (_, _) => const Center(
                               child: SizedBox(
                                 width: 18,
                                 height: 18,
@@ -301,7 +301,7 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                                 ),
                               ),
                             ),
-                            errorWidget: (_, __, ___) => const Icon(
+                            errorWidget: (_, _, _) => const Icon(
                               Icons.flight,
                               color: Colors.white24,
                               size: 26,

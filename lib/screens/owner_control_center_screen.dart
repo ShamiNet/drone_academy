@@ -47,7 +47,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
       appBar: AppBar(
         title: const Text('🛡️ مركز التحكم الشامل (المالك)'),
         centerTitle: true,
-        backgroundColor: Colors.redAccent.withOpacity(0.1),
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
         elevation: 0,
       ),
       body: _isLoading
@@ -123,14 +123,14 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                       side: BorderSide(
-                        color: const Color(0xFFFF9800).withOpacity(0.3),
+                        color: const Color(0xFFFF9800).withValues(alpha: 0.3),
                       ),
                     ),
                     child: ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF9800).withOpacity(0.15),
+                          color: const Color(0xFFFF9800).withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -329,7 +329,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -413,7 +413,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: iconColor.withOpacity(0.35)),
+          border: Border.all(color: iconColor.withValues(alpha: 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +430,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: iconColor.withOpacity(0.18),
+                      color: iconColor.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(

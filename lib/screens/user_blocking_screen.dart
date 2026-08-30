@@ -58,7 +58,7 @@ class _UserBlockingScreenState extends State<UserBlockingScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF2C2C2C),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.red.withOpacity(0.5)),
+                  border: Border.all(color: Colors.red.withValues(alpha: 0.5)),
                 ),
                 child: Row(
                   children: [
@@ -152,7 +152,7 @@ class _UserBlockingScreenState extends State<UserBlockingScreen> {
                           color: cardColor,
                           borderRadius: BorderRadius.circular(10),
                           border: isBlocked
-                              ? Border.all(color: Colors.red.withOpacity(0.3))
+                              ? Border.all(color: Colors.red.withValues(alpha: 0.3))
                               : null,
                         ),
                         child: Row(
@@ -160,7 +160,7 @@ class _UserBlockingScreenState extends State<UserBlockingScreen> {
                             // مفتاح التبديل (Switch)
                             Switch(
                               value: !isBlocked, // On = نشط، Off = محظور
-                              activeColor: const Color(0xFFFF9800),
+                              activeThumbColor: const Color(0xFFFF9800),
                               inactiveThumbColor: Colors.grey,
                               inactiveTrackColor: Colors.grey.shade800,
                               onChanged: (val) {
@@ -198,8 +198,8 @@ class _UserBlockingScreenState extends State<UserBlockingScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isBlocked
-                                        ? Colors.red.withOpacity(0.2)
-                                        : Colors.green.withOpacity(0.2),
+                                        ? Colors.red.withValues(alpha: 0.2)
+                                        : Colors.green.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(4),
                                     border: Border.all(
                                       color: isBlocked

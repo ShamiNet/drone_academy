@@ -129,7 +129,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: alertColor.withOpacity(0.1),
+                          color: alertColor.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -268,7 +268,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     border: Border.all(
-                      color: const Color(0xFF2C3246).withOpacity(0.5),
+                      color: const Color(0xFF2C3246).withValues(alpha: 0.5),
                     ),
                   ),
                   child: Column(
@@ -296,7 +296,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(
                                     0xFFEF4444,
-                                  ).withOpacity(0.15),
+                                  ).withValues(alpha: 0.15),
                                   foregroundColor: const Color(0xFFEF4444),
                                   side: const BorderSide(
                                     color: Color(0xFFEF4444),

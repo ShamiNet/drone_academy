@@ -2,12 +2,10 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
-import 'package:drone_academy/main.dart';
 import 'package:drone_academy/screens/admin_dashboard.dart';
 import 'package:drone_academy/screens/equipment_checkout_screen.dart';
 import 'package:drone_academy/screens/inventory_screen.dart';
 import 'package:drone_academy/screens/login_screen.dart';
-import 'package:drone_academy/screens/my_progress_screen.dart';
 import 'package:drone_academy/screens/notifications_screen.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/trainee_competitions_screen.dart';
@@ -72,9 +70,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() {
           _userName = user!['displayName'];
-          _userRole = user!['role'];
-          _photoUrl = user!['photoUrl'];
-          _hasInventoryAccess = user!['hasInventoryAccess'] ?? false;
+          _userRole = user['role'];
+          _photoUrl = user['photoUrl'];
+          _hasInventoryAccess = user['hasInventoryAccess'] ?? false;
           _isLoading = false;
         });
       }

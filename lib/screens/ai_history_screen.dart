@@ -523,7 +523,7 @@ ___________
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: _filteredHistory.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final query = _filteredHistory[index];
                       return _buildQueryCard(query);

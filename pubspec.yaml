@@ -66,6 +66,7 @@ dependencies:
   flutter_local_notifications: ^17.2.2
   dio: ^5.7.0 
   open_filex: ^4.5.0 
+  http: ^1.6.0
 
 
 

@@ -7,10 +7,10 @@ class TraineeQuizzesScreen extends StatefulWidget {
   final int currentLevel;
 
   const TraineeQuizzesScreen({
-    Key? key,
+    super.key,
     required this.traineeUid,
     required this.currentLevel,
-  }) : super(key: key);
+  });
 
   @override
   _TraineeQuizzesScreenState createState() => _TraineeQuizzesScreenState();
@@ -78,7 +78,7 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
               Icon(
                 Icons.shield_outlined,
                 size: 100,
-                color: Colors.redAccent.withOpacity(0.6),
+                color: Colors.redAccent.withValues(alpha: 0.6),
               ),
               const SizedBox(height: 20),
               const Text(
@@ -138,7 +138,7 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.radar, size: 80, color: accentColor.withOpacity(0.3)),
+          Icon(Icons.radar, size: 80, color: accentColor.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           const Text(
             'لا توجد اختبارات متاحة حالياً',
@@ -155,7 +155,7 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
       decoration: BoxDecoration(
         color: cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.all(20),
@@ -174,7 +174,7 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
         trailing: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: accentColor.withOpacity(0.1),
+            color: accentColor.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(Icons.keyboard_arrow_left_rounded, color: accentColor),
@@ -194,8 +194,7 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
 class TakeQuizScreen extends StatefulWidget {
   final Map<String, dynamic> quiz;
   final String traineeUid;
-  const TakeQuizScreen({Key? key, required this.quiz, required this.traineeUid})
-    : super(key: key);
+  const TakeQuizScreen({super.key, required this.quiz, required this.traineeUid});
 
   @override
   _TakeQuizScreenState createState() => _TakeQuizScreenState();
@@ -383,7 +382,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: _remainingSeconds < 60
-                    ? Colors.red.withOpacity(0.2)
+                    ? Colors.red.withValues(alpha: 0.2)
                     : Colors.white10,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
@@ -509,10 +508,10 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: isSelected ? accentColor.withOpacity(0.15) : cardDark,
+              color: isSelected ? accentColor.withValues(alpha: 0.15) : cardDark,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isSelected ? accentColor : Colors.white.withOpacity(0.1),
+                color: isSelected ? accentColor : Colors.white.withValues(alpha: 0.1),
                 width: 1.5,
               ),
             ),
@@ -555,7 +554,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
             decoration: BoxDecoration(
               color: cardDark,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
             ),
             child: TextField(
               controller: _textController, // 🟢 تم ربط المتحكم هنا
@@ -564,7 +563,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
               onChanged: (v) => _answers[_currentIndex] = v,
               decoration: InputDecoration(
                 hintText: 'اكتب الإجابة الفنية هنا...',
-                hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
                 border: InputBorder.none,
               ),
             ),
@@ -690,7 +689,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
             const SizedBox(height: 8),
             Text(
               'النتيجة المحققة:',
-              style: TextStyle(color: Colors.white.withOpacity(0.6)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
             ),
             Text(
               '$score / $total',

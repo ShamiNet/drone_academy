@@ -83,7 +83,7 @@ class EquipmentActionHelper {
                         labelStyle: const TextStyle(color: Colors.grey),
                         enabledBorder: OutlineInputBorder(
                           borderSide: BorderSide(
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.1),
                           ),
                           borderRadius: BorderRadius.circular(8),
                         ),

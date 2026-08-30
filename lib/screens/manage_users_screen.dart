@@ -678,11 +678,11 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                             final String unitType = user['unitType'] ?? '';
 
                             final Color cardBackground = unitType.isNotEmpty
-                                ? _getUnitColor(unitType).withOpacity(0.15)
+                                ? _getUnitColor(unitType).withValues(alpha: 0.15)
                                 : _cardColor;
 
                             final Color borderColor = unitType.isNotEmpty
-                                ? _getUnitColor(unitType).withOpacity(0.5)
+                                ? _getUnitColor(unitType).withValues(alpha: 0.5)
                                 : Colors.transparent;
 
                             return Card(
@@ -885,10 +885,10 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: roleColor.withOpacity(0.2),
+                                    color: roleColor.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: roleColor.withOpacity(0.5),
+                                      color: roleColor.withValues(alpha: 0.5),
                                     ),
                                   ),
                                   child: Row(
@@ -1055,7 +1055,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
       currentUnitType = null;
     }
     String? currentDivision = divisionLabelFromUser(user);
-    if (currentDivision != null && currentDivision.isEmpty) {
+    if (currentDivision.isEmpty) {
       currentDivision = null;
     }
 
@@ -1532,7 +1532,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(

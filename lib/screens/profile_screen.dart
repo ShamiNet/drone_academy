@@ -196,8 +196,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
         final url = response.secureUrl;
         await _apiService.updateUser({'uid': uid, 'photoUrl': url});
-        if (ApiService.currentUser != null)
+        if (ApiService.currentUser != null) {
           ApiService.currentUser!['photoUrl'] = url;
+        }
         setState(() {
           _photoUrl = url;
           _isUploading = false;
@@ -229,7 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Stack(
             children: [
               Container(
-                color: Colors.black.withOpacity(0.9),
+                color: Colors.black.withValues(alpha: 0.9),
                 child: Center(
                   child: CachedNetworkImage(
                     imageUrl: _photoUrl!,

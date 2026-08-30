@@ -35,14 +35,16 @@ class _EquipmentHistoryScreenState extends State<EquipmentHistoryScreen> {
       body: FutureBuilder<List<dynamic>>(
         future: _apiService.fetchEquipmentLogs(widget.equipmentId),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
+          }
           final logs = snapshot.data ?? [];
-          if (logs.isEmpty)
+          if (logs.isEmpty) {
             return const EmptyStateWidget(
               message: "No history yet.",
               imagePath: 'assets/illustrations/no_data.svg',
             );
+          }
 
           logs.sort((a, b) {
             final aTime = (a['checkInTime'] ?? a['checkOutTime'] ?? '')

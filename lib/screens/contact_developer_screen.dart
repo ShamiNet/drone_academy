@@ -1,4 +1,4 @@
-import 'package:animate_do/animate_do.dart';
+﻿import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,7 +12,6 @@ class ContactDeveloperScreen extends StatelessWidget {
   final String _telegramUrl = "https://t.me/DevDrond";
   // 👇 تم تحديث رابط الواتساب
   final String _whatsappUrl = "https://wa.me/message/EZ3U5DGNRP25M1";
-  final String _email = "mailto:shami313p@gmail.com";
 
   Future<void> _launchUrl(String url) async {
     final Uri uri = Uri.parse(url);
@@ -75,7 +74,7 @@ class ContactDeveloperScreen extends StatelessWidget {
                               border: Border.all(color: primaryColor, width: 3),
                               boxShadow: [
                                 BoxShadow(
-                                  color: primaryColor.withOpacity(0.5),
+                                  color: primaryColor.withValues(alpha: 0.5),
                                   blurRadius: 20,
                                   spreadRadius: 5,
                                 ),
@@ -172,7 +171,7 @@ class ContactDeveloperScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withOpacity(0.05)),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                 ),
                 child: Column(
                   children: [
@@ -261,7 +260,7 @@ class ContactDeveloperScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -279,7 +278,7 @@ class ContactDeveloperScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(icon, color: color, size: 24),
@@ -325,7 +324,7 @@ class ContactDeveloperScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
+        color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white12),
       ),

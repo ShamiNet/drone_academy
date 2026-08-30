@@ -1,6 +1,5 @@
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
-import 'package:drone_academy/widgets/empty_state_widget.dart';
 import 'package:drone_academy/widgets/loading_view.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -125,7 +124,7 @@ class _MyProgressScreenState extends State<MyProgressScreen> {
               Icon(
                 Icons.lock_person_outlined,
                 size: 100,
-                color: Colors.redAccent.withOpacity(0.5),
+                color: Colors.redAccent.withValues(alpha: 0.5),
               ),
               const SizedBox(height: 20),
               const Text(

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
-import 'package:drone_academy/screens/admin_review_results_screen.dart'; // مساراتك السابقة
+// مساراتك السابقة
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -11,7 +11,6 @@ class OwnerDashboardScreen extends StatefulWidget {
 
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   bool _isLoading = false;
-  Map<String, dynamic>? _summary;
 
   @override
   void initState() {
@@ -38,7 +37,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
         title: const Text('🔐 لوحة تحكم الشامي (Owner)'),
-        backgroundColor: Colors.redAccent.withOpacity(0.1),
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

@@ -142,10 +142,11 @@ Future<List<String>?> _showTraineeSelectionDialog(
                           checkColor: Colors.black,
                           onChanged: (bool? value) {
                             setDialogState(() {
-                              if (value == true)
+                              if (value == true) {
                                 selectedIds.add(uid);
-                              else
+                              } else {
                                 selectedIds.remove(uid);
+                              }
                             });
                           },
                         );
@@ -215,7 +216,7 @@ Future<void> _showReportOptionsDialog(
                     color: const Color(0xFF2A3142),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: const Color(0xFF8FA1B4).withOpacity(0.3),
+                      color: const Color(0xFF8FA1B4).withValues(alpha: 0.3),
                     ),
                   ),
                   child: DropdownButtonHideUnderline(
@@ -261,7 +262,7 @@ Future<void> _showReportOptionsDialog(
                     style: TextStyle(color: Colors.grey, fontSize: 10),
                   ),
                   value: includeAi,
-                  activeColor: const Color(0xFF8FA1B4),
+                  activeThumbColor: const Color(0xFF8FA1B4),
                   onChanged: (val) => setState(() => includeAi = val),
                 ),
                 SwitchListTile(
@@ -270,7 +271,7 @@ Future<void> _showReportOptionsDialog(
                     style: TextStyle(color: Colors.white),
                   ),
                   value: showWatermark,
-                  activeColor: const Color(0xFF8FA1B4),
+                  activeThumbColor: const Color(0xFF8FA1B4),
                   onChanged: (val) => setState(() => showWatermark = val),
                 ),
               ],
@@ -372,10 +373,10 @@ Future<void> _processAndShowSuccessDialog(
       _apiService.getDailyNotes(),
     ]).timeout(const Duration(seconds: 90));
 
-    final allTrainings = initialData[0] as List<dynamic>;
-    final allUsers = initialData[1] as List<dynamic>;
-    final allResults = initialData[2] as List<dynamic>;
-    final allNotes = initialData[3] as List<dynamic>;
+    final allTrainings = initialData[0];
+    final allUsers = initialData[1];
+    final allResults = initialData[2];
+    final allNotes = initialData[3];
 
     print('✅ تم جلب البيانات');
 
@@ -613,8 +614,9 @@ Future<void> savePdfToDownloads(
   final l10n = AppLocalizations.of(context)!;
   try {
     var status = await Permission.storage.request();
-    if (!status.isGranted)
+    if (!status.isGranted) {
       status = await Permission.manageExternalStorage.request();
+    }
     final directory = await getDownloadsDirectory();
     if (directory != null) {
       final fileName =

@@ -60,7 +60,7 @@ class TraineeReportWizard {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: selectedLanguage,
+                    initialValue: selectedLanguage,
                     dropdownColor: const Color(0xFF1E2230),
                     style: const TextStyle(
                       color: Colors.white,
@@ -108,7 +108,7 @@ class TraineeReportWizard {
                       'طباعة شعار الأكاديمية النصي بشكل شفاف لحماية الوثيقة',
                       style: TextStyle(color: Colors.white38, fontSize: 11),
                     ),
-                    activeColor: const Color(0xFFFF9800),
+                    activeThumbColor: const Color(0xFFFF9800),
                     value: showWatermark,
                     onChanged: (v) => setModalState(() => showWatermark = v),
                   ),

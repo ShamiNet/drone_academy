@@ -243,7 +243,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,7 +635,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
                             value: _reminderEnabled,
-                            activeColor: _primaryColor,
+                            activeThumbColor: _primaryColor,
                             title: const Text(
                               'تفعيل تذكير المستخدم عند التأخر',
                               style: TextStyle(color: Colors.white, fontSize: 13),
@@ -647,7 +647,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               value: _isActive,
-                              activeColor: Colors.green,
+                              activeThumbColor: Colors.green,
                               title: const Text(
                                 'الواجب نشط',
                                 style: TextStyle(

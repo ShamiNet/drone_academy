@@ -1,16 +1,13 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart'; // ضروري للـ Navigator و Scaffold
 import 'package:drone_academy/models/ai_query_history.dart';
 import 'package:drone_academy/services/offline_outbox_service.dart';
-import 'package:drone_academy/models/offline_request.dart';
-import 'package:drone_academy/services/isar_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 // ⚡ نظام تخزين مؤقت مع وقت انتهاء الصلاحية
@@ -232,47 +229,49 @@ class ApiService {
   }
 
   /// هذه هي الدالة التي ستقوم باستدعائها عند ضغط زر "حفظ التقييم"
+  /// إرسال التقييم مع دعم الحفظ في طابور عدم الاتصال
   Future<void> submitEvaluation(Map<String, dynamic> evaluationData) async {
-    // 1. فحص حالة الاتصال بالإنترنت
-    var connectivityResult = await (Connectivity().checkConnectivity());
-    bool hasInternet = connectivityResult != ConnectivityResult.none;
+    final payload = Map<String, dynamic>.from(evaluationData);
+    payload['clientMutationId'] ??= createClientMutationId('evaluation');
+
+    final connectivityResult = await Connectivity().checkConnectivity();
+    final bool hasInternet =
+        !connectivityResult.contains(ConnectivityResult.none) &&
+        connectivityResult.isNotEmpty;
 
     if (hasInternet) {
       try {
-        // 2. إذا وجد إنترنت: أرسل البيانات مباشرة للسيرفر
-        final response = await http.post(
-          Uri.parse('$baseUrl/save-evaluation'),
-          body: jsonEncode(evaluationData),
-          headers: {"Content-Type": "application/json"},
-        );
+        final response = await http
+            .post(
+              Uri.parse('$baseUrl/save-evaluation'),
+              body: jsonEncode(payload),
+              headers: {"Content-Type": "application/json"},
+            )
+            .timeout(const Duration(seconds: 10));
 
-        if (response.statusCode != 200) {
-          throw Exception("فشل الإرسال للسيرفر");
+        if (response.statusCode == 200) {
+          debugPrint("✅ [EVALUATION] Synced directly to server.");
+          return;
         }
-        print("تم الإرسال للسيرفر بنجاح");
-      } catch (e) {
-        // إذا فشل الإرسال رغم وجود إنترنت (مثلاً السيرفر متوقف)، احفظها محلياً كخطة احتياطية
-        await _saveToOfflineQueue(evaluationData);
+      } catch (_) {
+        // فشل الإرسال رغم وجود اتصال، الانتقال للحفظ المحلي
       }
-    } else {
-      // 3. إذا لم يوجد إنترنت: احفظ البيانات في Isar فوراً
-      await _saveToOfflineQueue(evaluationData);
     }
+
+    await _saveToOfflineQueue(payload);
   }
 
-  // دالة مساعدة للحفظ في Isar
-  Future<void> _saveToOfflineQueue(Map<String, dynamic> data) async {
-    final request = OfflineRequest()
-      ..endpoint = '/save-evaluation'
-      ..jsonData = jsonEncode(data)
-      ..createdAt = DateTime.now();
-
-    // الحفظ في قاعدة بيانات Isar التي قمنا بتجهيزها في الخطوات السابقة
-    await IsarService().isar.writeTxn(() async {
-      await IsarService().isar.offlineRequests.put(request);
-    });
-
-    print("تم حفظ التقييم محلياً (Offline)");
+  // دالة الحفظ الاحتياطي في طابور المزامنة المحلي
+  Future<void> _saveToOfflineQueue(Map<String, dynamic> evaluationData) async {
+    try {
+      await OfflineOutboxService.instance.enqueue(
+        type: OfflineMutationType.addResult,
+        payload: evaluationData,
+      );
+      debugPrint("📦 [OFFLINE] Evaluation queued in OfflineOutboxService.");
+    } catch (e) {
+      debugPrint("⚠️ [OFFLINE_ERROR] Failed to enqueue evaluation: $e");
+    }
   }
 
   /// إرسال إشعار تعميم فوري لجميع المتدربين عبر السيرفر
@@ -449,39 +448,28 @@ class ApiService {
   void startUserStatusMonitoring(BuildContext context) {
     _statusCheckTimer?.cancel();
 
-    // فحص كل 10 ثواني
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 10), (
+    // فحص دوري كل 60 ثانية لحماية البطارية والسيرفر
+    _statusCheckTimer = Timer.periodic(const Duration(seconds: 60), (
       timer,
     ) async {
       final user = currentUser;
-      if (user == null) return; // لا يوجد مستخدم
+      if (user == null) return;
 
       final uid = user['uid'] ?? user['id'];
       if (uid == null) return;
 
       try {
-        // جلب أحدث بيانات للمستخدم من السيرفر
-        final freshData = await fetchUser(uid);
+        final freshData = await fetchUser(uid, isBackgroundCheck: true);
 
         if (freshData != null) {
-          // التحقق من الحظر
           if (freshData['isBlocked'] == true) {
-            _log("SECURITY", "User is banned! Logging out...");
-
-            // إيقاف التايمر
             timer.cancel();
-
-            // تسجيل الخروج
             await logout();
 
-            // توجيه المستخدم لشاشة الدخول (إذا كان التطبيق مفتوحاً)
             if (context.mounted) {
-              // افتراض أن '/' هو مسار شاشة تسجيل الدخول أو AuthGate
               Navigator.of(
                 context,
               ).pushNamedAndRemoveUntil('/', (route) => false);
-
-              // عرض رسالة
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
@@ -493,17 +481,38 @@ class ApiService {
               );
             }
           } else {
-            // تحديث البيانات في الذاكرة (مثلاً لو تغير المستوى أو الاسم)
             currentUser = freshData;
-            // حفظ التحديث
             final prefs = await SharedPreferences.getInstance();
             await prefs.setString(_userKey, json.encode(freshData));
           }
         }
-      } catch (e) {
-        print("Error checking user status: $e");
+      } catch (_) {
+        // تجاهل أخطاء الشبكة في المراقبة الخلفية لتفادي إغراق السيرفر
       }
     });
+  }
+
+  void _logError(String tag, dynamic error, {String? tempUserName}) {
+    final errStr = error.toString();
+
+    // تجاهل أخطاء انقطاع الشبكة ومهلة الاتصال من الوصول لقاعدة بيانات الأخطاء
+    final isNetworkIssue =
+        errStr.contains('SocketException') ||
+        errStr.contains('TimeoutException') ||
+        errStr.contains('Connection timed out') ||
+        errStr.contains('ClientException');
+
+    if (isNetworkIssue) {
+      debugPrint("⚠️ [NETWORK_ISSUE][$tag] $errStr");
+      return;
+    }
+
+    debugPrint("🔴 [API_ERROR][$tag] $errStr");
+    logAppError(
+      error: "API Error [$tag]: $errStr",
+      stackTrace: StackTrace.current.toString(),
+      customUserName: tempUserName,
+    );
   }
 
   // إيقاف المراقبة عند الخروج
@@ -517,16 +526,6 @@ class ApiService {
 
   void _log(String tag, String message) {
     print("🚀 [API][$tag] $message");
-  }
-
-  // [تعديل] إضافة معامل اختياري (tempUserName)
-  void _logError(String tag, String error, {String? tempUserName}) {
-    print("🔴 [API_ERROR][$tag] $error");
-    logAppError(
-      error: "API Error [$tag]: $error",
-      stackTrace: StackTrace.current.toString(),
-      customUserName: tempUserName, // تمرير الاسم
-    );
   }
 
   // [تعديل] استقبال الاسم المخصص
@@ -913,17 +912,29 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>?> fetchUser(String uid) async {
-    // _log("FETCH_USER", "Requesting user data for UID: $uid"); // تعليق لتخفيف السجلات
+  Future<Map<String, dynamic>?> fetchUser(
+    String uid, {
+    bool isBackgroundCheck = false,
+  }) async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/users/$uid'));
+      final response = await http
+          .get(Uri.parse('$baseUrl/users/$uid'))
+          .timeout(const Duration(seconds: 10));
+
       if (response.statusCode == 200) {
         return json.decode(response.body);
       }
-      _logError("FETCH_USER", "Failed for $uid: ${response.body}");
+      if (!isBackgroundCheck) {
+        _logError(
+          "FETCH_USER",
+          "Failed for $uid: ${response.statusCode} - ${response.body}",
+        );
+      }
       return null;
     } catch (e) {
-      _logError("FETCH_USER", e.toString());
+      if (!isBackgroundCheck) {
+        _logError("FETCH_USER", e);
+      }
       return null;
     }
   }
@@ -1106,8 +1117,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode(payload),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("UPDATE_EQUIPMENT", response.body);
+      }
       return response.statusCode == 200;
     } catch (e) {
       _logError("UPDATE_EQUIPMENT", e.toString());
@@ -1175,8 +1187,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode({'requester': _buildRequesterPayload()}),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("DELETE_EQUIPMENT", response.body);
+      }
       return response.statusCode == 200;
     } catch (e) {
       _logError("DELETE_EQUIPMENT", e.toString());
@@ -1191,8 +1204,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode({'requester': _buildRequesterPayload()}),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("DELETE_EQUIP_LOG", response.body);
+      }
       return response.statusCode == 200;
     } catch (e) {
       _logError("DELETE_EQUIP_LOG", e.toString());
@@ -1232,8 +1246,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode(payload),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("UPDATE_INVENTORY", response.body);
+      }
       return response.statusCode == 200;
     } catch (e) {
       _logError("UPDATE_INVENTORY", e.toString());
@@ -1300,8 +1315,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode({'requester': _buildRequesterPayload()}),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("DELETE_INVENTORY", response.body);
+      }
       return response.statusCode == 200;
     } catch (e) {
       _logError("DELETE_INVENTORY", e.toString());
@@ -1363,8 +1379,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode(data),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("UPDATE_TRAINING", response.body);
+      }
       if (response.statusCode == 200) {
         await _invalidateTrainingsCache();
       }
@@ -1378,8 +1395,9 @@ class ApiService {
   Future<bool> deleteTraining(String id) async {
     try {
       final response = await http.delete(Uri.parse('$baseUrl/trainings/$id'));
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("DELETE_TRAINING", response.body);
+      }
       if (response.statusCode == 200) {
         await _invalidateTrainingsCache();
       }
@@ -1914,8 +1932,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode(data),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("ADD_COMPETITION", response.body);
+      }
       return true;
     } catch (e) {
       _logError("ADD_COMPETITION", e.toString());
@@ -1930,8 +1949,9 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: json.encode(data),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("UPDATE_COMPETITION", response.body);
+      }
       return true;
     } catch (e) {
       _logError("UPDATE_COMPETITION", e.toString());
@@ -1944,8 +1964,9 @@ class ApiService {
       final response = await http.delete(
         Uri.parse('$baseUrl/competitions/$id'),
       );
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         _logError("DELETE_COMPETITION", response.body);
+      }
       return true;
     } catch (e) {
       _logError("DELETE_COMPETITION", e.toString());
@@ -2176,7 +2197,7 @@ class ApiService {
   Stream<List<dynamic>> streamStepProgress(String uid, String tid) =>
       _createSmartStream(
         fetcher: () => fetchStepProgress(uid, tid),
-        cacheKey: 'CACHE_STEP_$uid\_$tid',
+        cacheKey: 'CACHE_STEP_${uid}_$tid',
       );
 
   Future<List<dynamic>> fetchStepProgress(String uid, String tid) async {

@@ -37,8 +37,12 @@ class _AppStatusWrapperState extends State<AppStatusWrapper> {
           .toList();
 
       // التأكد من وجود 3 أجزاء على الأقل
-      while (current.length < 3) current.add(0);
-      while (min.length < 3) min.add(0);
+      while (current.length < 3) {
+        current.add(0);
+      }
+      while (min.length < 3) {
+        min.add(0);
+      }
 
       for (int i = 0; i < 3; i++) {
         int c = current[i];

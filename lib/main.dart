@@ -21,9 +21,7 @@ import 'package:drone_academy/screens/app_status_wrapper.dart';
 import 'package:drone_academy/screens/splash_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/services/language_service.dart';
-import 'package:drone_academy/services/notification_service.dart';
 import 'package:drone_academy/services/offline_sync_service.dart';
-import 'package:drone_academy/theme/app_theme.dart';
 
 // استيراد شاشات لوحة تحكم المالك
 import 'package:drone_academy/screens/owner_control_center_screen.dart';

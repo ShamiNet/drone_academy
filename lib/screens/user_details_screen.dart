@@ -80,7 +80,7 @@ class UserDetailsScreen extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.only(right: 16),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
@@ -138,7 +138,7 @@ class UserDetailsScreen extends StatelessWidget {
                             color: bgColor,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.5),
+                                color: Colors.black.withValues(alpha: 0.5),
                                 blurRadius: 20,
                                 offset: const Offset(0, 10),
                               ),
@@ -189,7 +189,7 @@ class UserDetailsScreen extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: _getRoleColor(role).withOpacity(0.2),
+                      color: _getRoleColor(role).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: _getRoleColor(role), width: 1),
                     ),
@@ -224,7 +224,7 @@ class UserDetailsScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white.withOpacity(0.05)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                   ),
                   child: Column(
                     children: [
@@ -421,7 +421,7 @@ class UserDetailsScreen extends StatelessWidget {
                   margin: const EdgeInsets.all(20),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                    border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Row(
@@ -490,7 +490,7 @@ class UserDetailsScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -499,8 +499,9 @@ class UserDetailsScreen extends StatelessWidget {
         child: Column(
           children: items.asMap().entries.map((entry) {
             final item = entry.value;
-            if (item.value == null || item.value!.isEmpty)
+            if (item.value == null || item.value!.isEmpty) {
               return const SizedBox.shrink();
+            }
 
             return Column(
               children: [
@@ -508,7 +509,7 @@ class UserDetailsScreen extends StatelessWidget {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.05),
+                      color: Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(item.icon, color: Colors.white70, size: 20),
@@ -540,7 +541,7 @@ class UserDetailsScreen extends StatelessWidget {
                 ),
                 if (entry.key != items.length - 1)
                   Divider(
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                     height: 1,
                     indent: 60,
                     endIndent: 16,
@@ -574,7 +575,7 @@ class UserDetailsScreen extends StatelessWidget {
           child: Stack(
             children: [
               Container(
-                color: Colors.black.withOpacity(0.9),
+                color: Colors.black.withValues(alpha: 0.9),
                 child: Center(
                   child: CachedNetworkImage(
                     imageUrl: imageUrl,
@@ -702,7 +703,7 @@ class _FilteredUsersScreenState extends State<_FilteredUsersScreen> {
             child: ListView.separated(
               padding: const EdgeInsets.all(12),
               itemCount: users.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final user = users[index] as Map<String, dynamic>;
                 final name = (user['displayName'] ?? 'Unknown').toString();

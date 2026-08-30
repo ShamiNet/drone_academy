@@ -194,7 +194,7 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
                         Icon(
                           Icons.assignment_outlined,
                           size: 70,
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                         ),
                         const SizedBox(height: 12),
                         const Text(
@@ -221,8 +221,8 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
                         borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: task.isActive
-                              ? Colors.white.withOpacity(0.05)
-                              : Colors.red.withOpacity(0.3),
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.red.withValues(alpha: 0.3),
                         ),
                       ),
                       child: InkWell(
@@ -244,7 +244,7 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
                                   CircleAvatar(
                                     backgroundColor: _priorityColor(
                                       task.priority,
-                                    ).withOpacity(0.15),
+                                    ).withValues(alpha: 0.15),
                                     child: Icon(
                                       _typeIcon(task.type),
                                       color: _priorityColor(task.priority),
@@ -285,7 +285,7 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.red.withOpacity(0.15),
+                                        color: Colors.red.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: const Text(

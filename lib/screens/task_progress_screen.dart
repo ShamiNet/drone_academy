@@ -513,7 +513,7 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
       value: _isDoneLocal,
-      activeColor: Colors.green,
+      activeThumbColor: Colors.green,
       title: const Text(
         'تم إنجاز هذا الواجب',
         style: TextStyle(color: Colors.white),
