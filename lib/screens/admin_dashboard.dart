@@ -1,6 +1,6 @@
 ﻿import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // إضافة حزمة فورتور للاستماع الحي
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/admin_quizzes_screen.dart';
 import 'package:drone_academy/screens/admin_settings_screen.dart';
@@ -14,7 +14,7 @@ import 'package:drone_academy/screens/manage_users_screen.dart';
 import 'package:drone_academy/screens/owner_control_center_screen.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/commanders_dashboard_screen.dart';
-import 'package:drone_academy/screens/notifications_screen.dart'; // استيراد شاشة الإشعارات الكاملة
+import 'package:drone_academy/screens/notifications_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +22,7 @@ import 'package:drone_academy/screens/trainee_quizzes_screen.dart';
 
 class ThemeService {
   static Future<void> saveThemeMode(ThemeMode mode) async {
-    print('🌗 Theme mode saved: ${mode.name}');
+    debugPrint('🌗 Theme mode saved: ${mode.name}');
   }
 }
 
@@ -167,7 +167,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  // 📡 بناء شريط عرض الإشعار الأخير بشكل حي ومباشر أعلى الصفحة الرئيسية
   Widget _buildLatestNotificationBanner() {
     final uid =
         (ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'])
@@ -180,13 +179,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
           .collection('user_notifications')
           .where('uid', isEqualTo: uid)
           .orderBy('createdAt', descending: true)
-          .limit(1) // استرجاع آخر إشعار فقط
+          .limit(1)
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting ||
             !snapshot.hasData ||
             snapshot.data!.docs.isEmpty) {
-          return const SizedBox.shrink(); // يخفى تماماً عند عدم وجود إشعارات
+          return const SizedBox.shrink();
         }
 
         final doc = snapshot.data!.docs.first;
@@ -194,7 +193,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         final bool isRead = data['isRead'] == true;
         final type = (data['data']?['type'] ?? '').toString();
 
-        // فلترة لون الشريط البصري طبقاً للنوع المستلم[cite: 8]
         Color notifColor = _primaryColor;
         if (type == 'task_completed') notifColor = Colors.green;
         if (type == 'task_overdue' || type == 'user_overdue') {
@@ -351,9 +349,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
           ],
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(
-              160,
-            ), // زيادة مساحة التمدد لتفادي تداخل العناصر بالشريط الجديد[cite: 3]
+            preferredSize: const Size.fromHeight(160),
             child: Column(
               children: [
                 Padding(
@@ -371,10 +367,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                   ),
                 ),
-
-                // 📡 حقن شريط الاستماع التكتيكي للإشعارات هنا
                 _buildLatestNotificationBanner(),
-
                 TabBar(
                   isScrollable: true,
                   labelColor: _primaryColor,
@@ -413,7 +406,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ManageInventoryScreen(),
           ],
         ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       ),
     );
   }
@@ -425,8 +417,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final bool isSupervisor = (role == 'owner' || role == 'admin');
 
     return Drawer(
-      child: Container(
-        color: const Color(0xFF1E2230),
+      backgroundColor: const Color(0xFF1E2230),
+      child: Material(
+        color: Colors.transparent,
         child: Column(
           children: [
             UserAccountsDrawerHeader(
@@ -569,6 +562,24 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
 
                   _buildDrawerItem(
+                    icon: Icons.calendar_month_rounded,
+                    title: "البرنامج اليومي الميداني",
+                    color: Colors.tealAccent,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushNamed(context, '/admin-schedule');
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.calendar_today_rounded,
+                    title: "البرنامج اليومي الميداني",
+                    color: Colors.tealAccent,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushNamed(context, '/daily-schedule');
+                    },
+                  ),
+                  _buildDrawerItem(
                     icon: Icons.person_outline,
                     title: l10n.editProfile,
                     color: Colors.blueAccent,
@@ -591,9 +602,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       Icons.translate,
                       color: Color(0xFFFF9800),
                     ),
-                    title: const Text('قاموس المصطلحات والأوامر'),
-                    subtitle: const Text('بطاقات ذكية وتحدي سرعة الحفظ'),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    title: const Text('قاموس المصطلحات والأوامر', style: TextStyle(color: Colors.white)),
+                    subtitle: const Text('بطاقات ذكية وتحدي سرعة الحفظ', style: TextStyle(color: Colors.white60)),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white30),
                     onTap: () => Navigator.pushNamed(context, '/terminology'),
                   ),
                   _buildDrawerItem(
@@ -640,10 +651,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                     title: const Text(
                       'إدارة المسابقات والاختبارات',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                     ),
-                    subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة'),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة', style: TextStyle(color: Colors.white60)),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white30),
                     onTap: () {
                       Navigator.push(
                         context,
@@ -660,10 +671,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                     title: const Text(
                       'الواجبات اليومية',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                     ),
-                    subtitle: const Text('إنشاء ومتابعة واجبات المستخدمين'),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    subtitle: const Text('إنشاء ومتابعة واجبات المستخدمين', style: TextStyle(color: Colors.white60)),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white30),
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(
@@ -725,3 +736,5 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 }
+
+

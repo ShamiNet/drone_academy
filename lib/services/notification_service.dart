@@ -1,6 +1,4 @@
-// lib/services/notification_service.dart
-
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -26,38 +24,15 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  // 📳 نمط اهتزاز مكثف ومزدوج لحالات الطوارئ التكتيكية
   static final Int64List _urgentVibrationPattern = Int64List.fromList([
-    0,
-    600,
-    200,
-    600,
-    200,
-    1000,
-    600,
-    200,
-    600,
-    200,
-    1000,
-    600,
-    200,
-    600,
-    200,
-    1000,
-    600,
-    200,
-    600,
-    200,
-    1000,
+    0, 600, 200, 600, 200, 1000, 600, 200, 600, 200, 1000,
+    600, 200, 600, 200, 1000, 600, 200, 600, 200, 1000,
   ]);
 
-  // 🚨 1. قناة الطوارئ والعمليات التكتيكية (النغمة المخصصة والاهتزاز المكثف)
-  static final AndroidNotificationChannel
-  _urgentChannel = AndroidNotificationChannel(
+  static final AndroidNotificationChannel _urgentChannel = AndroidNotificationChannel(
     'urgent_tactical_channel_v4',
     '🚨 بلاغات العمليات والنداءات العاجلة',
-    description:
-        'قناة البلاغات التكتيكية الطارئة وأوامر العمليات بصوت خاص واهتزاز مكثف',
+    description: 'قناة البلاغات التكتيكية الطارئة وأوامر العمليات بصوت خاص واهتزاز مكثف',
     importance: Importance.max,
     playSound: true,
     sound: const RawResourceAndroidNotificationSound('tactical_alarm'),
@@ -67,16 +42,14 @@ class NotificationService {
     ledColor: const Color(0xFFFF0000),
   );
 
-  // 🔔 2. قناة الإشعارات والتعميمات العامة
-  static const AndroidNotificationChannel _defaultChannel =
-      AndroidNotificationChannel(
-        'high_importance_channel_v2',
-        '📢 التعميمات والواجبات اليومية',
-        description: 'قناة إسناد المهام والاختبارات والتحديثات',
-        importance: Importance.high,
-        playSound: true,
-        enableVibration: true,
-      );
+  static const AndroidNotificationChannel _defaultChannel = AndroidNotificationChannel(
+    'high_importance_channel_v2',
+    '📢 التعميمات والواجبات اليومية',
+    description: 'قناة إسناد المهام والاختبارات والتحديثات',
+    importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
+  );
 
   void _navigateByRoute(String? route) {
     if (route == null || route.isEmpty) return;
@@ -102,13 +75,12 @@ class NotificationService {
     );
 
     await _localNotifications.initialize(
-      initSettings,
+      settings: initSettings,
       onDidReceiveNotificationResponse: (NotificationResponse details) {
         _navigateByRoute(details.payload);
       },
     );
 
-    // تسجيل وتحديث القنوات في نظام أندرويد
     final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -124,7 +96,6 @@ class NotificationService {
       sound: true,
     );
 
-    // 1️⃣ استلام الإشعار والتطبيق مفتوح (Foreground)
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       final notification = message.notification;
       if (notification != null) {
@@ -133,10 +104,10 @@ class NotificationService {
         final isUrgent = priority == 'urgent';
 
         _localNotifications.show(
-          notification.hashCode,
-          notification.title,
-          notification.body,
-          NotificationDetails(
+          id: notification.hashCode,
+          title: notification.title,
+          body: notification.body,
+          notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
               isUrgent ? _urgentChannel.id : _defaultChannel.id,
               isUrgent ? _urgentChannel.name : _defaultChannel.name,
@@ -174,13 +145,11 @@ class NotificationService {
       }
     });
 
-    // 2️⃣ فتح التطبيق بالنقر على الإشعار عندما كان في الخلفية (Background)
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       final route = message.data['actionRoute'] ?? '/notifications';
       _navigateByRoute(route);
     });
 
-    // 3️⃣ فتح التطبيق بالنقر على الإشعار عندما كان مغلقاً تماماً (Terminated)
     _fcm.getInitialMessage().then((RemoteMessage? message) {
       if (message != null) {
         final route = message.data['actionRoute'] ?? '/notifications';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:drone_academy/services/export_service.dart';
@@ -32,11 +32,11 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
 
     try {
       final stats = await ApiService().fetchOwnerSummary();
-      setState(() => _systemStats = stats);
+      if (mounted) setState(() => _systemStats = stats);
     } catch (e) {
       debugPrint("خطأ في جلب بيانات النظام: $e");
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -59,6 +59,35 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  Card(
+                    color: const Color(0xFF1E293B),
+                    elevation: 3,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: Colors.tealAccent.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: Colors.teal,
+                        child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+                      ),
+                      title: const Text(
+                        "البرنامج اليومي الميداني",
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      subtitle: const Text(
+                        "جدولة الحصص، الوجبات، وتحديد المستهدفين",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white54),
+                      onTap: () {
+                        Navigator.pushNamed(context, '/admin-schedule');
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   _buildSystemOverview(),
                   const SizedBox(height: 24),
 
@@ -87,7 +116,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
 
                   const SizedBox(height: 24),
 
-                  // 2. الذكاء الاصطناعي (تمت إضافة سجل الاستعلامات)
+                  // 2. الذكاء الاصطناعي
                   _buildSectionTitle("🤖 الذكاء الاصطناعي"),
                   _buildGridSection([
                     _buildFeatureCard(
@@ -112,12 +141,12 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
 
                   const SizedBox(height: 24),
 
-                  // 3. التدريب، التقييم والتصاريح (القسم الجديد)
+                  // 3. التدريب، التقييم والتصاريح
                   _buildSectionTitle("🎓 التدريب والتقييم والتصاريح"),
                   Card(
                     color: const Color(0xFF1E2230),
                     margin: const EdgeInsets.symmetric(
-                      horizontal: 16,
+                      horizontal: 4,
                       vertical: 6,
                     ),
                     shape: RoundedRectangleBorder(
@@ -130,7 +159,9 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF9800).withValues(alpha: 0.15),
+                          color: const Color(
+                            0xFFFF9800,
+                          ).withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -160,11 +191,12 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 8),
                   _buildGridSection([
                     _buildControlCard(
                       context: context,
                       title: 'سجل تحديات المصطلحات',
-                      subtitle: 'مراقبة نتائج المتدربين، السرعة، ونقاط الضعف',
+                      subtitle: 'مراقبة نتائج المتدربين والسرعة',
                       icon: Icons.query_stats_rounded,
                       iconColor: const Color(0xFFFF9800),
                       badgeText: 'محدث',
@@ -173,7 +205,15 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                         '/owner_challenge_reports',
                       ),
                     ),
-
+                    _buildFeatureCard(
+                      "البرنامج اليومي",
+                      "جدولة الحصص والمستهدفين",
+                      Icons.calendar_month_rounded,
+                      Colors.teal,
+                      () {
+                        Navigator.pushNamed(context, '/admin-schedule');
+                      },
+                    ),
                     _buildFeatureCard(
                       "إدارة الاختبارات",
                       "التحكم بالـ Quizzes",
@@ -210,7 +250,6 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                         Navigator.pushNamed(context, '/admin_review_results');
                       },
                     ),
-                    // 👇 تمت إضافة هذه البطاقة الجديدة هنا
                     _buildFeatureCard(
                       "التحكم بالصلاحيات",
                       "إدارة أذونات الألوية",
@@ -230,12 +269,10 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                       },
                     ),
                   ]),
-
                   const SizedBox(height: 24),
 
                   // 4. الهيكلة والمستخدمين
                   _buildSectionTitle("🏢 الهيكلة والمستخدمين"),
-
                   _buildGridSection([
                     _buildFeatureCard(
                       "الهيكل التنظيمي",
@@ -292,7 +329,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                         setState(() => _isLoading = true);
                         final result = await ExportService.exportDatabase();
                         setState(() => _isLoading = false);
-                        AppNotifications.showSuccess(context, result);
+                        if (mounted) AppNotifications.showSuccess(context, result);
                       },
                     ),
                   ]),
@@ -308,10 +345,12 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                     Colors.grey,
                     () async {
                       await ApiService().clearAllCache();
-                      AppNotifications.showSuccess(
-                        context,
-                        "تم تنظيف الكاش بنجاح",
-                      );
+                      if (mounted) {
+                        AppNotifications.showSuccess(
+                          context,
+                          "تم تنظيف الكاش بنجاح",
+                        );
+                      }
                     },
                   ),
 
@@ -322,7 +361,6 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
     );
   }
 
-  // --- دوال بناء الواجهة المساعدة ---
   Widget _buildSystemOverview() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -362,6 +400,7 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
+        const SizedBox(height: 4),
         Text(
           label,
           style: const TextStyle(color: Colors.white54, fontSize: 12),
@@ -452,6 +491,8 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 4),
             Text(
@@ -495,6 +536,8 @@ class _OwnerControlCenterScreenState extends State<OwnerControlCenterScreen> {
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
             Text(
               sub,

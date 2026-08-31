@@ -1,3 +1,5 @@
+﻿import 'package:drone_academy/screens/admin_daily_schedule_screen.dart';
+import 'package:drone_academy/screens/daily_schedule_screen.dart';
 // lib/main.dart
 
 import 'dart:ui';
@@ -190,6 +192,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
         // 🛡️ تعريف المسارات (Routes)
         routes: {
+          '/admin-schedule': (context) => const AdminDailyScheduleScreen(),
+          '/daily-schedule': (context) => const DailyScheduleScreen(),
           '/owner_control': (context) => const OwnerControlCenterScreen(),
           '/admin_app_control': (context) => const AdminAppControlPanel(),
           '/system_errors': (context) => const ErrorLogsScreen(),

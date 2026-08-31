@@ -44,6 +44,25 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+            Card(
+              elevation: 3,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Colors.blueAccent,
+                  child: Icon(Icons.calendar_today, color: Colors.white),
+                ),
+                title: const Text(
+                  "البرنامج اليومي الميداني",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text("جدولة الحصص، الوجبات، وتحديد المستهدفين"),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () {
+                  Navigator.pushNamed(context, '/admin-schedule');
+                },
+              ),
+            ),
                 _buildOwnerCard(
                   "إدارة الأخطاء النظامية",
                   "مراجعة وحذف سجلات الأخطاء البرمجية",
@@ -109,3 +128,4 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     );
   }
 }
+

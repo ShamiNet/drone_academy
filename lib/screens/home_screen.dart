@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
@@ -37,23 +37,37 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _userRole;
   String? _photoUrl;
   bool _isLoading = true;
-  bool _hasInventoryAccess = false; // صلاحية الوصول للمخزون والمعدات
+  bool _hasInventoryAccess = false;
 
-  // Cache for lazy-loaded trainee screens
   final Map<int, Widget> _traineeScreenCache = {};
+  Stream<QuerySnapshot>? _notificationsStream;
 
   @override
   void initState() {
     super.initState();
-    // ✅ تفعيل مراقبة الحظر عند فتح الصفحة الرئيسية
-    ApiService().startUserStatusMonitoring(context);
+    _initNotificationsStream();
     _loadUserData();
+
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) {
+        ApiService().startUserStatusMonitoring(context);
+      }
+    });
+  }
+
+  void _initNotificationsStream() {
+    final uid = ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'];
+    if (uid != null) {
+      _notificationsStream = FirebaseFirestore.instance
+          .collection('user_notifications')
+          .where('uid', isEqualTo: uid)
+          .where('isRead', isEqualTo: false)
+          .snapshots();
+    }
   }
 
   @override
   void dispose() {
-    // ✅ إيقاف المراقبة عند إغلاق التطبيق
-    // (اختياري، لأن التطبيق سيغلق أصلاً، لكن جيد للنظافة البرمجية)
     ApiService().stopMonitoring();
     super.dispose();
   }
@@ -67,6 +81,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (user != null) {
+      final uid = user['uid'] ?? user['id'];
+      if (_notificationsStream == null && uid != null) {
+        _initNotificationsStream();
+      }
+
       if (mounted) {
         setState(() {
           _userName = user!['displayName'];
@@ -77,17 +96,22 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
 
-      final uid = user['uid'] ?? user['id'];
       try {
         final freshData = await _apiService.fetchUser(uid);
-
         if (freshData != null && mounted) {
-          setState(() {
-            _userName = freshData['displayName'];
-            _userRole = freshData['role'];
-            _photoUrl = freshData['photoUrl'];
-            _hasInventoryAccess = freshData['hasInventoryAccess'] ?? false;
-          });
+          final isChanged = _userName != freshData['displayName'] ||
+              _userRole != freshData['role'] ||
+              _photoUrl != freshData['photoUrl'] ||
+              _hasInventoryAccess != (freshData['hasInventoryAccess'] ?? false);
+
+          if (isChanged) {
+            setState(() {
+              _userName = freshData['displayName'];
+              _userRole = freshData['role'];
+              _photoUrl = freshData['photoUrl'];
+              _hasInventoryAccess = freshData['hasInventoryAccess'] ?? false;
+            });
+          }
 
           ApiService.currentUser = freshData;
           final prefs = await SharedPreferences.getInstance();
@@ -105,17 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // جرس الإشعارات مع شارة عدد غير المقروء (مرتبط بمجموعة user_notifications)
   Widget _buildNotificationsBell() {
-    final uid = ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'];
-    if (uid == null) return const SizedBox.shrink();
+    if (_notificationsStream == null) return const SizedBox.shrink();
 
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('user_notifications')
-          .where('uid', isEqualTo: uid)
-          .where('isRead', isEqualTo: false)
-          .snapshots(),
+      stream: _notificationsStream,
       builder: (context, snapshot) {
         final unreadCount = snapshot.data?.docs.length ?? 0;
         return IconButton(
@@ -139,7 +157,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ⚡ Lazy load trainee screens and cache them
   Widget _getCachedScreen(int tabIndex) {
     if (!_traineeScreenCache.containsKey(tabIndex)) {
       late Widget screen;
@@ -167,30 +184,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBody(AppLocalizations l10n) {
     if (_userRole == 'owner' || _userRole == 'admin') {
-      // [تصحيح] استخدام دالة فارغة كبديل في حال كانت القيمة null لمنع الانهيار
       return AdminDashboard(
         setThemeMode: widget.setThemeMode ?? (ThemeMode m) {},
       );
     } else if (_userRole == 'trainer') {
       return TrainerDashboard(onLocaleChange: widget.setLocale);
     } else if (_userRole == 'trainee') {
-      // بناء قائمة التبويبات بناءً على الصلاحيات
       List<Tab> tabs = [
         Tab(text: l10n.trainings, icon: const Icon(Icons.model_training)),
       ];
       List<Widget> tabViews = [
-        _getCachedScreen(0), // trainings
+        _getCachedScreen(0),
       ];
 
-      // إضافة المعدات والمخزون فقط إذا كان لدى المستخدم صلاحية
       if (_hasInventoryAccess) {
         tabs.addAll([
           Tab(text: l10n.equipment, icon: const Icon(Icons.construction)),
           Tab(text: l10n.inventory, icon: const Icon(Icons.all_inbox)),
         ]);
         tabViews.addAll([
-          _getCachedScreen(2), // equipment
-          _getCachedScreen(3), // inventory
+          _getCachedScreen(2),
+          _getCachedScreen(3),
         ]);
       }
 
@@ -198,6 +212,30 @@ class _HomeScreenState extends State<HomeScreen> {
         length: tabs.length,
         child: Column(
           children: [
+            Card(
+              color: const Color(0xFF1E293B),
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.3)),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Colors.teal,
+                  child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+                ),
+                title: const Text(
+                  "البرنامج اليومي الميداني",
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                subtitle: const Text(
+                  "استعراض مواعيد المحاضرات والتدريب العملي",
+                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.tealAccent),
+                onTap: () => Navigator.pushNamed(context, '/daily-schedule'),
+              ),
+            ),
             TabBar(tabs: tabs),
             Expanded(
               child: TabBarView(
@@ -213,6 +251,30 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Card(
+              color: const Color(0xFF1E293B),
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.3)),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Colors.teal,
+                  child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+                ),
+                title: const Text(
+                  "البرنامج اليومي الميداني",
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                subtitle: const Text(
+                  "استعراض مواعيد المحاضرات والتدريب العملي",
+                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.tealAccent),
+                onTap: () => Navigator.pushNamed(context, '/daily-schedule'),
+              ),
+            ),
             Text(l10n.welcome, style: const TextStyle(fontSize: 24)),
             const SizedBox(height: 10),
             const Text("Role unknown or loading..."),
@@ -250,14 +312,10 @@ class _HomeScreenState extends State<HomeScreen> {
               final newMode = brightness == Brightness.dark
                   ? ThemeMode.light
                   : ThemeMode.dark;
-              // استخدام ?.call() آمن هنا
               widget.setThemeMode?.call(newMode);
               await ThemeService.saveThemeMode(newMode);
             },
           ),
-
-          // زر "واجباتي" للمدرب (المتدرب لديه زره الخاص داخل TraineeDashboard،
-          // والأونر/الأدمن لديهم بطاقة/عنصر مخصص داخل لوحاتهم الخاصة)
           if (_userRole == 'trainer')
             IconButton(
               tooltip: 'واجباتي',
@@ -301,19 +359,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // if (_userRole == 'trainee')
-          //   IconButton(
-          //     tooltip: l10n.myProgress,
-          //     icon: const Icon(Icons.bar_chart),
-          //     onPressed: () {
-          //       Navigator.push(
-          //         context,
-          //         MaterialPageRoute(
-          //           builder: (context) => const MyProgressScreen(),
-          //         ),
-          //       );
-          //     },
-          //   ),
         ],
       ),
       body: _buildBody(l10n),

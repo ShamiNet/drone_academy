@@ -3385,4 +3385,140 @@ class ApiService {
     );
     return OfflineSubmitStatus.queued;
   }
+
+
+  // ===========================================================================
+  // 13. Daily Schedule
+  // ===========================================================================
+  Future<List<dynamic>> fetchDailySchedule({String? date, bool forceRefresh = false}) async {
+    final user = currentUser;
+    final targetDate = date ?? DateTime.now().toIso8601String().split('T')[0];
+    return fetchWithCache(
+      cacheKey: 'CACHE_SCHEDULE_$targetDate',
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final qParams = {
+          'date': targetDate, 'role': user?['role'] ?? 'trainee',
+          'level': (user?['level'] ?? '1').toString(),
+          'affiliation': user?['affiliation'] ?? '',
+          'uid': user?['uid'] ?? user?['id'] ?? '',
+        };
+        final uri = Uri.parse('$baseUrl/daily_schedule').replace(queryParameters: qParams);
+        final response = await http.get(uri).timeout(const Duration(seconds: 10));
+        if (response.statusCode == 200) return List<dynamic>.from(json.decode(response.body));
+        return [];
+      },
+    );
+  }
+
+  Future<bool> addDailyScheduleItem(Map<String, dynamic> data) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/daily_schedule'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(_withRequester(data)),
+      );
+      if (response.statusCode == 200) {
+        await _invalidateCacheKey('CACHE_SCHEDULE_${data['date']}');
+        return true;
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+
+  Future<bool> deleteDailyScheduleItem(String id, String date) async {
+    try {
+      final response = await http.delete(Uri.parse('$baseUrl/daily_schedule/$id'));
+      if (response.statusCode == 200) {
+        await _invalidateCacheKey('CACHE_SCHEDULE_$date');
+        return true;
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+
+  Future<bool> updateDailyScheduleItem(String id, Map<String, dynamic> data) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/daily_schedule/$id'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(_withRequester(data)),
+      );
+      if (response.statusCode == 200) {
+        await _invalidateCacheKey('CACHE_SCHEDULE_${data['date']}');
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ==========================================
+  // دوال الخدمات الميدانية (نظافة + رباط)
+  // ==========================================
+  Future<List<Map<String, dynamic>>> fetchDutiesSchedule({String? date, String? weekStart}) async {
+    try {
+      final user = ApiService.currentUser;
+      final uri = Uri.parse('$baseUrl/field_services/duties').replace(queryParameters: {
+        if (date != null) 'date': date,
+        if (weekStart != null) 'weekStart': weekStart,
+        'role': (user?['role'] ?? '').toString(),
+        'userName': (user?['displayName'] ?? '').toString(),
+      });
+      final res = await http.get(uri);
+      if (res.statusCode == 200) {
+        final List<dynamic> decoded = json.decode(res.body);
+        return decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  Future<bool> saveDutyScheduleDay(Map<String, dynamic> data) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$baseUrl/field_services/duties'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(_withRequester(data)),
+      );
+      return res.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchGuardsSchedule({String? date}) async {
+    try {
+      final user = ApiService.currentUser;
+      final uri = Uri.parse('$baseUrl/field_services/guards').replace(queryParameters: {
+        if (date != null) 'date': date,
+        'role': (user?['role'] ?? '').toString(),
+        'userName': (user?['displayName'] ?? '').toString(),
+      });
+      final res = await http.get(uri);
+      if (res.statusCode == 200) {
+        final List<dynamic> decoded = json.decode(res.body);
+        return decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  Future<bool> saveGuardScheduleDay(Map<String, dynamic> data) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$baseUrl/field_services/guards'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(_withRequester(data)),
+      );
+      return res.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
 }
