@@ -1,4 +1,4 @@
-import 'package:animate_do/animate_do.dart';
+﻿import 'package:animate_do/animate_do.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/trainee_profile_screen.dart';
@@ -560,7 +560,7 @@ class UserDetailsScreen extends StatelessWidget {
       final date = DateTime.parse(dateString);
       return DateFormat('yyyy/MM/dd').format(date);
     } catch (e) {
-      return dateString ?? '';
+      return dateString;
     }
   }
 

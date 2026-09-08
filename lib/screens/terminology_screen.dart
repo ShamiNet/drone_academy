@@ -658,7 +658,32 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
     _targetCategory = cfg['targetCategory'] ?? 'all';
     _enableCombo = cfg['enableCombo'] ?? true;
 
-    _startNewSession();
+    // جلب بنك الأسئلة من السيرفر بناءً على تصنيف المالك إجبارياً
+    List<dynamic> targetPool = [];
+    try {
+      if (_targetCategory == 'all') {
+        // إذا كان شاملاً وكان المتدرب يقف على الكل نستخدم القائمة، وإلا نطلب الكل من السيرفر
+        if (widget.terms.length >= _questionCount) {
+          targetPool = widget.terms;
+        } else {
+          targetPool = await _apiService.fetchTerminology(category: 'all');
+        }
+      } else {
+        // إجبار المتدرب على القسم المحدد من المالك حصراً
+        targetPool = await _apiService.fetchTerminology(category: _targetCategory);
+      }
+    } catch (_) {
+      targetPool = widget.terms;
+    }
+
+    if (!mounted) return;
+
+    if (targetPool.length < 4) {
+      // محاولة أخيرة لجلب أي بنك مصطلحات متاح إذا كان القسم فارغاً جداً
+      targetPool = widget.terms.isNotEmpty ? widget.terms : await _apiService.fetchTerminology(category: 'all');
+    }
+
+    _startNewSessionWithPool(targetPool);
   }
 
   @override
@@ -668,18 +693,11 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
   }
 
   void _startNewSession() {
-    _timer?.cancel();
+    _loadRemoteConfigAndStart();
+  }
 
-    // فلترة المصطلحات حسب التصنيف الموجه من الإدارة
-    List<dynamic> pool = widget.terms;
-    if (_targetCategory != 'all') {
-      final filteredPool = widget.terms
-          .where((t) => t['category'] == _targetCategory)
-          .toList();
-      if (filteredPool.length >= 4) {
-        pool = filteredPool;
-      }
-    }
+  void _startNewSessionWithPool(List<dynamic> pool) {
+    _timer?.cancel();
 
     final available = List<dynamic>.from(pool)..shuffle();
     _quizTerms = available.take(_questionCount).toList();

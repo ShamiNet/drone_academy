@@ -1,24 +1,23 @@
 ﻿import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:drone_academy/l10n/app_localizations.dart';
-import 'package:drone_academy/screens/admin_quizzes_screen.dart';
-import 'package:drone_academy/screens/admin_settings_screen.dart';
+import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/contact_developer_screen.dart';
+import 'package:drone_academy/screens/notifications_screen.dart';
+import 'package:drone_academy/screens/manage_trainings_tab.dart';
 import 'package:drone_academy/screens/manage_competitions_tab.dart';
+import 'package:drone_academy/screens/manage_users_screen.dart';
 import 'package:drone_academy/screens/manage_equipment_screen.dart';
 import 'package:drone_academy/screens/manage_inventory_screen.dart';
-import 'package:drone_academy/screens/manage_tasks_screen.dart';
-import 'package:drone_academy/screens/manage_trainings_tab.dart';
-import 'package:drone_academy/screens/manage_users_screen.dart';
-import 'package:drone_academy/screens/owner_control_center_screen.dart';
-import 'package:drone_academy/screens/profile_screen.dart';
-import 'package:drone_academy/screens/commanders_dashboard_screen.dart';
-import 'package:drone_academy/screens/notifications_screen.dart';
-import 'package:drone_academy/services/api_service.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
-import 'package:drone_academy/screens/trainee_quizzes_screen.dart';
+
+// استيراد مراكز السيطرة والإعدادات المحدثة
+import 'package:drone_academy/screens/settings/app_settings_screen.dart';
+import 'package:drone_academy/screens/settings/admin_hub_screen.dart';
+import 'package:drone_academy/screens/settings/owner_hub_screen.dart';
 
 class ThemeService {
   static Future<void> saveThemeMode(ThemeMode mode) async {
@@ -81,233 +80,84 @@ class _AdminDashboardState extends State<AdminDashboard> {
     ).then((_) => _fetchProfile());
   }
 
-  void _goToSettings() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const AdminSettingsScreen()),
-    );
-  }
-
-  void _goToSupport() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const ContactDeveloperScreen()),
-    );
-  }
-
   Future<void> _logout() async {
     await _apiService.logout();
-    await FirebaseAuth.instance.signOut();
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
     if (mounted) {
       Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
     }
   }
 
-  void _showThemeDialog() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1E2230),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  // شريط تنبيه تشغيلي محلي يعبر عبر الـ API دون الاتصال المباشر بـ Firestore
+  Widget _buildOperationalStatusBanner() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E2230),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFFF9800).withOpacity(0.35),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                "اختر مظهر التطبيق",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildThemeOption(
-                ctx,
-                "حسب النظام",
-                Icons.settings_brightness,
-                ThemeMode.system,
-              ),
-              _buildThemeOption(
-                ctx,
-                "فاتح (Light)",
-                Icons.light_mode,
-                ThemeMode.light,
-              ),
-              _buildThemeOption(
-                ctx,
-                "داكن (Dark)",
-                Icons.dark_mode,
-                ThemeMode.dark,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildThemeOption(
-    BuildContext ctx,
-    String title,
-    IconData icon,
-    ThemeMode mode,
-  ) {
-    return ListTile(
-      leading: Icon(icon, color: Colors.white70),
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      onTap: () async {
-        widget.setThemeMode(mode);
-        await ThemeService.saveThemeMode(mode);
-        if (mounted) Navigator.pop(ctx);
-      },
-    );
-  }
-
-  Widget _buildLatestNotificationBanner() {
-    final uid =
-        (ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'])
-            ?.toString();
-
-    if (uid == null) return const SizedBox.shrink();
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('user_notifications')
-          .where('uid', isEqualTo: uid)
-          .orderBy('createdAt', descending: true)
-          .limit(1)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting ||
-            !snapshot.hasData ||
-            snapshot.data!.docs.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        final doc = snapshot.data!.docs.first;
-        final data = doc.data() as Map<String, dynamic>;
-        final bool isRead = data['isRead'] == true;
-        final type = (data['data']?['type'] ?? '').toString();
-
-        Color notifColor = _primaryColor;
-        if (type == 'task_completed') notifColor = Colors.green;
-        if (type == 'task_overdue' || type == 'user_overdue') {
-          notifColor = Colors.redAccent;
-        }
-
-        return GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const NotificationsScreen(),
-              ),
-            );
-          },
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E2230),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isRead
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : notifColor.withValues(alpha: 0.4),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: const Color(0xFFFF9800).withOpacity(0.15),
+              shape: BoxShape.circle,
             ),
-            child: Row(
+            child: const Icon(
+              Icons.sensors_rounded,
+              color: Color(0xFFFF9800),
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: notifColor.withValues(alpha: 0.15),
-                  child: Icon(
-                    isRead
-                        ? Icons.notifications_none
-                        : Icons.notifications_active,
-                    color: notifColor,
-                    size: 18,
+                Text(
+                  'منظومة الربط الميداني الآمن',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              data['title']?.toString() ?? 'تنبيه جديد',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: isRead
-                                    ? FontWeight.normal
-                                    : FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (!isRead)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: notifColor.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text(
-                                'جديد',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        data['body']?.toString() ?? '',
-                        style: const TextStyle(
-                          color: Colors.white60,
-                          fontSize: 11,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                SizedBox(height: 2),
+                Text(
+                  'الاتصال مشفر ومباشر عبر خادم العمليات المركزي (Tunnel Mode)',
+                  style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 11,
                   ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.arrow_forward_ios,
-                  color: Colors.white30,
-                  size: 10,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(width: 6),
+          IconButton(
+            icon: const Icon(Icons.notifications_rounded, color: Colors.white54, size: 20),
+            onPressed: () => Navigator.pushNamed(context, '/notifications'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -335,6 +185,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
           iconTheme: const IconThemeData(color: Colors.white),
           actions: [
+            IconButton(
+              tooltip: 'الإعدادات والضبط العام',
+              icon: const Icon(
+                Icons.settings_suggest_rounded,
+                color: Color(0xFFFF9800),
+                size: 24,
+              ),
+              onPressed: () => Navigator.pushNamed(context, '/app_settings'),
+            ),
             IconButton(
               tooltip: 'واجباتي',
               icon: const Icon(
@@ -367,7 +226,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                   ),
                 ),
-                _buildLatestNotificationBanner(),
+                _buildOperationalStatusBanner(),
                 TabBar(
                   isScrollable: true,
                   labelColor: _primaryColor,
@@ -414,7 +273,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final role = (ApiService.currentUser?['role'] ?? '')
         .toString()
         .toLowerCase();
-    final bool isSupervisor = (role == 'owner' || role == 'admin');
+    final bool isOwner = role == 'owner' || ApiService.currentUser?['email'] == 'kloklop8@gmail.com';
+    final bool isAdmin = role == 'admin' || isOwner;
 
     return Drawer(
       backgroundColor: const Color(0xFF1E2230),
@@ -441,8 +301,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     backgroundColor: Colors.grey.shade800,
                     backgroundImage:
                         (_photoUrl != null && _photoUrl!.isNotEmpty)
-                        ? CachedNetworkImageProvider(_photoUrl!)
-                        : null,
+                            ? CachedNetworkImageProvider(_photoUrl!)
+                            : null,
                     child: (_photoUrl == null)
                         ? const Icon(Icons.person, color: Colors.white)
                         : null,
@@ -450,7 +310,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 ),
               ),
               accountName: Text(
-                _displayName ?? 'Admin',
+                _displayName ?? 'مشغل جوي',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -463,116 +323,47 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 children: [
-                  if (ApiService.currentUser?['email'] == 'kloklop8@gmail.com')
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 4.0,
-                      ),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(
-                            color: Colors.redAccent,
-                            width: 1.5,
-                          ),
-                        ),
-                        tileColor: Colors.redAccent.withValues(alpha: 0.1),
-                        leading: const Icon(
-                          Icons.security,
-                          color: Colors.redAccent,
-                          size: 28,
-                        ),
-                        title: const Text(
-                          'مركز تحكم المالك',
-                          style: TextStyle(
-                            color: Colors.redAccent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios,
-                          color: Colors.redAccent,
-                          size: 16,
-                        ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const OwnerControlCenterScreen(),
-                            ),
-                          );
-                        },
-                      ),
+                  // 👑 مركز السيطرة العليا للمالك
+                  if (isOwner)
+                    _buildHubTile(
+                      title: 'مركز السيطرة العليا (Owner)',
+                      subtitle: 'الصلاحيات، الحظر، حالة النظام، ومحرك الـ AI',
+                      icon: Icons.shield_rounded,
+                      color: const Color(0xFFFF9800),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/owner_hub');
+                      },
                     ),
 
-                  if (isSupervisor)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 4.0,
-                      ),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(
-                            color: _primaryColor.withValues(alpha: 0.7),
-                            width: 1.5,
-                          ),
-                        ),
-                        tileColor: _primaryColor.withValues(alpha: 0.05),
-                        leading: Icon(
-                          Icons.analytics_outlined,
-                          color: _primaryColor,
-                          size: 28,
-                        ),
-                        title: const Text(
-                          'غرفة العمليات والإحصائيات',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        subtitle: const Text(
-                          'مراقبة الطيران والجاهزية والمخزن',
-                          style: TextStyle(color: Colors.grey, fontSize: 11),
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios,
-                          color: Colors.white70,
-                          size: 16,
-                        ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const CommandersDashboardScreen(),
-                            ),
-                          );
-                        },
-                      ),
+                  // 🎖️ غرفة العمليات الإدارية للأدمن
+                  if (isAdmin)
+                    _buildHubTile(
+                      title: 'غرفة العمليات الإدارية (Admin)',
+                      subtitle: 'الجداول الميدانية، بنك الاختبارات، والواجبات',
+                      icon: Icons.military_tech_rounded,
+                      color: const Color(0xFF38BDF8),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/admin_hub');
+                      },
                     ),
+
+                  const SizedBox(height: 8),
+                  const Divider(color: Colors.white12, height: 16),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Text(
+                      'العمليات الميدانية السريعة',
+                      style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
 
                   _buildDrawerItem(
                     icon: Icons.calendar_month_rounded,
-                    title: "البرنامج اليومي الميداني",
-                    color: Colors.tealAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.pushNamed(context, '/admin-schedule');
-                    },
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.calendar_today_rounded,
-                    title: "البرنامج اليومي الميداني",
+                    title: "البرنامج والجدول اليومي",
                     color: Colors.tealAccent,
                     onTap: () {
                       Navigator.pop(context);
@@ -580,7 +371,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     },
                   ),
                   _buildDrawerItem(
-                    icon: Icons.person_outline,
+                    icon: Icons.assignment_turned_in_rounded,
+                    title: "قائمة الواجبات والمهمات",
+                    color: Colors.deepPurpleAccent,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushNamed(context, '/my_tasks');
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.translate_rounded,
+                    title: "قاموس المصطلحات التكتيكية",
+                    color: Colors.orangeAccent,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushNamed(context, '/terminology');
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.person_outline_rounded,
                     title: l10n.editProfile,
                     color: Colors.blueAccent,
                     onTap: () {
@@ -588,120 +397,41 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       _goToProfile();
                     },
                   ),
+
+                  const Divider(color: Colors.white12, height: 20),
+
+                  // ⚙️ الإعدادات والضبط العام
                   _buildDrawerItem(
-                    icon: Icons.settings_outlined,
-                    title: l10n.appControl,
-                    color: Colors.greenAccent,
+                    icon: Icons.tune_rounded,
+                    title: "الإعدادات والضبط العام",
+                    color: const Color(0xFFFF9800),
                     onTap: () {
                       Navigator.pop(context);
-                      _goToSettings();
+                      Navigator.pushNamed(context, '/app_settings');
                     },
                   ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.translate,
-                      color: Color(0xFFFF9800),
-                    ),
-                    title: const Text('قاموس المصطلحات والأوامر', style: TextStyle(color: Colors.white)),
-                    subtitle: const Text('بطاقات ذكية وتحدي سرعة الحفظ', style: TextStyle(color: Colors.white60)),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white30),
-                    onTap: () => Navigator.pushNamed(context, '/terminology'),
-                  ),
+
                   _buildDrawerItem(
-                    icon: Icons.help_outline,
+                    icon: Icons.support_agent_rounded,
                     title: l10n.contactDeveloperTitle,
                     color: Colors.yellowAccent,
                     onTap: () {
                       Navigator.pop(context);
-                      _goToSupport();
-                    },
-                  ),
-                  if (ApiService.currentUser?['canViewQuizzes'] == true ||
-                      ApiService.currentUser?['role'] == 'owner')
-                    _buildDrawerItem(
-                      icon: Icons.quiz_outlined,
-                      title: "الاختبارات النظرية",
-                      color: Colors.cyanAccent,
-                      onTap: () {
-                        Navigator.pop(context);
-                        final currentUser = ApiService.currentUser;
-                        final String uid =
-                            currentUser?['uid'] ?? currentUser?['id'] ?? '';
-                        final int level =
-                            int.tryParse(
-                              currentUser?['level']?.toString() ?? '1',
-                            ) ??
-                            1;
-
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => TraineeQuizzesScreen(
-                              traineeUid: uid,
-                              currentLevel: level,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.emoji_events,
-                      color: Colors.amber,
-                    ),
-                    title: const Text(
-                      'إدارة المسابقات والاختبارات',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    subtitle: const Text('إضافة أسئلة وعرض لوحة الصدارة', style: TextStyle(color: Colors.white60)),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white30),
-                    onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const AdminQuizzesScreen(),
+                          builder: (_) => const ContactDeveloperScreen(),
                         ),
                       );
                     },
                   ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.assignment_turned_in,
-                      color: Colors.deepPurpleAccent,
-                    ),
-                    title: const Text(
-                      'الواجبات اليومية',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    subtitle: const Text('إنشاء ومتابعة واجبات المستخدمين', style: TextStyle(color: Colors.white60)),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white30),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const ManageTasksScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.wb_sunny_outlined,
-                    title: "المظهر (Theme)",
-                    color: Colors.orangeAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      _showThemeDialog();
-                    },
-                  ),
-                  const Divider(color: Colors.grey),
                 ],
               ),
             ),
             Container(
               padding: const EdgeInsets.all(16),
               child: _buildDrawerItem(
-                icon: Icons.logout,
+                icon: Icons.logout_rounded,
                 title: l10n.logout,
                 color: Colors.redAccent,
                 onTap: _logout,
@@ -713,6 +443,48 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
+  Widget _buildHubTile({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.35), width: 1.2),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: color, size: 24),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+        trailing: Icon(Icons.arrow_forward_ios_rounded, color: color, size: 14),
+        onTap: onTap,
+      ),
+    );
+  }
+
   Widget _buildDrawerItem({
     required IconData icon,
     required String title,
@@ -720,21 +492,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
     Color color = Colors.white,
   }) {
     return ListTile(
-      leading: Icon(icon, color: color),
+      leading: Icon(icon, color: color, size: 22),
       title: Text(
         title,
         style: TextStyle(
           color: color,
-          fontSize: 16,
+          fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
       ),
       onTap: onTap,
-      hoverColor: Colors.white.withValues(alpha: 0.05),
+      hoverColor: Colors.white.withOpacity(0.05),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     );
   }
 }
-
-
