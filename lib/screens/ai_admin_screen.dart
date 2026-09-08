@@ -1,11 +1,9 @@
+﻿import 'package:drone_academy/services/ai_report_pdf_service.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 class AiAdminScreen extends StatefulWidget {
   const AiAdminScreen({super.key});
@@ -157,114 +155,11 @@ ___________
   }
 
   /// تصدير النتيجة إلى PDF
-  Future<void> _exportToPdf() async {
+    Future<void> _exportToPdf() async {
     if (_answer == null) return;
-
     try {
       final question = _questionController.text.trim();
-
-      // تحميل خط عربي من الأصول
-      final arabicFont = await PdfGoogleFonts.cairoRegular();
-      final arabicBoldFont = await PdfGoogleFonts.cairoBold();
-
-      final pdf = pw.Document();
-
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          textDirection: pw.TextDirection.rtl,
-          theme: pw.ThemeData.withFont(base: arabicFont, bold: arabicBoldFont),
-          build: (context) => [
-            // الترويسة
-            pw.Header(
-              level: 0,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    'تقرير الذكاء الاصطناعي',
-                    style: pw.TextStyle(
-                      fontSize: 24,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 8),
-                  pw.Text(
-                    'Drone Academy',
-                    style: const pw.TextStyle(
-                      fontSize: 14,
-                      color: PdfColors.grey,
-                    ),
-                  ),
-                  pw.Divider(thickness: 2),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 16),
-            // السؤال
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                color: PdfColors.blue50,
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    'السؤال:',
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 8),
-                  pw.Text(question, style: const pw.TextStyle(fontSize: 14)),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 20),
-            // الإجابة
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                color: PdfColors.green50,
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    'الإجابة:',
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 8),
-                  pw.Text(
-                    _answer!,
-                    style: const pw.TextStyle(fontSize: 13, lineSpacing: 1.5),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 30),
-            // التذييل
-            pw.Text(
-              'تاريخ التوليد: ${DateTime.now().toString().substring(0, 16)}',
-              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey),
-            ),
-          ],
-        ),
-      );
-
-      // حفظ ومشاركة PDF
-      await Printing.sharePdf(
-        bytes: await pdf.save(),
-        filename: 'AI_Report_${DateTime.now().millisecondsSinceEpoch}.pdf',
-      );
-
+      await AiReportPdfService.exportQueryToPdf(question: question, answer: _answer!);
       if (mounted) {
         showCustomSnackBar(context, '✅ تم تصدير التقرير بنجاح');
       }
