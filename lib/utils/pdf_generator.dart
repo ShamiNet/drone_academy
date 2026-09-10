@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:drone_academy/models/pdf_report_data.dart';
 import 'package:drone_academy/models/task_model.dart';
 import 'package:drone_academy/models/task_progress_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -13,6 +14,10 @@ const PdfColor kSecondaryColor = PdfColor.fromInt(0xFF1565C0);
 const PdfColor kSuccessColor = PdfColor.fromInt(0xFF00695C);
 const PdfColor kLightGrey = PdfColor.fromInt(0xFFF5F5F5);
 const PdfColor kDarkGrey = PdfColor.fromInt(0xFF424242);
+
+bool _hasArabic(String text) {
+  return RegExp(r'[\u0600-\u06FF]').hasMatch(text);
+}
 
 // دالة للتقرير الفردي
 Future<pw.Document> createPdfDocument({
@@ -62,35 +67,72 @@ Future<pw.Document> createAllTraineesPdfDocument(
 final _translator = GoogleTranslator();
 final Map<String, Map<String, String>> _translationCache = {};
 
+// قواميس ترجمة فورية للمصطلحات والكلمات المتكررة لتفادي استهلاك الشبكة
+const Map<String, Map<String, String>> _staticDictionary = {
+  'en': {
+    'متدرب': 'Trainee',
+    'تدريب': 'Training',
+    'النتائج': 'Results',
+    'المستوى': 'Level',
+    'مكتمل': 'Completed',
+    'غير محدد': 'Unspecified',
+    'اللواء الأول': '1st Brigade',
+    'اللواء الثاني': '2nd Brigade',
+    'اللواء الثالث': '3rd Brigade',
+    'اللواء الرابع': '4th Brigade',
+    'المدفعية': 'Artillery',
+    'المركزية': 'Central',
+  },
+  'ru': {
+    'متدرب': 'Стажер',
+    'تدريب': 'Тренировка',
+    'النتائج': 'Результаты',
+    'المستوى': 'Уровень',
+    'مكتمل': 'Завершено',
+    'غير محدد': 'Не указано',
+    'اللواء الأول': '1-я бригада',
+    'اللواء الثاني': '2-я бригада',
+    'اللواء الثالث': '3-я бригада',
+    'اللواء الرابع': '4-я бригада',
+    'المدفعية': 'Артиллерия',
+    'المركزية': 'Центральный',
+  },
+};
+
 Future<String> _translateText(String text, String targetLanguage) async {
-  // إذا كانت اللغة العربية، لا نترجم
-  if (targetLanguage == 'ar' || text.trim().isEmpty) {
+  final cleanText = text.trim();
+  if (targetLanguage == 'ar' || cleanText.isEmpty) {
     return text;
   }
 
-  // التحقق من الكاش أولاً
-  final cacheKey = '${text}_$targetLanguage';
-  if (_translationCache.containsKey(targetLanguage) &&
-      _translationCache[targetLanguage]!.containsKey(text)) {
-    return _translationCache[targetLanguage]![text]!;
+  // 1. فحص القاموس الثابت السريع (0ms زمن استجابة وبدون إنترنت)
+  if (_staticDictionary[targetLanguage]?.containsKey(cleanText) == true) {
+    return _staticDictionary[targetLanguage]![cleanText]!;
   }
 
+  // 2. فحص الذاكرة المؤقتة (Cache)
+  if (_translationCache[targetLanguage]?.containsKey(cleanText) == true) {
+    return _translationCache[targetLanguage]![cleanText]!;
+  }
+
+  // 3. طلب الترجمة السحابية مع مهلة أمان قصوى (1500ms) لمنع تعليق النظام
   try {
-    final translation = await _translator.translate(
-      text,
-      from: 'ar',
-      to: targetLanguage,
-    );
+    final translation = await _translator
+        .translate(cleanText, from: 'ar', to: targetLanguage)
+        .timeout(const Duration(milliseconds: 1500));
 
-    // حفظ الترجمة في الكاش
-    _translationCache[targetLanguage] ??= {};
-    _translationCache[targetLanguage]![text] = translation.text;
-
-    return translation.text;
+    final result = translation.text.trim();
+    if (result.isNotEmpty) {
+      _translationCache[targetLanguage] ??= {};
+      _translationCache[targetLanguage]![cleanText] = result;
+      return result;
+    }
   } catch (e) {
-    print('خطأ في الترجمة: $e');
-    return text; // إرجاع النص الأصلي في حالة الخطأ
+    // في حال بطء الشبكة أو انتهت المهلة، يعود فوراً للنص الأصلي دون تجميد الواجهة
+    debugPrint('⚠️ [PDF Translate Fallback] تجاوز المهلة أو خطأ: $e');
   }
+
+  return text;
 }
 
 Future<pw.Document> _buildDocument(
@@ -405,6 +447,7 @@ pw.Widget _buildTitleBanner(
   pw.Font fallbackFont,
 ) {
   final trans = _getTranslations(languageCode);
+  final bool nameIsArabic = _hasArabic(name);
 
   return pw.Container(
     width: double.infinity,
@@ -426,13 +469,22 @@ pw.Widget _buildTitleBanner(
             fontFallback: [fallbackFont],
           ),
         ),
-        pw.Text(
-          name,
-          style: pw.TextStyle(
-            color: PdfColors.white,
-            fontSize: 14,
-            font: font,
-            fontFallback: [fallbackFont],
+        pw.SizedBox(height: 4),
+        pw.Directionality(
+          textDirection: nameIsArabic
+              ? pw.TextDirection.rtl
+              : (languageCode == 'ar'
+                    ? pw.TextDirection.rtl
+                    : pw.TextDirection.ltr),
+          child: pw.Text(
+            name,
+            style: pw.TextStyle(
+              color: PdfColors.white,
+              fontSize: 15,
+              fontWeight: pw.FontWeight.bold,
+              font: font,
+              fontFallback: [fallbackFont],
+            ),
           ),
         ),
       ],
@@ -695,21 +747,45 @@ List<pw.Widget> _buildNotesSection(
     ),
     pw.SizedBox(height: 10),
     ...notes.map((note) {
+      final String noteText = note['note']?.toString() ?? '';
+      final bool noteIsArabic = _hasArabic(noteText);
+      final pw.TextDirection itemDirection = noteIsArabic
+          ? pw.TextDirection.rtl
+          : (languageCode == 'ar'
+                ? pw.TextDirection.rtl
+                : pw.TextDirection.ltr);
+
+      DateTime date;
+      if (note['date'] is DateTime) {
+        date = note['date'];
+      } else if (note['date'] is String) {
+        date = DateTime.tryParse(note['date']) ?? DateTime.now();
+      } else {
+        date = DateTime.now();
+      }
+
       return pw.Container(
         width: double.infinity,
         margin: const pw.EdgeInsets.only(bottom: 8),
         padding: const pw.EdgeInsets.all(10),
-        decoration: const pw.BoxDecoration(
+        decoration: pw.BoxDecoration(
           color: kLightGrey,
           border: pw.Border(
-            left: pw.BorderSide(color: kSecondaryColor, width: 3),
+            left: itemDirection == pw.TextDirection.ltr
+                ? const pw.BorderSide(color: kSecondaryColor, width: 3)
+                : pw.BorderSide.none,
+            right: itemDirection == pw.TextDirection.rtl
+                ? const pw.BorderSide(color: kSecondaryColor, width: 3)
+                : pw.BorderSide.none,
           ),
         ),
         child: pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          crossAxisAlignment: itemDirection == pw.TextDirection.rtl
+              ? pw.CrossAxisAlignment.end
+              : pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              DateFormat('yyyy-MM-dd').format(note['date']),
+              DateFormat('yyyy-MM-dd').format(date),
               style: pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
                 fontSize: 9,
@@ -719,13 +795,20 @@ List<pw.Widget> _buildNotesSection(
               ),
             ),
             pw.SizedBox(height: 4),
-            pw.Text(
-              note['note'] ?? '',
-              style: pw.TextStyle(
-                fontSize: 10,
-                color: kDarkGrey,
-                font: font,
-                fontFallback: [fallbackFont],
+            pw.Directionality(
+              textDirection: itemDirection,
+              child: pw.Text(
+                noteText,
+                textAlign: itemDirection == pw.TextDirection.rtl
+                    ? pw.TextAlign.right
+                    : pw.TextAlign.left,
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  color: kDarkGrey,
+                  font: font,
+                  fontFallback: [fallbackFont],
+                  lineSpacing: 1.3,
+                ),
               ),
             ),
           ],
@@ -742,13 +825,14 @@ pw.Widget _buildAiSection(
   pw.Font fallbackFont,
 ) {
   final trans = _getTranslations(languageCode);
+  final bool textIsArabic = _hasArabic(summary);
 
   return pw.Container(
     margin: const pw.EdgeInsets.only(bottom: 20),
     padding: const pw.EdgeInsets.all(12),
     decoration: pw.BoxDecoration(
       border: pw.Border.all(color: PdfColors.orange200),
-      color: PdfColor.fromInt(0xFFFFF3E0),
+      color: const PdfColor.fromInt(0xFFFFF3E0),
       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
     ),
     child: pw.Column(
@@ -765,14 +849,21 @@ pw.Widget _buildAiSection(
           ),
         ),
         pw.SizedBox(height: 5),
-        pw.Text(
-          summary,
-          style: pw.TextStyle(
-            fontSize: 10,
-            lineSpacing: 1.5,
-            color: kDarkGrey,
-            font: font,
-            fontFallback: [fallbackFont],
+        pw.Directionality(
+          textDirection: textIsArabic
+              ? pw.TextDirection.rtl
+              : (languageCode == 'ar'
+                    ? pw.TextDirection.rtl
+                    : pw.TextDirection.ltr),
+          child: pw.Text(
+            summary,
+            style: pw.TextStyle(
+              fontSize: 10,
+              lineSpacing: 1.5,
+              color: kDarkGrey,
+              font: font,
+              fontFallback: [fallbackFont],
+            ),
           ),
         ),
       ],
@@ -845,8 +936,13 @@ Future<pw.Document> createTaskReportPdfDocument({
         margin: const pw.EdgeInsets.all(20),
         theme: pw.ThemeData.withFont(base: assets.font, bold: assets.font),
       ),
-      header: (context) =>
-          _buildHeader(assets.logo, now, 'ar', assets.font, assets.fallbackFont),
+      header: (context) => _buildHeader(
+        assets.logo,
+        now,
+        'ar',
+        assets.font,
+        assets.fallbackFont,
+      ),
       footer: (context) =>
           _buildFooter(context, creatorName, assets.font, assets.fallbackFont),
       build: (context) => [

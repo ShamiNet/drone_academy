@@ -1,6 +1,6 @@
 ﻿import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../offline_sync_service.dart';
+import '../offline_outbox_service.dart';
 import 'api_client_base.dart';
 
 mixin TrainingsApiMixin on ApiClientBase {
@@ -258,13 +258,19 @@ mixin TrainingsApiMixin on ApiClientBase {
   // تعيين تقدم خطوة تدريبية بالتوقيع الدقيق المطابق للمشروع
   Future<bool> setStepProgress(String uid, String tid, String sid, bool completed) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/trainings/$tid/steps/$sid/progress'),
-            headers: authHeaders,
-            body: jsonEncode({'uid': uid, 'completed': completed}),
-          )
+      final uri = buildUri('/step_progress');
+      final body = jsonEncode({
+        'userId': uid,
+        'trainingId': tid,
+        'stepId': sid,
+      });
+      final response = await (completed
+              ? http.post(uri, headers: authHeaders, body: body)
+              : http.delete(uri, headers: authHeaders, body: body))
           .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        await invalidateCacheKey('CACHE_STEP_${uid}_$tid');
+      }
       return response.statusCode == 200;
     } catch (_) {
       return false;
@@ -292,27 +298,23 @@ mixin TrainingsApiMixin on ApiClientBase {
 
   // حفظ نتيجة تدريب مع دعم وضع عدم الاتصال ونوع OfflineSubmitStatus
   Future<OfflineSubmitStatus> submitResultWithOfflineFallback(Map<String, dynamic> data) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/results'),
-            headers: authHeaders,
-            body: jsonEncode(data),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return OfflineSubmitStatus.synced;
-      }
-      return OfflineSubmitStatus.queued;
-    } catch (_) {
-      return OfflineSubmitStatus.queued;
+    final payload = Map<String, dynamic>.from(data);
+    payload['clientMutationId'] ??= createClientMutationId('result');
+    if (await addResult(payload)) return OfflineSubmitStatus.synced;
+    if ((await testServerConnectivity())['success'] == true) {
+      return OfflineSubmitStatus.failed;
     }
+    await OfflineOutboxService.instance.enqueue(
+      type: OfflineMutationType.addResult,
+      payload: payload,
+    );
+    return OfflineSubmitStatus.queued;
   }
 
   // جلب الملاحظات اليومية
   Future<List<dynamic>> getDailyNotes({String? traineeUid}) async {
     try {
-      String url = '$baseUrl/daily-notes';
+      String url = '$baseUrl/daily_notes';
       if (traineeUid != null && traineeUid.isNotEmpty) {
         url += '?traineeUid=$traineeUid';
       }
@@ -330,28 +332,27 @@ mixin TrainingsApiMixin on ApiClientBase {
 
   // حفظ ملاحظة يومية مع دعم أوفلاين ونوع OfflineSubmitStatus
   Future<OfflineSubmitStatus> submitDailyNoteWithOfflineFallback(Map<String, dynamic> data) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/daily-notes'),
-            headers: authHeaders,
-            body: jsonEncode(data),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return OfflineSubmitStatus.synced;
-      }
-      return OfflineSubmitStatus.queued;
-    } catch (_) {
-      return OfflineSubmitStatus.queued;
+    final payload = Map<String, dynamic>.from(data);
+    payload['clientMutationId'] ??= createClientMutationId('daily_note');
+    if (payload['date'] != null) {
+      payload['date'] = normalizeDateValue(payload['date']);
     }
+    if (await addDailyNote(payload)) return OfflineSubmitStatus.synced;
+    if ((await testServerConnectivity())['success'] == true) {
+      return OfflineSubmitStatus.failed;
+    }
+    await OfflineOutboxService.instance.enqueue(
+      type: OfflineMutationType.addDailyNote,
+      payload: payload,
+    );
+    return OfflineSubmitStatus.queued;
   }
 
   // حذف ملاحظة يومية
   Future<bool> deleteDailyNote(String id, {String? traineeUid}) async {
     try {
       final response = await http
-          .delete(Uri.parse('$baseUrl/daily-notes/$id'), headers: authHeaders)
+          .delete(Uri.parse('$baseUrl/daily_notes/$id'), headers: authHeaders)
           .timeout(const Duration(seconds: 10));
       return response.statusCode == 200;
     } catch (_) {

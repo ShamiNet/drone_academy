@@ -29,7 +29,7 @@
       totalQuestions: int.tryParse(json['totalQuestions']?.toString() ?? '0') ?? 0,
       correctAnswers: int.tryParse(json['correctAnswers']?.toString() ?? '0') ?? 0,
       score: int.tryParse(json['score']?.toString() ?? '0') ?? 0,
-      timeSpentSeconds: int.tryParse((json['totalTimeSeconds'] ?? json['timeSpentSeconds'] ?? '0').toString()) ?? 0,
+      timeSpentSeconds: num.tryParse((json['totalTimeSeconds'] ?? json['timeSpentSeconds'] ?? '0').toString())?.round() ?? 0,
       category: json['category']?.toString() ?? 'all',
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
     );

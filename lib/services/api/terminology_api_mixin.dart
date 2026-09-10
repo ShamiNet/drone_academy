@@ -10,7 +10,7 @@ mixin TerminologyApiMixin on ApiClientBase {
   }) async {
     try {
       String url = '$baseUrl/terminology';
-      if (category != null && category.isNotEmpty && category != 'all') {
+      if (category.isNotEmpty && category != 'all') {
         url += '?category=$category';
       }
       final response = await http
@@ -111,7 +111,7 @@ mixin TerminologyApiMixin on ApiClientBase {
   Future<bool> resetChallengeLeaderboard() async {
     try {
       final response = await http
-          .post(Uri.parse('$baseUrl/terminology/challenge/reset-leaderboard'), headers: authHeaders)
+          .delete(Uri.parse('$baseUrl/terminology/challenge/reset-leaderboard'), headers: authHeaders)
           .timeout(const Duration(seconds: 10));
       return response.statusCode == 200;
     } catch (_) {

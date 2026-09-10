@@ -61,12 +61,19 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ApiService.currentUser;
-    // 🛑 يجب جلب قيمة canViewProgress من بيانات المستخدم الحالية (User Data)
-    // إذا كنت تخزن بيانات المستخدم في متغير محلي، اجلبها هكذا:
-    bool canViewQuizzes = user?['canViewQuizzes'] == true;
+    final user = ApiService.currentUser ?? {};
+    final String role = (user['role'] ?? 'trainee').toString().toLowerCase();
+    final bool isStaff =
+        role == 'owner' || role == 'admin' || role == 'trainer';
 
-    // إذا لم يكن مصرحاً له، نعرض شاشة الرفض
+    final permissions = user['permissions'] is Map
+        ? user['permissions'] as Map<String, dynamic>
+        : null;
+    final bool canViewQuizzes =
+        isStaff ||
+        (user['canViewQuizzes'] == true) ||
+        (permissions?['canViewQuizzes'] == true);
+
     if (!canViewQuizzes) {
       return Scaffold(
         backgroundColor: const Color(0xFF0F172A),
@@ -138,7 +145,11 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.radar, size: 80, color: accentColor.withValues(alpha: 0.3)),
+          Icon(
+            Icons.radar,
+            size: 80,
+            color: accentColor.withValues(alpha: 0.3),
+          ),
           const SizedBox(height: 16),
           const Text(
             'لا توجد اختبارات متاحة حالياً',
@@ -194,7 +205,11 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
 class TakeQuizScreen extends StatefulWidget {
   final Map<String, dynamic> quiz;
   final String traineeUid;
-  const TakeQuizScreen({super.key, required this.quiz, required this.traineeUid});
+  const TakeQuizScreen({
+    super.key,
+    required this.quiz,
+    required this.traineeUid,
+  });
 
   @override
   _TakeQuizScreenState createState() => _TakeQuizScreenState();
@@ -323,12 +338,19 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
   Widget build(BuildContext context) {
     final question = _questions[_currentIndex];
     final progress = (_currentIndex + 1) / _questions.length;
-    final user = ApiService.currentUser;
+    final user = ApiService.currentUser ?? {};
+    final String role = (user['role'] ?? 'trainee').toString().toLowerCase();
+    final bool isStaff =
+        role == 'owner' || role == 'admin' || role == 'trainer';
 
-    // ✅ التعديل الجوهري هنا: نتحقق من صلاحية الاختبارات النظرية فقط
-    bool canViewQuizzes = user?['canViewQuizzes'] == true;
+    final permissions = user['permissions'] is Map
+        ? user['permissions'] as Map<String, dynamic>
+        : null;
+    final bool canViewQuizzes =
+        isStaff ||
+        (user['canViewQuizzes'] == true) ||
+        (permissions?['canViewQuizzes'] == true);
 
-    // إذا لم يكن مصرحاً له برؤية الاختبارات، تظهر شاشة الحماية
     if (!canViewQuizzes) {
       return Scaffold(
         backgroundColor: const Color(0xFF0F172A),
@@ -508,10 +530,14 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: isSelected ? accentColor.withValues(alpha: 0.15) : cardDark,
+              color: isSelected
+                  ? accentColor.withValues(alpha: 0.15)
+                  : cardDark,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isSelected ? accentColor : Colors.white.withValues(alpha: 0.1),
+                color: isSelected
+                    ? accentColor
+                    : Colors.white.withValues(alpha: 0.1),
                 width: 1.5,
               ),
             ),
@@ -563,7 +589,9 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
               onChanged: (v) => _answers[_currentIndex] = v,
               decoration: InputDecoration(
                 hintText: 'اكتب الإجابة الفنية هنا...',
-                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
+                hintStyle: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.3),
+                ),
                 border: InputBorder.none,
               ),
             ),

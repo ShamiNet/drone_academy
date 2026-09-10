@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:drone_academy/services/api_service.dart';
 
 class OwnerHubScreen extends StatelessWidget {
   const OwnerHubScreen({super.key});
@@ -44,6 +45,27 @@ class OwnerHubScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
+
+            _buildSectionHeader('🗂️ إدارة المشروع', 'الوصول إلى إدارة المستخدمين والتدريب والموارد'),
+            _buildNavCard(
+              context: context,
+              icon: Icons.dashboard_customize_rounded,
+              iconColor: Colors.lightBlueAccent,
+              title: 'غرفة العمليات الإدارية',
+              desc: 'المستخدمون والمناهج والمعدات والمخزون والجداول والواجبات والاختبارات',
+              route: '/admin_hub',
+            ),
+            // Match the existing access check in OwnerControlCenterScreen.
+            if (ApiService.currentUser?['email'] == 'kloklop8@gmail.com')
+              _buildNavCard(
+                context: context,
+                icon: Icons.monitor_heart_rounded,
+                iconColor: Colors.orangeAccent,
+                title: 'مركز التحكم الشامل',
+                desc: 'إحصاءات النظام وتصدير البيانات وتنظيف الذاكرة المؤقتة',
+                route: '/owner_control',
+              ),
+            const SizedBox(height: 20),
 
             // 🛡️ 1. الأمن والتحكم بالنفاذ والهيكل التنظيمي
             _buildSectionHeader('🛡️ الأمن والتصاريح والهيكلية', 'إدارة الحظر، التصاريح الأمنية، وشجرة القيادة والتشكيلات'),

@@ -80,6 +80,7 @@ mixin AuthUsersApiMixin on ApiClientBase {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_userStorageKey);
+      await prefs.remove('cached_user_data');
     } catch (_) {}
   }
 
@@ -139,10 +140,10 @@ mixin AuthUsersApiMixin on ApiClientBase {
       final uid = userData['uid'] ?? userData['id'] ?? '';
       if (uid.isEmpty) return false;
       final response = await http
-          .put(
-            Uri.parse('$baseUrl/users/$uid'),
+          .post(
+            Uri.parse('$baseUrl/users'),
             headers: authHeaders,
-            body: jsonEncode(userData),
+            body: jsonEncode(withRequester({...userData, 'uid': uid})),
           )
           .timeout(const Duration(seconds: 12));
       return response.statusCode == 200;

@@ -93,14 +93,24 @@ class _MyProgressScreenState extends State<MyProgressScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     // 🛡️ 1. الفحص الأمني المزدوج
-    final user = ApiService.currentUser;
-    bool canViewProg = false;
-    bool canViewComp = false;
+    // 🛡️ 1. الفحص الأمني الموحد (جذر + كائن فرعي + استثناء الكادر)
+    final user = ApiService.currentUser ?? {};
+    final String role = (user['role'] ?? 'trainee').toString().toLowerCase();
+    final bool isStaff =
+        role == 'owner' || role == 'admin' || role == 'trainer';
 
-    if (user != null) {
-      canViewProg = user['canViewProgress'] == true;
-      canViewComp = user['canViewCompetitions'] == true;
-    }
+    final permissions = user['permissions'] is Map
+        ? user['permissions'] as Map<String, dynamic>
+        : null;
+
+    final bool canViewProg =
+        isStaff ||
+        (user['canViewProgress'] == true) ||
+        (permissions?['canViewProgress'] == true);
+    final bool canViewComp =
+        isStaff ||
+        (user['canViewCompetitions'] == true) ||
+        (permissions?['canViewCompetitions'] == true);
 
     // إذا كان كلاهما محجوباً، نظهر شاشة الرفض الكاملة
     if (!canViewProg && !canViewComp) {

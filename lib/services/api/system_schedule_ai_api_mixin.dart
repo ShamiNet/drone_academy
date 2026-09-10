@@ -382,13 +382,12 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
 
   Future<String> analyzeNotes(List<String> notes) async {
     try {
-      final user = currentSessionUser;
       final response = await http.post(
         buildUri('/analyze_notes'),
         headers: authHeaders,
         body: json.encode({
           'notes': notes,
-          'requester': {'email': user?['email']},
+          'requester': buildRequesterPayload(),
         }),
       );
       if (response.statusCode == 200) {
@@ -406,13 +405,12 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
     Map<String, List<String>> traineesNotes,
   ) async {
     try {
-      final user = currentSessionUser;
       final response = await http.post(
         buildUri('/analyze_bulk_notes'),
         headers: authHeaders,
         body: json.encode({
           'traineesNotes': traineesNotes,
-          'requester': {'email': user?['email']},
+          'requester': buildRequesterPayload(),
         }),
       );
       if (response.statusCode == 200) {

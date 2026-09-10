@@ -79,13 +79,27 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
     final l10n = AppLocalizations.of(context)!;
     const bgColor = Color(0xFF111318);
 
-    // 🛡️ استخراج الصلاحيات من بيانات المستخدم الحالي
+    // 🛡️ استخراج الصلاحيات مع فحص الجذر والكائن الفرعي بالتوازي
     final userData = ApiService.currentUser ?? {};
-    final permissions = userData['permissions'] as Map<String, dynamic>? ?? {};
+    final permissions = userData['permissions'] is Map
+        ? userData['permissions'] as Map<String, dynamic>
+        : null;
 
-    // نفترض أن الصلاحية مفعلة افتراضياً (true) ما لم يتم إيقافها من لوحة التحكم (false)
-    final bool canViewQuizzes = permissions['canViewQuizzes'] ?? true;
-    final bool canViewProgress = permissions['canViewProgress'] ?? true;
+    final String userRole = (userData['role'] ?? 'trainee')
+        .toString()
+        .toLowerCase();
+    final bool isStaff =
+        userRole == 'owner' || userRole == 'admin' || userRole == 'trainer';
+
+    // الأولوية للحقل في الجذر (الذي يعدله السيرفر)، ثم الخريطة الفرعية، ثم الافتراضي
+    final bool canViewQuizzes =
+        isStaff ||
+        (userData['canViewQuizzes'] ??
+            (permissions?['canViewQuizzes'] ?? false));
+    final bool canViewProgress =
+        isStaff ||
+        (userData['canViewProgress'] ??
+            (permissions?['canViewProgress'] ?? true));
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -247,7 +261,9 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
                     borderRadius: BorderRadius.circular(10),
                     border: isCurrentLevel
                         ? Border.all(
-                            color: const Color(0xFF3F51B5).withValues(alpha: 0.5),
+                            color: const Color(
+                              0xFF3F51B5,
+                            ).withValues(alpha: 0.5),
                           )
                         : null,
                   ),

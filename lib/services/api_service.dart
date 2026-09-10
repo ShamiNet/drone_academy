@@ -8,7 +8,6 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
-import 'package:drone_academy/models/ai_query_history.dart';
 import 'package:drone_academy/services/offline_outbox_service.dart';
 
 // تصدير الأساس والـ Mixins لضمان عمل كافة الشاشات دون كسر
@@ -73,7 +72,10 @@ class ApiService extends ApiClientBase
   }
 
   @override
-  Future<void> invalidateCompetitionEntriesCache({String? competitionId, String? traineeUid}) async {
+  Future<void> invalidateCompetitionEntriesCache({
+    String? competitionId,
+    String? traineeUid,
+  }) async {
     if (competitionId != null && competitionId.isNotEmpty) {
       await invalidateCacheKey('CACHE_COMP_ENTRIES_$competitionId');
     }
@@ -120,7 +122,10 @@ class ApiService extends ApiClientBase
       }
       final cachedDisk = await _loadFromDisk(cacheKey);
       if (cachedDisk.isNotEmpty) {
-        _memoryCache[cacheKey] = CachedData(cachedDisk, DateTime.now().add(_cacheTTL));
+        _memoryCache[cacheKey] = CachedData(
+          cachedDisk,
+          DateTime.now().add(_cacheTTL),
+        );
         return cachedDisk;
       }
     }
@@ -129,7 +134,10 @@ class ApiService extends ApiClientBase
       final data = await fetcher();
       if (data.isNotEmpty) {
         _saveToDisk(cacheKey, data);
-        _memoryCache[cacheKey] = CachedData(data, DateTime.now().add(_cacheTTL));
+        _memoryCache[cacheKey] = CachedData(
+          data,
+          DateTime.now().add(_cacheTTL),
+        );
       }
       return data;
     } catch (_) {
@@ -159,7 +167,10 @@ class ApiService extends ApiClientBase
         if (!controller.isClosed && (emitEmptyResults || data.isNotEmpty)) {
           controller.add(data);
           _saveToDisk(cacheKey, data);
-          _memoryCache[cacheKey] = CachedData(data, DateTime.now().add(_cacheTTL));
+          _memoryCache[cacheKey] = CachedData(
+            data,
+            DateTime.now().add(_cacheTTL),
+          );
         }
       } catch (_) {}
     }
@@ -172,7 +183,10 @@ class ApiService extends ApiClientBase
         final diskData = await _loadFromDisk(cacheKey);
         if (diskData.isNotEmpty && !controller.isClosed) {
           controller.add(diskData);
-          _memoryCache[cacheKey] = CachedData(diskData, DateTime.now().add(_cacheTTL));
+          _memoryCache[cacheKey] = CachedData(
+            diskData,
+            DateTime.now().add(_cacheTTL),
+          );
         }
       }
       tick();
@@ -236,7 +250,8 @@ class ApiService extends ApiClientBase
 
   void _logError(String tag, dynamic error, {String? tempUserName}) {
     final errStr = error.toString();
-    final isNet = errStr.contains('SocketException') ||
+    final isNet =
+        errStr.contains('SocketException') ||
         errStr.contains('TimeoutException') ||
         errStr.contains('ClientException');
     if (isNet) {
@@ -258,7 +273,8 @@ class ApiService extends ApiClientBase
   }) async {
     try {
       final user = currentUser;
-      final name = customUserName ?? user?['displayName'] ?? user?['email'] ?? 'Unknown';
+      final name =
+          customUserName ?? user?['displayName'] ?? user?['email'] ?? 'Unknown';
       await http.post(
         Uri.parse('$baseUrl/system_errors'),
         headers: {'Content-Type': 'application/json'},
@@ -285,7 +301,9 @@ class ApiService extends ApiClientBase
 
   void startUserStatusMonitoring(BuildContext context) {
     _statusCheckTimer?.cancel();
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 60), (timer) async {
+    _statusCheckTimer = Timer.periodic(const Duration(seconds: 60), (
+      timer,
+    ) async {
       final user = currentUser;
       final uid = user?['uid'] ?? user?['id'];
       if (uid == null) return;
@@ -299,7 +317,9 @@ class ApiService extends ApiClientBase
               Navigator.of(context).pushNamedAndRemoveUntil('/', (r) => false);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text("⛔ تم حظر حسابك من قبل الإدارة. تم تسجيل الخروج."),
+                  content: Text(
+                    "⛔ تم حظر حسابك من قبل الإدارة. تم تسجيل الخروج.",
+                  ),
                   backgroundColor: Colors.red,
                 ),
               );
@@ -353,7 +373,11 @@ class ApiService extends ApiClientBase
         await prefs.setString(_userKey, json.encode(data));
         return {'success': true};
       }
-      return {'success': false, 'error': data['error'] ?? 'Login failed', 'reason': data['reason']};
+      return {
+        'success': false,
+        'error': data['error'] ?? 'Login failed',
+        'reason': data['reason'],
+      };
     } catch (e) {
       _logError("LOGIN_EX", e.toString(), tempUserName: email);
       return {'success': false, 'error': 'Connection error'};
@@ -390,10 +414,13 @@ class ApiService extends ApiClientBase
       );
       final data = json.decode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
-        await login(email, password);
-        return {'success': true};
+        return await login(email, password);
       }
-      return {'success': false, 'error': data['error'] ?? 'Signup failed', 'reason': data['reason']};
+      return {
+        'success': false,
+        'error': data['error'] ?? 'Signup failed',
+        'reason': data['reason'],
+      };
     } catch (e) {
       _logError("SIGNUP_EX", e.toString());
       return {'success': false, 'error': 'Connection error'};
@@ -415,11 +442,33 @@ class ApiService extends ApiClientBase
   }
 
   @override
+  @override
   Future<void> logout() async {
     stopMonitoring();
     currentUser = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    _memoryCache.clear();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // مسح بيانات جلسة المستخدم فقط
+      await prefs.remove(_userKey);
+      await prefs.remove('cached_user_data');
+      await prefs.remove('CACHED_CURRENT_USER');
+
+      // مسح كاش البيانات والمؤقتات الميدانية
+      final cacheKeys = prefs
+          .getKeys()
+          .where((k) => k.startsWith('CACHE_'))
+          .toList();
+      for (final key in cacheKeys) {
+        await prefs.remove(key);
+      }
+
+      // ملاحظة: تم الإبقاء عمداً على 'app_language' وتفضيلات الجهاز
+    } catch (e) {
+      debugPrint("Error during selective logout cleanup: $e");
+    }
   }
 
   Future<Map<String, dynamic>> checkDeviceBan() async {
@@ -535,13 +584,14 @@ class ApiService extends ApiClientBase
     payload['clientMutationId'] ??= createClientMutationId('evaluation');
     final connectivityResult = await Connectivity().checkConnectivity();
     final bool hasInternet =
-        !connectivityResult.contains(ConnectivityResult.none) && connectivityResult.isNotEmpty;
+        !connectivityResult.contains(ConnectivityResult.none) &&
+        connectivityResult.isNotEmpty;
 
     if (hasInternet) {
       try {
         final res = await http
             .post(
-              Uri.parse('$baseUrl/save-evaluation'),
+              Uri.parse('$baseUrl/results'),
               body: jsonEncode(payload),
               headers: {"Content-Type": "application/json"},
             )
@@ -557,7 +607,9 @@ class ApiService extends ApiClientBase
   }
 
   Future<List<dynamic>> fetchQuizzes({int? level}) async {
-    final url = level != null ? '$baseUrl/quizzes?level=$level' : '$baseUrl/quizzes';
+    final url = level != null
+        ? '$baseUrl/quizzes?level=$level'
+        : '$baseUrl/quizzes';
     final res = await http.get(Uri.parse(url));
     if (res.statusCode == 200) return json.decode(res.body);
     throw Exception('فشل جلب الاختبارات');
@@ -617,7 +669,7 @@ class ApiService extends ApiClientBase
   }
 
   Future<List<dynamic>> fetchAllTrainees() async {
-    final res = await http.get(Uri.parse('$baseUrl/users/trainees'));
+    final res = await http.get(buildUri('/users', {'role': 'trainee'}));
     if (res.statusCode == 200) return json.decode(res.body);
     throw Exception('فشل جلب قائمة المتدربين');
   }
@@ -654,7 +706,11 @@ class ApiService extends ApiClientBase
     final res = await http.post(
       Uri.parse('$baseUrl/quizzes/submit'),
       headers: {"Content-Type": "application/json"},
-      body: json.encode({'quizId': quizId, 'traineeUid': traineeUid, 'answers': answers}),
+      body: json.encode({
+        'quizId': quizId,
+        'traineeUid': traineeUid,
+        'answers': answers,
+      }),
     );
     if (res.statusCode == 200) return json.decode(res.body);
     throw Exception('فشل إرسال النتيجة');
@@ -667,7 +723,9 @@ class ApiService extends ApiClientBase
   }
 
   Future<List<dynamic>> fetchTraineeQuizResults(String traineeUid) async {
-    final res = await http.get(Uri.parse('$baseUrl/quizzes/results/$traineeUid'));
+    final res = await http.get(
+      Uri.parse('$baseUrl/quizzes/results/$traineeUid'),
+    );
     if (res.statusCode == 200) return json.decode(res.body);
     throw Exception('فشل جلب نتائج المتدرب');
   }
@@ -697,12 +755,16 @@ class ApiService extends ApiClientBase
   }
 
   Future<bool> deleteQuizResult(String resultId) async {
-    final res = await http.delete(Uri.parse('$baseUrl/admin/quizzes/result/$resultId'));
+    final res = await http.delete(
+      Uri.parse('$baseUrl/admin/quizzes/result/$resultId'),
+    );
     return res.statusCode == 200;
   }
 
   Future<bool> deleteAllQuizResults() async {
-    final res = await http.delete(Uri.parse('$baseUrl/admin/quizzes/all-results'));
+    final res = await http.delete(
+      Uri.parse('$baseUrl/admin/quizzes/all-results'),
+    );
     return res.statusCode == 200;
   }
 }

@@ -31,6 +31,11 @@ import 'package:drone_academy/screens/admin_review_results_screen.dart';
 import 'package:drone_academy/screens/admin_progress_access_screen.dart';
 import 'package:drone_academy/screens/manage_competitions_tab.dart';
 import 'package:drone_academy/screens/manage_tasks_screen.dart';
+import 'package:drone_academy/screens/manage_users_screen.dart';
+import 'package:drone_academy/screens/manage_trainings_tab.dart';
+import 'package:drone_academy/screens/manage_equipment_screen.dart';
+import 'package:drone_academy/screens/manage_inventory_screen.dart';
+import 'package:drone_academy/screens/bulk_task_import_screen.dart';
 import 'package:drone_academy/screens/my_tasks_screen.dart';
 import 'package:drone_academy/screens/my_progress_screen.dart';
 import 'package:drone_academy/screens/notifications_screen.dart';
@@ -174,7 +179,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           '/admin_quizzes': (context) => const AdminQuizzesScreen(),
           '/admin_review_results': (context) => const AdminReviewResultsScreen(),
           '/admin_progress_access': (context) => const AdminProgressAccessScreen(),
-          '/manage_competitions': (context) => const Scaffold(body: SafeArea(child: ManageCompetitionsTab())),
+          '/manage_users': (context) => Scaffold(appBar: AppBar(title: const Text('إدارة المستخدمين')), body: const SafeArea(child: ManageUsersScreen())),
+          '/manage_trainings': (context) => Scaffold(appBar: AppBar(title: const Text('إدارة التدريبات والمناهج')), body: const SafeArea(child: ManageTrainingsTab())),
+          '/manage_equipment': (context) => Scaffold(appBar: AppBar(title: const Text('إدارة المعدات')), body: const SafeArea(child: ManageEquipmentScreen())),
+          '/manage_inventory': (context) => Scaffold(appBar: AppBar(title: const Text('إدارة المخزون')), body: const SafeArea(child: ManageInventoryScreen())),
+          '/bulk_task_import': (context) => const BulkTaskImportScreen(),
+          '/manage_competitions': (context) => Scaffold(appBar: AppBar(title: const Text('إدارة المسابقات')), body: const SafeArea(child: ManageCompetitionsTab())),
           '/manage_tasks': (context) => const ManageTasksScreen(),
           '/my_progress': (context) => const MyProgressScreen(),
           '/my_tasks': (context) => const MyTasksScreen(),

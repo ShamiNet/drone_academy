@@ -1,17 +1,17 @@
 ﻿name: drone_academy
 description: "Drone Academy app for drone training, learning content, and student progress tracking."
 
-# ط§ظ„طھط·ط¨ظٹظ‚ ط®ط§طµ (ط؛ظٹط± ظ…ظ†ط´ظˆط± ط¹ظ„ظ‰ pub.dev)
+# التطبيق خاص (غير منشور على pub.dev)
 publish_to: 'none'
 
-# ط¥طµط¯ط§ط± ط§ظ„طھط·ط¨ظٹظ‚: طµظٹط؛ط© ط§ظ„ط¥طµط¯ط§ط± ظ‡ظٹ buildName+buildNumber
-# ظٹط¬ط¨ ط²ظٹط§ط¯ط© buildNumber ط¹ظ†ط¯ ظƒظ„ ط±ظپط¹ ط¬ط¯ظٹط¯ ظ„ظ„ظ…طھط¬ط±
-version: 2.0.0+5
+# إصدار التطبيق: صيغة الإصدار هي buildName+buildNumber
+# يجب زيادة buildNumber عند كل رفع جديد للمتجر
+version: 2.0.1+6
 
 environment:
   sdk: ^3.9.0
 
-# ط§ظ„ط­ط²ظ… ط§ظ„ط£ط³ط§ط³ظٹط© ط§ظ„طھظٹ ظٹط¹طھظ…ط¯ ط¹ظ„ظٹظ‡ط§ ط§ظ„طھط·ط¨ظٹظ‚
+# الحزم الأساسية التي يعتمد عليها التطبيق
 dependencies:
   flutter:
     sdk: flutter
@@ -20,7 +20,7 @@ dependencies:
   intl: ^0.20.2
   collection: ^1.18.0
 
-  # ط£ظٹظ‚ظˆظ†ط§طھ iOS
+  # أيقونات iOS
   cupertino_icons: ^1.0.8
   firebase_core: ^4.1.1
   firebase_auth: ^6.1.0
@@ -62,46 +62,39 @@ dependencies:
   lottie: ^3.1.2
   google_nav_bar: ^5.0.6
   glassmorphism: ^3.0.0
-  mobile_scanner: ^5.2.0 # ط­ط²ظ…ط© ط³ط±ظٹط¹ط© ظˆظ…ظ…طھط§ط²ط© ظ„ظ‚ط±ط§ط،ط© ط§ظ„ط£ظƒظˆط§ط¯ ظˆط§ظ„ظƒط§ظ…ظٹط±ط§
+  mobile_scanner: ^5.2.0 # حزمة سريعة وممتازة لقراءة الأكواد والكاميرا
   flutter_local_notifications: ^22.3.0
   dio: ^5.7.0 
   open_filex: ^4.5.0 
   http: ^1.6.0
   timezone: ^0.11.1
 
-
-
-
-
-
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  # ظ‚ظˆط§ط¹ط¯ طھط­ظ„ظٹظ„ ظˆطھط­ط³ظٹظ† ط¬ظˆط¯ط© ط§ظ„ظƒظˆط¯
+  # قواعد تحليل وتحسين جودة الكود
   flutter_lints: ^6.0.0
   change_app_package_name: ^1.5.0
-  # طھظˆظ„ظٹط¯ ط£ظٹظ‚ظˆظ†ط© ط§ظ„طھط·ط¨ظٹظ‚
+  # توليد أيقونة التطبيق
   flutter_launcher_icons: ^0.14.4
   isar_generator: ^3.1.0+1
   build_runner: any
 
-
 flutter:
   generate: true
 
-  # طھظپط¹ظٹظ„ ط£ظٹظ‚ظˆظ†ط§طھ Material
+  # تفعيل أيقونات Material
   uses-material-design: true
 
-  # ظ…ظ„ظپط§طھ ط§ظ„ظ…ط´ط±ظˆط¹ (طµظˆط±/ط®ط·ظˆط·/ط±ط³ظˆظ…)
+  # ملفات المشروع (صور/خطوط/رسوم)
   assets:
-  - assets/fonts/
-  - assets/images/
-  - assets/images/contact_qr.jpg
-  - assets/illustrations/
+    - assets/fonts/
+    - assets/images/
+    - assets/images/contact_qr.jpg
+    - assets/illustrations/
 
-  # ط§ظ„ط®ط·ظˆط· ط§ظ„ظ…ط³طھط®ط¯ظ…ط© ط¯ط§ط®ظ„ ط§ظ„طھط·ط¨ظٹظ‚
+  # الخطوط المستخدمة داخل التطبيق
   fonts:
     - family: Cairo
       fonts:
@@ -110,9 +103,8 @@ flutter:
       fonts:
         - asset: assets/fonts/Roboto-Regular.ttf
 
-# ط¥ط¹ط¯ط§ط¯ط§طھ طھظˆظ„ظٹط¯ ط£ظٹظ‚ظˆظ†ط© ط§ظ„طھط·ط¨ظٹظ‚
+# إعدادات توليد أيقونة التطبيق
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/images/logo.png"
- 
