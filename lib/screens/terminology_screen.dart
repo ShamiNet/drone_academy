@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 
 class TerminologyScreen extends StatefulWidget {
   const TerminologyScreen({super.key});
@@ -84,6 +85,30 @@ class _TerminologyScreenState extends State<TerminologyScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!AppPermissions.has(AppPermissions.viewTerminology)) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          title: const Text('عدم الوصول'),
+          backgroundColor: const Color(0xFF1E293B),
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'ليس لديك صلاحية الدخول إلى قاموس المصطلحات وتحدي السرعة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
@@ -855,6 +880,11 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
 
   @override
   Widget build(BuildContext context) {
+    if (_isSubmitting) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFFF9800)),
+      );
+    }
     if (_viewState == 'loading') {
       return const Center(
         child: CircularProgressIndicator(color: Color(0xFFFF9800)),

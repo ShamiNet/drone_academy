@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/widgets/preflight_checklist_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -81,6 +82,16 @@ class _TrainingDetailsScreenState extends State<TrainingDetailsScreen> {
   }
 
   void _openLessonSpeedQuiz(BuildContext context) {
+    if (!AppPermissions.has(AppPermissions.viewTerminology)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ليس لديك صلاحية دخول قاموس المصطلحات وتحدي السرعة'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     Navigator.pushNamed(context, '/terminology');
   }
 

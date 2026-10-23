@@ -12,6 +12,7 @@ import 'package:drone_academy/services/language_service.dart';
 import 'package:drone_academy/services/offline_sync_service.dart';
 import 'package:drone_academy/services/offline_evaluation_sync_service.dart';
 import 'package:drone_academy/services/notification_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 
 import 'package:drone_academy/screens/trainee_challenge_history_screen.dart';
 import 'package:drone_academy/screens/app_status_wrapper.dart';
@@ -78,6 +79,39 @@ void main() async {
   OfflineEvaluationSyncService().syncPendingEvaluations();
 
   runApp(const MyApp());
+}
+
+Widget _buildPermissionGuard({
+  required String permissionKey,
+  required Widget child,
+  required String deniedMessage,
+}) {
+  final hasAccess = AppPermissions.has(permissionKey);
+
+  if (hasAccess) {
+    return child;
+  }
+
+  return Scaffold(
+    appBar: AppBar(
+      title: const Text('عدم الوصول'),
+      backgroundColor: const Color(0xFF1E293B),
+    ),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          deniedMessage,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 typedef MyAppState = _MyAppState;
@@ -175,7 +209,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           '/ai_admin_query': (context) => const AiAdminScreen(),
           '/ai_history': (context) => const AiHistoryScreen(),
           '/admin-schedule': (context) => const AdminDailyScheduleScreen(),
-          '/daily-schedule': (context) => const DailyScheduleScreen(),
+          '/daily-schedule': (context) => _buildPermissionGuard(
+                permissionKey: AppPermissions.viewSchedule,
+                child: const DailyScheduleScreen(),
+                deniedMessage: 'ليس لديك صلاحية عرض البرنامج والجدول اليومي.',
+              ),
           '/admin_quizzes': (context) => const AdminQuizzesScreen(),
           '/admin_review_results': (context) => const AdminReviewResultsScreen(),
           '/admin_progress_access': (context) => const AdminProgressAccessScreen(),
@@ -186,10 +224,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           '/bulk_task_import': (context) => const BulkTaskImportScreen(),
           '/manage_competitions': (context) => Scaffold(appBar: AppBar(title: const Text('إدارة المسابقات')), body: const SafeArea(child: ManageCompetitionsTab())),
           '/manage_tasks': (context) => const ManageTasksScreen(),
-          '/my_progress': (context) => const MyProgressScreen(),
-          '/my_tasks': (context) => const MyTasksScreen(),
+          '/my_progress': (context) => _buildPermissionGuard(
+                permissionKey: AppPermissions.viewProgress,
+                child: const MyProgressScreen(),
+                deniedMessage: 'ليس لديك صلاحية عرض سجل الإنجاز والتقدم.',
+              ),
+          '/my_tasks': (context) => _buildPermissionGuard(
+                permissionKey: AppPermissions.viewTasks,
+                child: const MyTasksScreen(),
+                deniedMessage: 'ليس لديك صلاحية عرض الواجبات والمهمات.',
+              ),
           '/notifications': (context) => const NotificationsScreen(),
-          '/terminology': (context) => const TerminologyScreen(),
+          '/terminology': (context) => _buildPermissionGuard(
+                permissionKey: AppPermissions.viewTerminology,
+                child: const TerminologyScreen(),
+                deniedMessage: 'ليس لديك صلاحية الدخول إلى قاموس المصطلحات وتحدي السرعة.',
+              ),
         },
         home: AppStatusWrapper(
           child: SplashScreen(setLocale: setLocale, setThemeMode: setThemeMode),
