@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:toastification/toastification.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 
@@ -27,24 +28,25 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
     'المركزية', // تمت إضافة "الـ" التعريف
   ];
 
-  // مصفوفة الصلاحيات
+  // مصفوفة الصلاحيات مركزية ومتماشية مع AppPermissions
   final Map<String, bool> _permissions = {
-    'canViewProgress': true,
-    'canViewQuizzes': true,
-    'canViewLeaderboard': true,
-    'canJoinCompetitions': false,
-    'canDownloadReports': false,
+    AppPermissions.viewProgress: true,
+    AppPermissions.viewQuizzes: true,
+    AppPermissions.viewLeaderboard: true,
+    AppPermissions.joinCompetitions: false,
+    AppPermissions.downloadReports: false,
   };
 
   final Map<String, String> _permissionLabels = {
-    'canViewProgress': 'رؤية سجل التدريبات (تقدمي)',
-    'canViewQuizzes': 'رؤية الاختبارات النظرية',
-    'canViewLeaderboard': 'رؤية لوحة الصدارة',
-    'canJoinCompetitions': 'المشاركة في المسابقات',
-    'canDownloadReports': 'تنزيل التقارير (PDF)',
+    AppPermissions.viewProgress: 'رؤية سجل التدريبات (تقدمي)',
+    AppPermissions.viewQuizzes: 'رؤية الاختبارات النظرية',
+    AppPermissions.viewLeaderboard: 'رؤية لوحة الصدارة',
+    AppPermissions.joinCompetitions: 'المشاركة في المسابقات',
+    AppPermissions.downloadReports: 'تنزيل التقارير (PDF)',
   };
 
   Future<void> _submitPermissions() async {
+    final currentContext = context;
     setState(() => _isLoading = true);
     try {
       final result = await ApiService().updateBulkPermissions(
@@ -56,23 +58,33 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
         permissions: _permissions,
       );
 
-      toastification.show(
-        context: context,
-        type: ToastificationType.success,
-        title: Text('نجاح العملية'),
-        description: Text('تم تحديث صلاحيات ${result['updatedCount']} مستخدم.'),
-        autoCloseDuration: const Duration(seconds: 4),
-      );
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        toastification.show(
+          context: currentContext,
+          type: ToastificationType.success,
+          title: Text('نجاح العملية'),
+          description: Text('تم تحديث صلاحيات ${result['updatedCount']} مستخدم.'),
+          autoCloseDuration: const Duration(seconds: 4),
+        );
+      });
     } catch (e) {
-      toastification.show(
-        context: context,
-        type: ToastificationType.error,
-        title: Text('خطأ'),
-        description: Text(e.toString()),
-        autoCloseDuration: const Duration(seconds: 4),
-      );
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        toastification.show(
+          context: currentContext,
+          type: ToastificationType.error,
+          title: Text('خطأ'),
+          description: Text(e.toString()),
+          autoCloseDuration: const Duration(seconds: 4),
+        );
+      });
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 

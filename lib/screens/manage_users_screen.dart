@@ -936,6 +936,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                         UserPermissionsManagerDialog.show(
                                           context,
                                           user,
+                                          onSaved: _onRefresh,
                                         );
                                       },
                                       child: Container(
@@ -1146,10 +1147,10 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
     if (currentParentId != null) {
       final parent = allUsers.firstWhere(
         (u) => (u['id'] ?? u['uid']) == currentParentId,
-        orElse: () => null,
+        orElse: () => <String, dynamic>{},
       );
-      if (parent != null) {
-        currentParentName = parent['displayName'];
+      if (parent.isNotEmpty) {
+        currentParentName = (parent['displayName'] ?? l10n.noTrainer).toString();
       } else {
         currentParentId = null;
       }
@@ -1399,8 +1400,18 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    final dialogNavigator = Navigator.of(context, rootNavigator: true);
+
                     if (userId.isEmpty) {
-                      showCustomSnackBar(context, l10n.failed, isError: true);
+                      if (messenger != null) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.failed),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
                       return;
                     }
 
@@ -1420,17 +1431,30 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                       'level': currentLevel.clamp(1, 3),
                       'permissions': updatedPermissions,
                     });
-                    if (mounted) {
-                      if (success) {
-                        Navigator.pop(ctx);
-                        showCustomSnackBar(
-                          context,
-                          l10n.userDataUpdated,
-                          isError: false,
-                        );
-                      } else {
-                        showCustomSnackBar(context, l10n.failed, isError: true);
+
+                    if (!mounted) return;
+                    if (success) {
+                      if (dialogNavigator.canPop()) {
+                        dialogNavigator.pop();
                       }
+                      setState(() {
+                        _usersFuture = _apiService.getUsers(forceRefresh: true);
+                      });
+                      if (messenger != null) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.userDataUpdated),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      }
+                    } else if (messenger != null) {
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(l10n.failed),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
                     }
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
@@ -1589,8 +1613,12 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
+              final dialogNavigator = Navigator.of(ctx, rootNavigator: true);
               await _apiService.deleteUser(userId);
-              if (mounted) Navigator.pop(ctx);
+              if (!ctx.mounted) return;
+              if (dialogNavigator.canPop()) {
+                dialogNavigator.pop();
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: Text(l10n.delete),

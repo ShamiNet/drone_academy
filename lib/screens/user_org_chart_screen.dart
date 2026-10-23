@@ -92,9 +92,9 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
         final double dy = (containerSize.height - graphSize.height * scale) / 2;
 
         // تطبيق التحويل
-        _transformationController.value = Matrix4.identity()
-          ..translate(dx, dy)
-          ..scale(scale);
+        _transformationController.value =
+            Matrix4.translationValues(dx, dy, 0) *
+            Matrix4.diagonal3Values(scale, scale, 1);
       }
     });
   }
@@ -717,13 +717,34 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
-                await _apiService.updateUser({
-                  'uid': userId,
-                  'role': currentRole,
-                  'parentId': currentParentId ?? '',
-                });
-                Navigator.pop(ctx);
-                _refreshChart();
+                final dialogContext = ctx;
+                final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
+                try {
+                  await _apiService.updateUser({
+                    'uid': userId,
+                    'role': currentRole,
+                    'parentId': currentParentId ?? '',
+                  });
+                  if (!mounted) return;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    if (rootNavigator.canPop()) {
+                      rootNavigator.pop();
+                    }
+                    _refreshChart();
+                  });
+                } catch (_) {
+                  if (mounted) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      showCustomSnackBar(
+                        context,
+                        'فشل تحديث العلاقة الإدارية',
+                        isError: true,
+                      );
+                    });
+                  }
+                }
               },
               child: const Text("حفظ"),
             ),
@@ -792,7 +813,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                           final p = allUsers.firstWhere(
                             (user) =>
                                 (user['id'] ?? user['uid']) == currentParentId,
-                            orElse: () => null,
+                            orElse: () => <String, dynamic>{},
                           );
                           if (p != null) {
                             info += " | حالياً مع: ${p['displayName']}";
@@ -822,17 +843,38 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                             ),
                           ),
                           onTap: () async {
-                            await _apiService.updateUser({
-                              'uid': u['id'] ?? u['uid'],
-                              'parentId': parentId,
-                            });
-                            Navigator.pop(context);
-                            showCustomSnackBar(
-                              context,
-                              "تم النقل بنجاح",
-                              isError: false,
-                            );
-                            _refreshChart();
+                            final dialogContext = context;
+                            final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
+                            try {
+                              await _apiService.updateUser({
+                                'uid': u['id'] ?? u['uid'],
+                                'parentId': parentId,
+                              });
+                              if (!mounted) return;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted) return;
+                                if (rootNavigator.canPop()) {
+                                  rootNavigator.pop();
+                                }
+                                showCustomSnackBar(
+                                  context,
+                                  "تم النقل بنجاح",
+                                  isError: false,
+                                );
+                                _refreshChart();
+                              });
+                            } catch (_) {
+                              if (mounted) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (!mounted) return;
+                                  showCustomSnackBar(
+                                    context,
+                                    "فشل نقل المستخدم",
+                                    isError: true,
+                                  );
+                                });
+                              }
+                            }
                           },
                         );
                       },
@@ -869,9 +911,29 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
-              await _apiService.deleteUser(userId);
-              Navigator.pop(ctx);
-              _refreshChart();
+              final dialogContext = ctx;
+              try {
+                await _apiService.deleteUser(userId);
+                if (!mounted) return;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  if (Navigator.of(dialogContext, rootNavigator: true).canPop()) {
+                    Navigator.of(dialogContext, rootNavigator: true).pop();
+                  }
+                  _refreshChart();
+                });
+              } catch (_) {
+                if (mounted) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    showCustomSnackBar(
+                      context,
+                      'فشل حذف المستخدم',
+                      isError: true,
+                    );
+                  });
+                }
+              }
             },
             child: Text(l10n.delete),
           ),

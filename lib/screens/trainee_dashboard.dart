@@ -87,6 +87,8 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
     final bool isStaff =
         userRole == 'owner' || userRole == 'admin' || userRole == 'trainer';
 
+    final bool canViewTrainings =
+        isStaff || AppPermissions.has(AppPermissions.viewTrainings);
     final bool canViewQuizzes =
         isStaff || AppPermissions.has(AppPermissions.viewQuizzes);
     final bool canViewProgress =
@@ -210,6 +212,16 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
                 child: Text(
                   'خطأ: ${snapshot.error}',
                   style: const TextStyle(color: Colors.white),
+                ),
+              );
+            }
+
+            if (!canViewTrainings) {
+              return const Center(
+                child: Text(
+                  'ليس لديك صلاحية مشاهدة المنهاج والتدريبات العملية.',
+                  style: TextStyle(color: Colors.white70),
+                  textAlign: TextAlign.center,
                 ),
               );
             }

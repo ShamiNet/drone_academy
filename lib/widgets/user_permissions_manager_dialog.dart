@@ -1,18 +1,30 @@
 // lib/widgets/user_permissions_manager_dialog.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:drone_academy/utils/app_permissions.dart';
 
 class UserPermissionsManagerDialog extends StatefulWidget {
   final Map<String, dynamic> user;
+  final VoidCallback? onSaved;
 
-  const UserPermissionsManagerDialog({super.key, required this.user});
+  const UserPermissionsManagerDialog({
+    super.key,
+    required this.user,
+    this.onSaved,
+  });
 
-  static void show(BuildContext context, Map<String, dynamic> user) {
+  static void show(
+    BuildContext context,
+    Map<String, dynamic> user, {
+    VoidCallback? onSaved,
+  }) {
     showDialog(
       context: context,
-      builder: (ctx) => UserPermissionsManagerDialog(user: user),
+      builder: (ctx) => UserPermissionsManagerDialog(
+        user: user,
+        onSaved: onSaved,
+      ),
     );
   }
 
@@ -50,24 +62,51 @@ class _UserPermissionsManagerDialogState
     setState(() => _isSaving = true);
     final uid = (widget.user['uid'] ?? widget.user['id']).toString();
 
-    try {
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
-        'permissions': _currentPermissions,
-        // مزامنة الحقول المنفردة القديمة لضمان توافق الشاشات القديمة
-        ..._currentPermissions,
-      }, SetOptions(merge: true));
-
+    if (uid.isEmpty) {
       if (mounted) {
+        setState(() => _isSaving = false);
+        AppNotifications.showError(context, 'تعذر تحديد المستخدم لحفظ الصلاحيات');
+      }
+      return;
+    }
+
+    try {
+      final permissionsMap = Map<String, dynamic>.from(_currentPermissions);
+      final payload = <String, dynamic>{
+        'uid': uid,
+        'permissions': permissionsMap,
+        ...permissionsMap,
+      };
+
+      final success = await ApiService().updateUser(payload);
+      if (!mounted) return;
+
+      if (success) {
+        widget.user['permissions'] = permissionsMap;
+        for (final entry in permissionsMap.entries) {
+          widget.user[entry.key] = entry.value;
+        }
+
+        if (widget.onSaved != null) {
+          widget.onSaved!();
+        }
+
         Navigator.pop(context);
         AppNotifications.showSuccess(
           context,
           'تم تحديث صلاحيات ${widget.user['displayName'] ?? ''} بنجاح',
         );
+      } else {
+        AppNotifications.showError(context, 'فشل حفظ الصلاحيات: تحديث المستخدم لم ينجح');
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
         AppNotifications.showError(context, 'فشل حفظ الصلاحيات: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
       }
     }
   }
