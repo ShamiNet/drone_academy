@@ -1,6 +1,5 @@
-import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 class DebugConnectionScreen extends StatefulWidget {
   const DebugConnectionScreen({super.key});
@@ -14,13 +13,12 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
   String _logs = "";
   bool _isLoading = false;
 
-  // رابط سيرفرك
-  final String baseUrl = 'http://72.60.80.201:3000/api';
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   void _log(String message) {
-    print("DEBUG_TEST: $message"); // يطبع في الكونسول
+    print("DEBUG_TEST: $message");
     setState(() {
-      _logs += "$message\n\n"; // يطبع على الشاشة
+      _logs += "$message\n\n";
     });
   }
 
@@ -28,34 +26,18 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
     setState(() {
       _isLoading = true;
       _logs = "";
-      _status = "جاري الاتصال...";
+      _status = "جاري الاتصال بـ Firestore...";
     });
 
     try {
-      _log("1. محاولة الاتصال بـ: $baseUrl/users");
-
-      final response = await http
-          .get(Uri.parse('$baseUrl/users'))
-          .timeout(const Duration(seconds: 10));
-
-      _log("2. تم استلام الرد. كود الحالة: ${response.statusCode}");
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        _log("3. نجاح! البيانات المستلمة (أول عنصر):");
-        if (data is List && data.isNotEmpty) {
-          _log(data[0].toString());
-        } else {
-          _log("القائمة فارغة، لكن الاتصال سليم.");
-        }
-        setState(() => _status = "✅ الاتصال ناجح بالسيرفر!");
-      } else {
-        _log("3. فشل. السيرفر رد بخطأ: ${response.body}");
-        setState(() => _status = "❌ السيرفر رد بخطأ ${response.statusCode}");
-      }
+      _log('1. محاولة الاتصال بـ Firestore (collection: users)');
+      final snapshot = await _firestore.collection('users').limit(1).get();
+      _log('2. تم استلام الرد. عدد المستندات: ${snapshot.docs.length}');
+      _log('3. نجاح!البيانات تأتي من Firestore مباشرة.');
+      setState(() => _status = '✅ الاتصال ناجح بـ Firestore!');
     } catch (e) {
-      _log("3. حدث استثناء (Exception): $e");
-      setState(() => _status = "❌ فشل الاتصال تماماً");
+      _log('3. حدث استثناء (Exception): $e');
+      setState(() => _status = '❌ فشل الاتصال بـ Firestore');
     } finally {
       setState(() => _isLoading = false);
     }
@@ -64,7 +46,7 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("فحص اتصال السيرفر")),
+      appBar: AppBar(title: const Text("فحص اتصال Firestore")),
       body: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Column(
@@ -83,7 +65,7 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
               onPressed: _isLoading ? null : _testConnection,
               icon: _isLoading
                   ? const CircularProgressIndicator(color: Colors.white)
-                  : const Icon(Icons.network_check),
+                  : const Icon(Icons.cloud_done),
               label: const Text("افحص الاتصال الآن"),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.all(15),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 
 class AdminProgressAccessScreen extends StatefulWidget {
   const AdminProgressAccessScreen({super.key});
@@ -57,15 +58,11 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
     }
   }
 
-  Future<void> _toggleCompetitions(String uid, bool currentValue) async {
-    try {
-      await ApiService().toggleCompetitionsAccess(uid, !currentValue);
-      _loadTrainees();
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('خطأ مسابقات: $e')));
-    }
+  bool _hasPermission(Map<String, dynamic> user, String permissionKey) {
+    return AppPermissions.hasForUser(
+      Map<String, dynamic>.from(user),
+      permissionKey,
+    );
   }
 
   @override
@@ -89,10 +86,14 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
               itemBuilder: (context, index) {
                 final t = _trainees[index];
                 final uid = t['id'] ?? t['uid'];
-                bool canViewProg = t['canViewProgress'] == true;
-                bool canViewComp = t['canViewCompetitions'] == true;
-                bool canViewQuizzes =
-                    t['canViewQuizzes'] == true; // قراءة الحالة الجديدة
+                final bool canViewProg = _hasPermission(
+                  t,
+                  AppPermissions.viewProgress,
+                );
+                final bool canViewQuizzes = _hasPermission(
+                  t,
+                  AppPermissions.viewQuizzes,
+                );
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 16),

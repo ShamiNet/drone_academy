@@ -5,6 +5,7 @@ import 'package:drone_academy/services/offline_evaluation_sync_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:drone_academy/widgets/language_selector.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:drone_academy/services/app_data_exporter.dart';
 
 class AppSettingsScreen extends StatefulWidget {
   final Function(Locale) setLocale;
@@ -44,7 +45,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     await OfflineEvaluationSyncService().syncPendingEvaluations();
     if (mounted) {
       setState(() => _isSyncing = false);
-      AppNotifications.showSuccess(context, 'تمت مزامنة البيانات والتقييمات المحلية بنجاح');
+      AppNotifications.showSuccess(
+        context,
+        'تمت مزامنة البيانات والتقييمات المحلية بنجاح',
+      );
     }
   }
 
@@ -52,7 +56,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   Widget build(BuildContext context) {
     final user = ApiService.currentUser ?? {};
     final String role = (user['role'] ?? 'trainee').toString().toLowerCase();
-    final String displayName = user['displayName'] ?? user['email'] ?? 'مشغل جوي';
+    final String displayName =
+        user['displayName'] ?? user['email'] ?? 'مشغل جوي';
     final String affiliation = user['affiliation'] ?? 'غير محدد';
     final bool isOwner = role == 'owner';
     final bool isAdmin = role == 'admin' || isOwner;
@@ -65,7 +70,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         centerTitle: true,
         title: const Text(
           'الإعدادات والضبط',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            color: Colors.white,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -82,7 +91,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.3)),
+                  border: Border.all(
+                    color: const Color(0xFF38BDF8).withOpacity(0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -92,8 +103,12 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       child: Icon(
                         isOwner
                             ? Icons.shield_rounded
-                            : (isAdmin ? Icons.military_tech_rounded : Icons.person_rounded),
-                        color: isOwner ? const Color(0xFFFF9800) : const Color(0xFF38BDF8),
+                            : (isAdmin
+                                  ? Icons.military_tech_rounded
+                                  : Icons.person_rounded),
+                        color: isOwner
+                            ? const Color(0xFFFF9800)
+                            : const Color(0xFF38BDF8),
                         size: 30,
                       ),
                     ),
@@ -111,10 +126,43 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
+                          ListTile(
+                            leading: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withOpacity(0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.cloud_download_rounded,
+                                color: Colors.orange,
+                              ),
+                            ),
+                            title: const Text(
+                              'سحب نسخة احتياطية شاملة',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: const Text(
+                              'تصدير جميع بيانات السيرفر والمستخدمين إلى ملف JSON في الهاتف',
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                            onTap: () =>
+                                AppDataExporter.exportAllApiData(context),
+                          ),
+                          const SizedBox(height: 4),
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: isOwner
                                       ? Colors.amber.withOpacity(0.2)
@@ -124,7 +172,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                 child: Text(
                                   role.toUpperCase(),
                                   style: TextStyle(
-                                    color: isOwner ? Colors.amber : Colors.lightBlueAccent,
+                                    color: isOwner
+                                        ? Colors.amber
+                                        : Colors.lightBlueAccent,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -133,7 +183,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                               const SizedBox(width: 8),
                               Text(
                                 'اللواء: $affiliation',
-                                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
@@ -152,7 +205,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 duration: const Duration(milliseconds: 450),
                 child: _buildSpecialAccessCard(
                   title: 'مركز السيطرة العليا (Owner Hub)',
-                  desc: 'لوحة القيادة المركزية، التحكم البرمجي، الحظر، والذكاء الاصطناعي',
+                  desc:
+                      'لوحة القيادة المركزية، التحكم البرمجي، الحظر، والذكاء الاصطناعي',
                   icon: Icons.shield_rounded,
                   color: const Color(0xFFFF9800),
                   onTap: () => Navigator.pushNamed(context, '/owner_hub'),
@@ -166,7 +220,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 duration: const Duration(milliseconds: 500),
                 child: _buildSpecialAccessCard(
                   title: 'غرفة العمليات الإدارية (Admin Hub)',
-                  desc: 'إدارة الجدول اليومي، بنك الاختبارات، الواجبات، ومراجعة النتائج',
+                  desc:
+                      'إدارة الجدول اليومي، بنك الاختبارات، الواجبات، ومراجعة النتائج',
                   icon: Icons.military_tech_rounded,
                   color: const Color(0xFF38BDF8),
                   onTap: () => Navigator.pushNamed(context, '/admin_hub'),
@@ -176,7 +231,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             ],
 
             // إعدادات المظهر واللغة
-            _buildSectionHeader('🌐 اللغة والتخصيص', 'اختيار لغة الواجهة ومظهر التطبيق العام'),
+            _buildSectionHeader(
+              '🌐 اللغة والتخصيص',
+              'اختيار لغة الواجهة ومظهر التطبيق العام',
+            ),
             FadeInUp(
               duration: const Duration(milliseconds: 550),
               child: Container(
@@ -204,7 +262,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                           value: true,
                           activeColor: const Color(0xFFFF9800),
                           onChanged: (v) {
-                            widget.setThemeMode(v ? ThemeMode.dark : ThemeMode.light);
+                            widget.setThemeMode(
+                              v ? ThemeMode.dark : ThemeMode.light,
+                            );
                           },
                         ),
                       ],
@@ -216,7 +276,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             const SizedBox(height: 20),
 
             // إدارة المزامنة والعمل دون اتصال
-            _buildSectionHeader('💾 المزامنة والبيانات المحلية', 'إدارة طابور البيانات المخزنة أوفلاين في الميدان'),
+            _buildSectionHeader(
+              '💾 المزامنة والبيانات المحلية',
+              'إدارة طابور البيانات المخزنة أوفلاين في الميدان',
+            ),
             FadeInUp(
               duration: const Duration(milliseconds: 600),
               child: Container(
@@ -227,11 +290,22 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   border: Border.all(color: Colors.white.withOpacity(0.06)),
                 ),
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  leading: const Icon(Icons.sync_rounded, color: Colors.greenAccent, size: 24),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  leading: const Icon(
+                    Icons.sync_rounded,
+                    color: Colors.greenAccent,
+                    size: 24,
+                  ),
                   title: const Text(
                     'مزامنة التقييمات المعلقة الآن',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                   subtitle: const Text(
                     'رفع كافة السجلات المخزنة أثناء انقطاع التغطية في الميدان',
@@ -241,9 +315,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.greenAccent),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.greenAccent,
+                          ),
                         )
-                      : const Icon(Icons.cloud_upload_rounded, color: Colors.white54, size: 20),
+                      : const Icon(
+                          Icons.cloud_upload_rounded,
+                          color: Colors.white54,
+                          size: 20,
+                        ),
                   onTap: _isSyncing ? null : _handleManualSync,
                 ),
               ),
@@ -251,7 +332,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             const SizedBox(height: 20),
 
             // معلومات المنظومة والخروج
-            _buildSectionHeader('ℹ️ المنظومة والأمان', 'معلومات الإصدار وتسجيل الخروج الآمن'),
+            _buildSectionHeader(
+              'ℹ️ المنظومة والأمان',
+              'معلومات الإصدار وتسجيل الخروج الآمن',
+            ),
             FadeInUp(
               duration: const Duration(milliseconds: 650),
               child: Column(
@@ -264,12 +348,25 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       border: Border.all(color: Colors.white.withOpacity(0.06)),
                     ),
                     child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      leading: const Icon(Icons.info_outline_rounded, color: Colors.white70, size: 22),
-                      title: const Text('إصدار التطبيق', style: TextStyle(color: Colors.white, fontSize: 14)),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      leading: const Icon(
+                        Icons.info_outline_rounded,
+                        color: Colors.white70,
+                        size: 22,
+                      ),
+                      title: const Text(
+                        'إصدار التطبيق',
+                        style: TextStyle(color: Colors.white, fontSize: 14),
+                      ),
                       trailing: Text(
                         'v$_version',
-                        style: const TextStyle(color: Color(0xFFFF9800), fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Color(0xFFFF9800),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -277,19 +374,36 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E2230),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+                      border: Border.all(
+                        color: Colors.redAccent.withOpacity(0.3),
+                      ),
                     ),
                     child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      leading: const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 22),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      leading: const Icon(
+                        Icons.logout_rounded,
+                        color: Colors.redAccent,
+                        size: 22,
+                      ),
                       title: const Text(
                         'تسجيل الخروج من الحساب',
-                        style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(
+                          color: Colors.redAccent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                       onTap: () async {
                         await ApiService().logout();
                         if (context.mounted) {
-                          Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+                          Navigator.pushNamedAndRemoveUntil(
+                            context,
+                            '/',
+                            (route) => false,
+                          );
                         }
                       },
                     ),
@@ -360,13 +474,21 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         ),
         title: Text(
           title,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             desc,
-            style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 11,
+              height: 1.3,
+            ),
           ),
         ),
         trailing: Icon(Icons.arrow_forward_ios_rounded, color: color, size: 16),

@@ -1,8 +1,7 @@
 // lib/services/app_update_service.dart
 
 import 'dart:io';
-import 'package:dio/dio.dart';
-import 'package:drone_academy/services/api_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -14,42 +13,31 @@ class AppUpdateService {
     bool silent = true,
   }) async {
     try {
-      final dio = Dio();
-      final baseUrl = ApiService().baseUrl;
-
-      // 1. جلب رقم الإصدار الفعلي المثبت على الجهاز
       final packageInfo = await PackageInfo.fromPlatform();
       final String currentVersion = packageInfo.version;
 
-      // 2. إرسال الطلب للمسار الرسمي المعتمد في السيرفر POST /check_version
-      final response = await dio.post(
-        '$baseUrl/check_version',
-        data: {'currentVersion': currentVersion},
-        options: Options(headers: {'Content-Type': 'application/json'}),
-      );
+      final configDoc =
+          await FirebaseFirestore.instance.collection('app_status').doc('config').get();
+      if (!configDoc.exists) {
+        if (!silent && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('لا توجد إعدادات تحديث مُعرّفة حاليًا.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
 
-      if (response.statusCode != 200 || response.data == null) return;
-
-      final data = Map<String, dynamic>.from(response.data);
-      if (data['success'] != true) return;
-
-      // 3. قراءة الحقول بحسب هيكلة السيرفر في assets_system.js
-      final String latestVersion = (data['latestVersion'] ?? currentVersion)
-          .toString();
+      final data = configDoc.data() ?? {};
+      final String latestVersion = (data['latestVersion'] ?? currentVersion).toString();
+      final String apkUrl = (data['updateUrl'] ?? '').toString();
+      final bool forceUpdate = data['updateRequired'] == true;
       final bool hasNewVersion =
           data['hasNewVersion'] == true ||
           _isVersionGreater(latestVersion, currentVersion);
-      final bool forceUpdate =
-          data['updateRequired'] == true || data['isOutdated'] == true;
 
-      // استخراج رابط التحديث من appConfig.updateUrl مع Fallback
-      final appConfig = data['appConfig'] is Map
-          ? Map<String, dynamic>.from(data['appConfig'])
-          : {};
-      final String apkUrl = (appConfig['updateUrl'] ?? data['apkUrl'] ?? '')
-          .toString();
-
-      // تجميع ملاحظات الإصدار من releaseLog و updateMessage
       String notes =
           data['updateMessage'] ?? 'تحسينات جديدة وتحديثات أمنية للنظام.';
       if (data['releaseLog'] is Map) {
@@ -81,7 +69,7 @@ class AppUpdateService {
       if (!silent && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تعذر التحقق من التحديثات، تحقق من الاتصال.'),
+            content: Text('تعذر التحقق من التحديثات.'),
             backgroundColor: Colors.redAccent,
           ),
         );
@@ -239,52 +227,36 @@ class AppUpdateService {
                           )
                         : const Icon(Icons.download_rounded),
                     label: Text(
-                      isDownloading ? 'جاري التحميل...' : 'تحديث وتثبيت الآن',
+                      apkUrl.isNotEmpty && !isDownloading
+                          ? 'تحديث وتثبيت الآن'
+                          : 'تم التحديث محلياً',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     onPressed: isDownloading
                         ? null
                         : () async {
+                            if (apkUrl.isEmpty) {
+                              Navigator.pop(ctx);
+                              return;
+                            }
+
                             setDialogState(() {
                               isDownloading = true;
-                              statusText = 'جاري تنزيل الحزمة...';
+                              statusText = 'جارٍ تجهيز رابط التحديث...';
                             });
 
                             try {
-                              final dir =
-                                  await getExternalStorageDirectory() ??
-                                  await getApplicationDocumentsDirectory();
-                              final savePath =
-                                  '${dir.path}/drone_academy_update.apk';
-
-                              final dio = Dio();
-                              await dio.download(
-                                apkUrl,
-                                savePath,
-                                onReceiveProgress: (received, total) {
-                                  if (total != -1) {
-                                    setDialogState(() {
-                                      progress = received / total;
-                                    });
-                                  }
-                                },
-                              );
-
+                              await OpenFilex.open(apkUrl);
                               setDialogState(() {
-                                statusText =
-                                    'اكتمل التحميل، جاري فتح المثبت...';
+                                isDownloading = false;
+                                statusText = 'تم فتح رابط التحديث في المتصفح.';
                               });
-
-                              final file = File(savePath);
-                              if (await file.exists()) {
-                                await OpenFilex.open(savePath);
-                              }
                             } catch (e) {
                               setDialogState(() {
                                 isDownloading = false;
-                                statusText = 'فشل التحميل!';
+                                statusText = 'تمت الإشارة إلى رابط التحديث، ولكن فتحه فشل.';
                               });
-                              debugPrint("Download error: $e");
+                              debugPrint("Update URL open error: $e");
                             }
                           },
                   ),

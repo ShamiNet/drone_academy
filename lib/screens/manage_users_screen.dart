@@ -6,9 +6,11 @@ import 'package:drone_academy/screens/add_user_screen.dart';
 import 'package:drone_academy/screens/trainee_profile_screen.dart';
 import 'package:drone_academy/screens/user_details_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:drone_academy/widgets/trainee_report_wizard.dart';
+import 'package:drone_academy/widgets/user_permissions_manager_dialog.dart';
 import 'package:flutter/material.dart';
 
 class ManageUsersScreen extends StatefulWidget {
@@ -678,7 +680,9 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                             final String unitType = user['unitType'] ?? '';
 
                             final Color cardBackground = unitType.isNotEmpty
-                                ? _getUnitColor(unitType).withValues(alpha: 0.15)
+                                ? _getUnitColor(
+                                    unitType,
+                                  ).withValues(alpha: 0.15)
                                 : _cardColor;
 
                             final Color borderColor = unitType.isNotEmpty
@@ -778,7 +782,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                         fontSize: 12,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 6),
                                     Wrap(
                                       spacing: 6.0,
                                       runSpacing: 4.0,
@@ -879,37 +883,102 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                     ),
                                   ],
                                 ),
-                                trailing: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: roleColor.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: roleColor.withValues(alpha: 0.5),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        _getRoleIcon(role),
-                                        color: roleColor,
-                                        size: 14,
+                                // 🎯 هنا التنسيق الجديد: الرتبة بالأعلى وتحتها زر الصلاحيات تماماً
+                                trailing: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    // 1. شارة الرتبة (مدير / متدرب / مدرب)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _getRoleLabel(role, l10n),
-                                        style: TextStyle(
-                                          color: roleColor,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
+                                      decoration: BoxDecoration(
+                                        color: roleColor.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: roleColor.withValues(
+                                            alpha: 0.4,
+                                          ),
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            _getRoleIcon(role),
+                                            color: roleColor,
+                                            size: 12,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            _getRoleLabel(role, l10n),
+                                            style: TextStyle(
+                                              color: roleColor,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 6),
+
+                                    // 2. زر الصلاحيات أسفل شارة الرتبة مباشرة
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(6),
+                                      onTap: () {
+                                        UserPermissionsManagerDialog.show(
+                                          context,
+                                          user,
+                                        );
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(
+                                            0xFFFF9800,
+                                          ).withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(
+                                              0xFFFF9800,
+                                            ).withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons
+                                                  .admin_panel_settings_rounded,
+                                              color: Color(0xFFFF9800),
+                                              size: 12,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'الصلاحيات',
+                                              style: TextStyle(
+                                                color: Color(0xFFFF9800),
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 onTap: () => _navigateToUserProfile(user),
                                 onLongPress: () =>
@@ -1063,7 +1132,12 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
     if (currentLevel < 1 || currentLevel > 3) {
       currentLevel = 1;
     }
-    bool currentHasInventoryAccess = user['hasInventoryAccess'] ?? false;
+    final permissions = user['permissions'] is Map
+        ? Map<String, dynamic>.from(user['permissions'] as Map)
+        : <String, dynamic>{};
+    bool currentHasInventoryAccess =
+        permissions[AppPermissions.viewInventory] == true ||
+        user[AppPermissions.viewInventory] == true;
 
     final userId = user['id'] ?? user['uid'];
 
@@ -1327,6 +1401,11 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
+                    final updatedPermissions =
+                        Map<String, dynamic>.from(permissions);
+                    updatedPermissions[AppPermissions.viewInventory] =
+                        currentHasInventoryAccess;
+
                     final success = await _apiService.updateUser({
                       'uid': userId,
                       'role': currentRole,
@@ -1335,7 +1414,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                       'division': currentDivision ?? '',
                       'affiliation': affiliationFromDivision(currentDivision),
                       'level': currentLevel,
-                      'hasInventoryAccess': currentHasInventoryAccess,
+                      'permissions': updatedPermissions,
                     });
                     if (mounted) {
                       if (success) {

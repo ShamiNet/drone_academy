@@ -1,14 +1,10 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-
-import 'package:drone_academy/services/offline_outbox_service.dart';
 
 // تصدير الأساس والـ Mixins لضمان عمل كافة الشاشات دون كسر
 export 'package:drone_academy/services/api/api_client_base.dart';
@@ -19,6 +15,8 @@ import 'package:drone_academy/services/api/trainings_api_mixin.dart';
 import 'package:drone_academy/services/api/tasks_competitions_api_mixin.dart';
 import 'package:drone_academy/services/api/equipment_inventory_api_mixin.dart';
 import 'package:drone_academy/services/api/system_schedule_ai_api_mixin.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CachedData {
   final List<dynamic> data;
@@ -40,7 +38,7 @@ class ApiService extends ApiClientBase
   ApiService._internal();
 
   @override
-  final String baseUrl = 'http://72.60.80.201:3000/api';
+  final String baseUrl = '';
 
   final Duration pollingInterval = const Duration(seconds: 60);
   final Map<String, CachedData> _memoryCache = {};
@@ -236,15 +234,14 @@ class ApiService extends ApiClientBase
   @override
   Future<Map<String, dynamic>> testServerConnectivity() async {
     try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/ping'))
-          .timeout(const Duration(seconds: 10));
+      await _firestore.collection('users').limit(1).get();
       return {
-        'success': response.statusCode == 200,
-        'statusCode': response.statusCode,
+        'success': true,
+        'statusCode': 200,
+        'mode': 'firestore',
       };
     } catch (e) {
-      return {'success': false, 'error': e.toString()};
+      return {'success': false, 'error': e.toString(), 'mode': 'firestore'};
     }
   }
 
@@ -275,18 +272,16 @@ class ApiService extends ApiClientBase
       final user = currentUser;
       final name =
           customUserName ?? user?['displayName'] ?? user?['email'] ?? 'Unknown';
-      await http.post(
-        Uri.parse('$baseUrl/system_errors'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'error': error,
-          'stackTrace': stackTrace,
-          'userId': user?['uid'] ?? user?['id'] ?? 'Anonymous',
-          'userName': name,
-          'deviceInfo': Platform.isAndroid ? 'Android' : 'iOS',
-          'timestamp': DateTime.now().toIso8601String(),
-        }),
-      );
+
+      await FirebaseFirestore.instance.collection('system_errors').add({
+        'error': error,
+        'stackTrace': stackTrace,
+        'userId': user?['uid'] ?? user?['id'] ?? 'Anonymous',
+        'userName': name,
+        'deviceInfo': Platform.isAndroid ? 'Android' : 'iOS',
+        'timestamp': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
     } catch (_) {}
   }
 
@@ -342,6 +337,7 @@ class ApiService extends ApiClientBase
   // مصادقة المستخدمين وحظر الأجهزة
   // ===========================================================================
   @override
+  @override
   Future<Map<String, dynamic>> login(String email, String password) async {
     final deviceId = await _getDeviceId();
     String? fcmToken;
@@ -350,37 +346,77 @@ class ApiService extends ApiClientBase
     } catch (_) {}
 
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/login'),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({
-              'email': email.trim(),
-              'password': password,
-              'deviceId': deviceId,
-              'fcmToken': fcmToken,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+      // 1. تسجيل الدخول عبر Firebase Auth
+      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
 
-      final data = json.decode(response.body);
-      if (response.statusCode == 200) {
-        final uid = data['uid'] ?? data['id'] ?? '';
-        data['uid'] = uid;
-        data['id'] = uid;
-        currentUser = data;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_userKey, json.encode(data));
-        return {'success': true};
+      final uid = credential.user?.uid;
+      if (uid == null) {
+        return {'success': false, 'error': 'تعذر العثور على معرّف الحساب'};
       }
-      return {
-        'success': false,
-        'error': data['error'] ?? 'Login failed',
-        'reason': data['reason'],
+
+      // 2. جلب الملف التعريفي للمستخدم من مجموعة users في Firestore
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+
+      if (!userDoc.exists) {
+        return {
+          'success': false,
+          'error': 'بيانات المستخدم غير موجودة في قاعدة البيانات',
+        };
+      }
+
+      final data = Map<String, dynamic>.from(userDoc.data()!);
+      data['uid'] = uid;
+      data['id'] = uid;
+
+      // 3. التحقق من حالة الحظر
+      if (data['isBlocked'] == true) {
+        await FirebaseAuth.instance.signOut();
+        return {
+          'success': false,
+          'error': 'تم حظر حسابك من قبل الإدارة',
+          'reason': 'blocked',
+        };
+      }
+
+      // 4. تحديث معرّف الجهاز وتوكن الإشعارات ووقت آخر دخول في Firestore
+      final updates = <String, dynamic>{
+        if (deviceId != null) 'lastDeviceId': deviceId,
+        if (fcmToken != null) 'fcmToken': fcmToken,
+        'lastLoginAt': DateTime.now().toIso8601String(),
       };
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .update(updates);
+      data.addAll(updates);
+
+      // 5. حفظ بيانات الجلسة الحالية محلياً
+      currentUser = data;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_userKey, json.encode(data));
+
+      return {'success': true};
+    } on FirebaseAuthException catch (e) {
+      String message = 'فشل تسجيل الدخول';
+      if (e.code == 'user-not-found') {
+        message = 'الحساب غير مسجل في النظام';
+      } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        message = 'كلمة المرور غير صحيحة';
+      } else if (e.code == 'invalid-email') {
+        message = 'البريد الإلكتروني غير صالح';
+      } else if (e.code == 'user-disabled') {
+        message = 'تم تعطيل هذا الحساب';
+      }
+      return {'success': false, 'error': message};
     } catch (e) {
-      _logError("LOGIN_EX", e.toString(), tempUserName: email);
-      return {'success': false, 'error': 'Connection error'};
+      _logError("FIREBASE_LOGIN_EX", e.toString(), tempUserName: email);
+      return {'success': false, 'error': 'حدث خطأ أثناء الاتصال: $e'};
     }
   }
 
@@ -399,28 +435,35 @@ class ApiService extends ApiClientBase
     } catch (_) {}
 
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/signup'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'email': email.trim(),
-          'password': password,
-          'displayName': displayName.trim(),
-          'role': role,
-          'affiliation': affiliation,
-          'deviceId': deviceId,
-          'fcmToken': fcmToken,
-        }),
+      final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
       );
-      final data = json.decode(response.body);
-      if (response.statusCode == 200 && data['success'] == true) {
-        return await login(email, password);
+
+      final uid = userCredential.user?.uid;
+      if (uid == null) {
+        return {'success': false, 'error': 'فشل إنشاء الحساب'};
       }
-      return {
-        'success': false,
-        'error': data['error'] ?? 'Signup failed',
-        'reason': data['reason'],
+
+      final createdUserData = {
+        'uid': uid,
+        'email': email.trim(),
+        'displayName': displayName.trim(),
+        'role': role,
+        'affiliation': affiliation,
+        'photoUrl': '',
+        'fcmToken': fcmToken ?? '',
+        'deviceId': deviceId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'permissions': {
+          'canViewProgress': true,
+          'canViewCompetitions': true,
+          'canViewQuizzes': false,
+        },
       };
+
+      await _firestore.collection('users').doc(uid).set(createdUserData, SetOptions(merge: true));
+      return await login(email, password);
     } catch (e) {
       _logError("SIGNUP_EX", e.toString());
       return {'success': false, 'error': 'Connection error'};
@@ -475,28 +518,29 @@ class ApiService extends ApiClientBase
     try {
       final deviceId = await _getDeviceId();
       if (deviceId == null) return {'isBanned': false};
-      final res = await http.post(
-        Uri.parse('$baseUrl/check_device_ban'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'deviceId': deviceId}),
-      );
-      if (res.statusCode == 200) return json.decode(res.body);
-    } catch (_) {}
-    return {'isBanned': false};
+
+      final doc = await _firestore.collection('blocked_devices').doc(deviceId).get();
+      if (!doc.exists) return {'isBanned': false};
+
+      final data = doc.data() ?? {};
+      return {
+        'isBanned': true,
+        'reason': data['reason'] ?? 'Violating rules',
+      };
+    } catch (_) {
+      return {'isBanned': false};
+    }
   }
 
   Future<bool> banDevice(String deviceId, String reason) async {
     try {
-      final res = await http.post(
-        Uri.parse('$baseUrl/ban_device'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'deviceId': deviceId,
-          'reason': reason,
-          'bannedBy': currentUser?['uid'],
-        }),
-      );
-      return res.statusCode == 200;
+      await _firestore.collection('blocked_devices').doc(deviceId).set({
+        'deviceId': deviceId,
+        'reason': reason,
+        'bannedAt': FieldValue.serverTimestamp(),
+        'bannedBy': currentUser?['uid'] ?? 'system',
+      }, SetOptions(merge: true));
+      return true;
     } catch (_) {
       return false;
     }
@@ -504,12 +548,8 @@ class ApiService extends ApiClientBase
 
   Future<bool> unbanDevice(String deviceId) async {
     try {
-      final res = await http.post(
-        Uri.parse('$baseUrl/unban_device'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'deviceId': deviceId}),
-      );
-      return res.statusCode == 200;
+      await _firestore.collection('blocked_devices').doc(deviceId).delete();
+      return true;
     } catch (_) {
       return false;
     }
@@ -518,14 +558,20 @@ class ApiService extends ApiClientBase
   // ===========================================================================
   // الإشعارات والصلاحيات والاختبارات
   // ===========================================================================
+  // ===========================================================================
+  // الإشعارات والصلاحيات والاختبارات المباشرة عبر Firestore
+  // ===========================================================================
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
   Future<bool> sendBroadcastNotification(String title, String body) async {
     try {
-      final res = await http.post(
-        Uri.parse('$baseUrl/notifications/broadcast'),
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({'title': title, 'body': body}),
-      );
-      return res.statusCode == 200;
+      await _firestore.collection('notifications').add({
+        'title': title,
+        'body': body,
+        'targetType': 'all',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return true;
     } catch (_) {
       return false;
     }
@@ -541,22 +587,20 @@ class ApiService extends ApiClientBase
     String actionRoute = '/notifications',
   }) async {
     try {
-      final res = await http.post(
-        Uri.parse('$baseUrl/notifications/custom-send'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'title': title,
-          'body': body,
-          'targetType': targetType,
-          'targetValue': targetValue,
-          'priority': priority,
-          'categoryType': categoryType,
-          'actionRoute': actionRoute,
-        }),
-      );
-      if (res.statusCode == 200) return json.decode(res.body);
-    } catch (_) {}
-    return {'success': false};
+      await _firestore.collection('notifications').add({
+        'title': title,
+        'body': body,
+        'targetType': targetType,
+        'targetValue': targetValue,
+        'priority': priority,
+        'categoryType': categoryType,
+        'actionRoute': actionRoute,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return {'success': true};
+    } catch (_) {
+      return {'success': false};
+    }
   }
 
   Future<Map<String, dynamic>> updateBulkPermissions({
@@ -565,54 +609,55 @@ class ApiService extends ApiClientBase
     required bool includeAdmins,
     required Map<String, bool> permissions,
   }) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/admin/permissions/bulk'),
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "targetType": targetType,
-        "targetValue": targetValue,
-        "includeAdmins": includeAdmins,
-        "permissions": permissions,
-      }),
-    );
-    if (response.statusCode == 200) return jsonDecode(response.body);
-    throw Exception('فشل تحديث الصلاحيات');
+    try {
+      Query query = _firestore.collection('users');
+      if (targetType == 'role' && targetValue != null) {
+        query = query.where('role', isEqualTo: targetValue);
+      } else if (targetType == 'affiliation' && targetValue != null) {
+        query = query.where('affiliation', isEqualTo: targetValue);
+      }
+
+      final snapshot = await query.get();
+      final batch = _firestore.batch();
+
+      for (var doc in snapshot.docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        if (!includeAdmins &&
+            (data['role'] == 'admin' || data['role'] == 'owner')) {
+          continue;
+        }
+        batch.update(doc.reference, {'permissions': permissions});
+      }
+
+      await batch.commit();
+      await invalidateCacheKey('CACHE_USERS');
+      return {'success': true, 'updatedCount': snapshot.docs.length};
+    } catch (e) {
+      throw Exception('فشل تحديث الصلاحيات: $e');
+    }
   }
 
   Future<void> submitEvaluation(Map<String, dynamic> evaluationData) async {
     final payload = Map<String, dynamic>.from(evaluationData);
     payload['clientMutationId'] ??= createClientMutationId('evaluation');
-    final connectivityResult = await Connectivity().checkConnectivity();
-    final bool hasInternet =
-        !connectivityResult.contains(ConnectivityResult.none) &&
-        connectivityResult.isNotEmpty;
-
-    if (hasInternet) {
-      try {
-        final res = await http
-            .post(
-              Uri.parse('$baseUrl/results'),
-              body: jsonEncode(payload),
-              headers: {"Content-Type": "application/json"},
-            )
-            .timeout(const Duration(seconds: 10));
-        if (res.statusCode == 200) return;
-      } catch (_) {}
-    }
-
-    await OfflineOutboxService.instance.enqueue(
-      type: OfflineMutationType.addResult,
-      payload: payload,
-    );
+    await addResult(payload);
   }
 
   Future<List<dynamic>> fetchQuizzes({int? level}) async {
-    final url = level != null
-        ? '$baseUrl/quizzes?level=$level'
-        : '$baseUrl/quizzes';
-    final res = await http.get(Uri.parse(url));
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل جلب الاختبارات');
+    try {
+      Query query = _firestore.collection('quizzes');
+      if (level != null) {
+        query = query.where('level', isEqualTo: level);
+      }
+      final snapshot = await query.get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data() as Map);
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    } catch (e) {
+      throw Exception('فشل جلب الاختبارات: $e');
+    }
   }
 
   Future<Map<String, dynamic>> addQuiz({
@@ -622,80 +667,110 @@ class ApiService extends ApiClientBase
     required String type,
     required List<Map<String, dynamic>> questions,
   }) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/quizzes'),
-      headers: {'Content-Type': 'application/json'},
-      body: json.encode({
+    try {
+      final docRef = await _firestore.collection('quizzes').add({
         'title': title,
         'description': description,
         'level': level,
         'type': type,
         'questions': questions,
-        'requester': currentUser,
-      }),
-    );
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل إضافة الاختبار');
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return {'success': true, 'id': docRef.id};
+    } catch (e) {
+      throw Exception('فشل إضافة الاختبار: $e');
+    }
   }
 
   Future<void> deleteQuiz(String quizId) async {
-    final res = await http.delete(Uri.parse('$baseUrl/quizzes/$quizId'));
-    if (res.statusCode != 200) throw Exception('فشل حذف الاختبار');
+    try {
+      await _firestore.collection('quizzes').doc(quizId).delete();
+    } catch (e) {
+      throw Exception('فشل حذف الاختبار: $e');
+    }
   }
 
   Future<void> updateQuiz(String quizId, Map<String, dynamic> data) async {
-    final res = await http.put(
-      Uri.parse('$baseUrl/quizzes/$quizId'),
-      headers: {"Content-Type": "application/json"},
-      body: json.encode(data),
-    );
-    if (res.statusCode != 200) throw Exception('فشل تحديث الاختبار');
+    try {
+      await _firestore
+          .collection('quizzes')
+          .doc(quizId)
+          .set(data, SetOptions(merge: true));
+    } catch (e) {
+      throw Exception('فشل تحديث الاختبار: $e');
+    }
+  }
+
+  Future<void> _setPermissionFlag(
+    String uid,
+    String permissionKey,
+    bool value,
+  ) async {
+    final ref = _firestore.collection('users').doc(uid);
+    final doc = await ref.get();
+    final Map<String, dynamic> userData = {
+      if (doc.data() != null) ...doc.data()!,
+    };
+    final Map<String, dynamic> permissions = userData['permissions'] is Map
+        ? Map<String, dynamic>.from(userData['permissions'] as Map)
+        : <String, dynamic>{};
+
+    permissions[permissionKey] = value;
+    userData['permissions'] = permissions;
+    userData[permissionKey] = value;
+
+    await ref.set(userData, SetOptions(merge: true));
+    await invalidateCacheKey('CACHE_USERS');
   }
 
   Future<void> toggleProgressAccess(String uid, bool canView) async {
-    await http.post(
-      Uri.parse('$baseUrl/users/toggle-progress-access'),
-      headers: {"Content-Type": "application/json"},
-      body: json.encode({'uid': uid, 'canView': canView}),
-    );
+    await _setPermissionFlag(uid, 'canViewProgress', canView);
   }
 
   Future<void> toggleCompetitionsAccess(String uid, bool canView) async {
-    await http.post(
-      Uri.parse('$baseUrl/users/toggle-competitions-access'),
-      headers: {"Content-Type": "application/json"},
-      body: json.encode({'uid': uid, 'canView': canView}),
-    );
+    await _setPermissionFlag(uid, 'canViewCompetitions', canView);
   }
 
   Future<List<dynamic>> fetchAllTrainees() async {
-    final res = await http.get(buildUri('/users', {'role': 'trainee'}));
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل جلب قائمة المتدربين');
+    try {
+      final snapshot = await _firestore
+          .collection('users')
+          .where('role', isEqualTo: 'trainee')
+          .get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        data['uid'] = doc.id;
+        return data;
+      }).toList();
+    } catch (e) {
+      throw Exception('فشل جلب قائمة المتدربين: $e');
+    }
   }
 
   Future<bool> resetLeaderboard() async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/admin/leaderboard/reset'),
-      headers: {"Content-Type": "application/json"},
-    );
-    return res.statusCode == 200;
+    try {
+      final snapshot = await _firestore.collection('quiz_results').get();
+      final batch = _firestore.batch();
+      for (var doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> toggleAdvancedAccess(String uid, bool hasAccess) async {
-    await http.post(
-      Uri.parse('$baseUrl/users/toggle-advanced-access'),
-      headers: {"Content-Type": "application/json"},
-      body: json.encode({'uid': uid, 'hasAccess': hasAccess}),
-    );
+    await _firestore.collection('users').doc(uid).update({
+      'hasAdvancedAccess': hasAccess,
+    });
+    await invalidateCacheKey('CACHE_USERS');
   }
 
   Future<void> toggleQuizzesPermission(String uid, bool canView) async {
-    await http.post(
-      Uri.parse('$baseUrl/users/toggle-quizzes-permission'),
-      headers: {"Content-Type": "application/json"},
-      body: json.encode({'uid': uid, 'canView': canView}),
-    );
+    await _setPermissionFlag(uid, 'canViewQuizzes', canView);
   }
 
   Future<Map<String, dynamic>> submitQuizResults({
@@ -703,37 +778,63 @@ class ApiService extends ApiClientBase
     required String traineeUid,
     required List<dynamic> answers,
   }) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/quizzes/submit'),
-      headers: {"Content-Type": "application/json"},
-      body: json.encode({
+    try {
+      final docRef = await _firestore.collection('quiz_results').add({
         'quizId': quizId,
         'traineeUid': traineeUid,
         'answers': answers,
-      }),
-    );
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل إرسال النتيجة');
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return {'success': true, 'id': docRef.id};
+    } catch (e) {
+      throw Exception('فشل إرسال النتيجة: $e');
+    }
   }
 
   Future<List<dynamic>> fetchQuizLeaderboard() async {
-    final res = await http.get(Uri.parse('$baseUrl/quizzes/leaderboard'));
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل جلب لوحة الصدارة');
+    try {
+      final snapshot = await _firestore
+          .collection('quiz_results')
+          .orderBy('earnedScore', descending: true)
+          .limit(50)
+          .get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    } catch (e) {
+      throw Exception('فشل جلب لوحة الصدارة: $e');
+    }
   }
 
   Future<List<dynamic>> fetchTraineeQuizResults(String traineeUid) async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/quizzes/results/$traineeUid'),
-    );
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل جلب نتائج المتدرب');
+    try {
+      final snapshot = await _firestore
+          .collection('quiz_results')
+          .where('traineeUid', isEqualTo: traineeUid)
+          .get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    } catch (e) {
+      throw Exception('فشل جلب نتائج المتدرب: $e');
+    }
   }
 
   Future<List<dynamic>> fetchAllQuizResults() async {
-    final res = await http.get(Uri.parse('$baseUrl/admin/quizzes/all-results'));
-    if (res.statusCode == 200) return json.decode(res.body);
-    throw Exception('فشل جلب النتائج الشاملة');
+    try {
+      final snapshot = await _firestore.collection('quiz_results').get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    } catch (e) {
+      throw Exception('فشل جلب النتائج الشاملة: $e');
+    }
   }
 
   Future<bool> updateQuizResult(
@@ -742,29 +843,38 @@ class ApiService extends ApiClientBase
     String feedback, {
     Map<String, dynamic>? manualScores,
   }) async {
-    final res = await http.put(
-      Uri.parse('$baseUrl/admin/quizzes/update-result/$resultId'),
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
+    try {
+      await _firestore.collection('quiz_results').doc(resultId).update({
         "earnedScore": newScore,
         "feedback": feedback,
-        "manualScores": manualScores ?? {},
-      }),
-    );
-    return res.statusCode == 200;
+        if (manualScores != null) "manualScores": manualScores,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> deleteQuizResult(String resultId) async {
-    final res = await http.delete(
-      Uri.parse('$baseUrl/admin/quizzes/result/$resultId'),
-    );
-    return res.statusCode == 200;
+    try {
+      await _firestore.collection('quiz_results').doc(resultId).delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> deleteAllQuizResults() async {
-    final res = await http.delete(
-      Uri.parse('$baseUrl/admin/quizzes/all-results'),
-    );
-    return res.statusCode == 200;
+    try {
+      final snapshot = await _firestore.collection('quiz_results').get();
+      final batch = _firestore.batch();
+      for (var doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

@@ -1,31 +1,34 @@
-﻿import 'dart:convert';
-import 'package:http/http.dart' as http;
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 import '../offline_outbox_service.dart';
 import 'api_client_base.dart';
 
 mixin TasksCompetitionsApiMixin on ApiClientBase {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
   // ===========================================================================
   // Competitions (المسابقات والمشاركات)
   // ===========================================================================
 
-  Stream<List<dynamic>> streamCompetitions() => createSmartStream(
-        fetcher: fetchCompetitions,
-        cacheKey: 'CACHE_COMPETITIONS',
-      );
+  Stream<List<dynamic>> streamCompetitions() {
+    return _firestore.collection('competitions').snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    });
+  }
 
   Future<List<dynamic>> fetchCompetitions() async {
     try {
-      final response = await http.get(
-        buildUri('/competitions'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_COMPETITIONS", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore.collection('competitions').get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_COMPETITIONS", e.toString());
+      logApiError("FETCH_COMPETITIONS_FIRESTORE", e.toString());
       return [];
     }
   }
@@ -40,89 +43,101 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
 
   Future<bool> addCompetition(Map<String, dynamic> data) async {
     try {
-      final response = await http.post(
-        buildUri('/competitions'),
-        headers: authHeaders,
-        body: json.encode(data),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_COMPETITION", response.body);
-      }
+      final payload = Map<String, dynamic>.from(data);
+      payload.remove('requester');
+      payload['createdAt'] = FieldValue.serverTimestamp();
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore.collection('competitions').add(payload);
+      await invalidateCacheKey('CACHE_COMPETITIONS');
+      await invalidateCacheKey('CACHE_COMPETITIONS_FUTURE');
       return true;
     } catch (e) {
-      logApiError("ADD_COMPETITION", e.toString());
+      logApiError("ADD_COMPETITION_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<bool> updateCompetition(String id, Map<String, dynamic> data) async {
     try {
-      final response = await http.put(
-        buildUri('/competitions/$id'),
-        headers: authHeaders,
-        body: json.encode(data),
-      );
-      if (response.statusCode != 200) {
-        logApiError("UPDATE_COMPETITION", response.body);
-      }
+      final payload = Map<String, dynamic>.from(data);
+      payload.remove('requester');
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore
+          .collection('competitions')
+          .doc(id)
+          .set(payload, SetOptions(merge: true));
+
+      await invalidateCacheKey('CACHE_COMPETITIONS');
+      await invalidateCacheKey('CACHE_COMPETITIONS_FUTURE');
       return true;
     } catch (e) {
-      logApiError("UPDATE_COMPETITION", e.toString());
+      logApiError("UPDATE_COMPETITION_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<bool> deleteCompetition(String id) async {
     try {
-      final response = await http.delete(
-        buildUri('/competitions/$id'),
-        headers: authHeaders,
-      );
-      if (response.statusCode != 200) {
-        logApiError("DELETE_COMPETITION", response.body);
-      }
+      await _firestore.collection('competitions').doc(id).delete();
+      await invalidateCacheKey('CACHE_COMPETITIONS');
+      await invalidateCacheKey('CACHE_COMPETITIONS_FUTURE');
       return true;
     } catch (e) {
-      logApiError("DELETE_COMPETITION", e.toString());
+      logApiError("DELETE_COMPETITION_FIRESTORE", e.toString());
       return false;
     }
   }
 
-  Stream<List<dynamic>> streamCompetitionEntries(String id) => createSmartStream(
-        fetcher: () => fetchCompetitionEntries(id),
-        cacheKey: 'CACHE_COMP_ENTRIES_$id',
-      );
+  Stream<List<dynamic>> streamCompetitionEntries(String id) {
+    return _firestore
+        .collection('competition_entries')
+        .where('competitionId', isEqualTo: id)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs.map((doc) {
+            final data = Map<String, dynamic>.from(doc.data());
+            data['id'] = doc.id;
+            return data;
+          }).toList();
+        });
+  }
 
   Future<List<dynamic>> fetchCompetitionEntries(String id) async {
     try {
-      final response = await http.get(
-        buildUri('/competition_entries', {'competitionId': id}),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_COMP_ENTRIES", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('competition_entries')
+          .where('competitionId', isEqualTo: id)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_COMP_ENTRIES", e.toString());
+      logApiError("FETCH_COMP_ENTRIES_FIRESTORE", e.toString());
       return [];
     }
   }
 
-  Future<List<dynamic>> fetchCompetitionEntriesForTrainee(String traineeUid) async {
+  Future<List<dynamic>> fetchCompetitionEntriesForTrainee(
+    String traineeUid,
+  ) async {
     try {
-      final response = await http.get(
-        buildUri('/competition_entries', {'traineeUid': traineeUid}),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_TRAINEE_COMP_ENTRIES", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('competition_entries')
+          .where('traineeUid', isEqualTo: traineeUid)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_TRAINEE_COMP_ENTRIES", e.toString());
+      logApiError("FETCH_TRAINEE_COMP_ENTRIES_FIRESTORE", e.toString());
       return [];
     }
   }
@@ -140,15 +155,17 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
 
   Future<bool> addCompetitionEntry(Map<String, dynamic> data) async {
     try {
-      final response = await http.post(
-        buildUri('/competition_entries'),
-        headers: authHeaders,
-        body: json.encode(data),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_COMP_ENTRY", response.body);
-        return false;
-      }
+      final payload = Map<String, dynamic>.from(data);
+      payload.remove('requester');
+      payload['createdAt'] = FieldValue.serverTimestamp();
+
+      final docId =
+          payload['id']?.toString() ?? payload['clientMutationId']?.toString();
+      final docRef = (docId != null && docId.isNotEmpty)
+          ? _firestore.collection('competition_entries').doc(docId)
+          : _firestore.collection('competition_entries').doc();
+
+      await docRef.set(payload, SetOptions(merge: true));
 
       await invalidateCompetitionEntriesCache(
         competitionId: data['competitionId']?.toString(),
@@ -156,7 +173,7 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       );
       return true;
     } catch (e) {
-      logApiError("ADD_COMP_ENTRY", e.toString());
+      logApiError("ADD_COMP_ENTRY_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -172,11 +189,6 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       return OfflineSubmitStatus.synced;
     }
 
-    final connectivity = await testServerConnectivity();
-    if (connectivity['success'] == true) {
-      return OfflineSubmitStatus.failed;
-    }
-
     await OfflineOutboxService.instance.enqueue(
       type: OfflineMutationType.addCompetitionEntry,
       payload: payload,
@@ -188,24 +200,26 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
   // Tasks (الواجبات والمهام اليومية)
   // ===========================================================================
 
-  Stream<List<dynamic>> streamTasks() => createSmartStream(
-        fetcher: fetchTasks,
-        cacheKey: 'CACHE_TASKS',
-      );
+  Stream<List<dynamic>> streamTasks() {
+    return _firestore.collection('tasks').snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    });
+  }
 
   Future<List<dynamic>> fetchTasks() async {
     try {
-      final response = await http.get(
-        buildUri('/tasks'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_TASKS", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore.collection('tasks').get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_TASKS", e.toString());
+      logApiError("FETCH_TASKS_FIRESTORE", e.toString());
       return [];
     }
   }
@@ -214,197 +228,217 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
     try {
       final user = currentSessionUser;
       final requesterUid = user?['uid'] ?? user?['id'];
-      final response = await http.post(
-        buildUri('/tasks'),
-        headers: authHeaders,
-        body: json.encode({
-          ...data,
-          'requester': {
-            'uid': requesterUid,
-            'role': user?['role'] ?? '',
-          },
-          'createdByName': user?['displayName'] ?? user?['email'] ?? '',
-        }),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_TASK", response.body);
-        return false;
-      }
+      final payload = Map<String, dynamic>.from(data);
+      payload['createdBy'] = requesterUid;
+      payload['createdByName'] = user?['displayName'] ?? user?['email'] ?? '';
+      payload['createdAt'] = FieldValue.serverTimestamp();
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore.collection('tasks').add(payload);
       await invalidateCacheKey('CACHE_TASKS');
       return true;
     } catch (e) {
-      logApiError("ADD_TASK", e.toString());
+      logApiError("ADD_TASK_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<bool> updateTask(String id, Map<String, dynamic> data) async {
     try {
-      final user = currentSessionUser;
-      final requesterUid = user?['uid'] ?? user?['id'];
-      final response = await http.put(
-        buildUri('/tasks/$id'),
-        headers: authHeaders,
-        body: json.encode({
-          ...data,
-          'requester': {
-            'uid': requesterUid,
-            'role': user?['role'] ?? '',
-          },
-        }),
-      );
-      if (response.statusCode != 200) {
-        logApiError("UPDATE_TASK", response.body);
-        return false;
-      }
+      final payload = Map<String, dynamic>.from(data);
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore
+          .collection('tasks')
+          .doc(id)
+          .set(payload, SetOptions(merge: true));
+
       await invalidateCacheKey('CACHE_TASKS');
       return true;
     } catch (e) {
-      logApiError("UPDATE_TASK", e.toString());
+      logApiError("UPDATE_TASK_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<bool> deleteTask(String id) async {
     try {
-      final user = currentSessionUser;
-      final requesterUid = user?['uid'] ?? user?['id'];
-      final response = await http.delete(
-        buildUri('/tasks/$id', {'requesterUid': requesterUid ?? ''}),
-        headers: authHeaders,
-      );
-      if (response.statusCode != 200) {
-        logApiError("DELETE_TASK", response.body);
-        return false;
-      }
+      await _firestore.collection('tasks').doc(id).delete();
       await invalidateCacheKey('CACHE_TASKS');
       return true;
     } catch (e) {
-      logApiError("DELETE_TASK", e.toString());
+      logApiError("DELETE_TASK_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<Map<String, dynamic>> fetchTasksOverview() async {
     try {
-      final response = await http.get(
-        buildUri('/tasks/overview'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return Map<String, dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_TASKS_OVERVIEW", "Status: ${response.statusCode}");
-      return {};
+      final tasksSnap = await _firestore.collection('tasks').get();
+      final progressSnap = await _firestore.collection('task_progress').get();
+
+      final totalTasks = tasksSnap.docs.length;
+      final activeTasks = tasksSnap.docs
+          .where((d) => d.data()['isActive'] == true)
+          .length;
+
+      final completedProgress = progressSnap.docs
+          .where((d) => d.data()['status'] == 'completed')
+          .length;
+      final inProgressCount = progressSnap.docs
+          .where((d) => d.data()['status'] == 'in_progress')
+          .length;
+
+      return {
+        'totalTasks': totalTasks,
+        'activeTasks': activeTasks,
+        'completedSubmissions': completedProgress,
+        'inProgressSubmissions': inProgressCount,
+      };
     } catch (e) {
-      logApiError("FETCH_TASKS_OVERVIEW", e.toString());
+      logApiError("FETCH_TASKS_OVERVIEW_FIRESTORE", e.toString());
       return {};
     }
   }
 
-  Stream<List<dynamic>> streamMyTasks(String uid) => createSmartStream(
-        fetcher: () => fetchMyTasks(uid),
-        cacheKey: 'CACHE_MY_TASKS_$uid',
-        emitEmptyResults: true,
-      );
+  Stream<List<dynamic>> streamMyTasks(String uid) {
+    return _firestore
+        .collection('tasks')
+        .where('isActive', isEqualTo: true)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs.map((doc) {
+            final data = Map<String, dynamic>.from(doc.data());
+            data['id'] = doc.id;
+            return data;
+          }).toList();
+        });
+  }
 
   Future<List<dynamic>> fetchMyTasks(String uid) async {
     try {
-      final response = await http.get(
-        buildUri('/tasks/my-tasks/$uid'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_MY_TASKS", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('tasks')
+          .where('isActive', isEqualTo: true)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_MY_TASKS", e.toString());
+      logApiError("FETCH_MY_TASKS_FIRESTORE", e.toString());
       return [];
     }
   }
 
-  Stream<List<dynamic>> streamTaskProgressForTask(String taskId) => createSmartStream(
-        fetcher: () => fetchTaskProgressForTask(taskId),
-        cacheKey: 'CACHE_TASK_PROGRESS_$taskId',
-        emitEmptyResults: true,
-      );
+  Stream<List<dynamic>> streamTaskProgressForTask(String taskId) {
+    return _firestore
+        .collection('task_progress')
+        .where('taskId', isEqualTo: taskId)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs.map((doc) {
+            final data = Map<String, dynamic>.from(doc.data());
+            data['id'] = doc.id;
+            return data;
+          }).toList();
+        });
+  }
 
   Future<List<dynamic>> fetchTaskProgressForTask(String taskId) async {
     try {
-      final response = await http.get(
-        buildUri('/tasks/$taskId/progress'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_TASK_PROGRESS", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('task_progress')
+          .where('taskId', isEqualTo: taskId)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_TASK_PROGRESS", e.toString());
+      logApiError("FETCH_TASK_PROGRESS_FIRESTORE", e.toString());
       return [];
     }
   }
 
   Future<List<dynamic>> fetchUserTaskHistory(String uid) async {
     try {
-      final response = await http.get(
-        buildUri('/task_progress/user/$uid'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_USER_TASK_HISTORY", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('task_progress')
+          .where('userId', isEqualTo: uid)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_USER_TASK_HISTORY", e.toString());
+      logApiError("FETCH_USER_TASK_HISTORY_FIRESTORE", e.toString());
       return [];
     }
   }
 
   Future<List<dynamic>> fetchTaskProgressUpdates(String progressId) async {
     try {
-      final response = await http.get(
-        buildUri('/task_progress/$progressId/updates'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_TASK_PROGRESS_UPDATES", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('task_progress')
+          .doc(progressId)
+          .collection('updates')
+          .orderBy('timestamp', descending: true)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_TASK_PROGRESS_UPDATES", e.toString());
+      logApiError("FETCH_TASK_PROGRESS_UPDATES_FIRESTORE", e.toString());
       return [];
     }
   }
 
   Future<bool> submitTaskProgressUpdate(Map<String, dynamic> data) async {
     try {
-      final progressId = data['progressId'];
+      final progressId = data['progressId']?.toString();
       final user = currentSessionUser;
       final requesterUid = user?['uid'] ?? user?['id'];
-      final response = await http.post(
-        buildUri('/task_progress/$progressId/update'),
-        headers: authHeaders,
-        body: json.encode({
-          ...data,
-          'requester': {'uid': requesterUid},
-        }),
-      );
-      if (response.statusCode != 200) {
-        logApiError("SUBMIT_TASK_PROGRESS", response.body);
-        return false;
+
+      final updatePayload = {
+        'lastUpdateAt': FieldValue.serverTimestamp(),
+        'status': data['status'] ?? 'in_progress',
+        'percent': data['percent'] ?? 0,
+        'notes': data['notes'] ?? '',
+      };
+
+      if (progressId != null && progressId.isNotEmpty) {
+        await _firestore
+            .collection('task_progress')
+            .doc(progressId)
+            .set(updatePayload, SetOptions(merge: true));
+
+        await _firestore
+            .collection('task_progress')
+            .doc(progressId)
+            .collection('updates')
+            .add({
+              ...data,
+              'timestamp': FieldValue.serverTimestamp(),
+              'updatedBy': requesterUid,
+            });
       }
+
       if (requesterUid != null) {
         await invalidateCacheKey('CACHE_MY_TASKS_$requesterUid');
       }
       return true;
     } catch (e) {
-      logApiError("SUBMIT_TASK_PROGRESS", e.toString());
+      logApiError("SUBMIT_TASK_PROGRESS_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -413,16 +447,13 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
     Map<String, dynamic> data,
   ) async {
     final payload = Map<String, dynamic>.from(data);
-    payload['clientMutationId'] ??= createClientMutationId('task_progress_update');
+    payload['clientMutationId'] ??= createClientMutationId(
+      'task_progress_update',
+    );
 
     final saved = await submitTaskProgressUpdate(payload);
     if (saved) {
       return OfflineSubmitStatus.synced;
-    }
-
-    final connectivity = await testServerConnectivity();
-    if (connectivity['success'] == true) {
-      return OfflineSubmitStatus.failed;
     }
 
     await OfflineOutboxService.instance.enqueue(

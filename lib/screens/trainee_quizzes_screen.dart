@@ -1,6 +1,7 @@
 import 'dart:async'; // 🟢 تمت الإضافة للتعامل مع المؤقت الزمني
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 
 class TraineeQuizzesScreen extends StatefulWidget {
   final String traineeUid;
@@ -66,13 +67,8 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
     final bool isStaff =
         role == 'owner' || role == 'admin' || role == 'trainer';
 
-    final permissions = user['permissions'] is Map
-        ? user['permissions'] as Map<String, dynamic>
-        : null;
     final bool canViewQuizzes =
-        isStaff ||
-        (user['canViewQuizzes'] == true) ||
-        (permissions?['canViewQuizzes'] == true);
+        isStaff || AppPermissions.has(AppPermissions.viewQuizzes);
 
     if (!canViewQuizzes) {
       return Scaffold(
@@ -343,13 +339,8 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
     final bool isStaff =
         role == 'owner' || role == 'admin' || role == 'trainer';
 
-    final permissions = user['permissions'] is Map
-        ? user['permissions'] as Map<String, dynamic>
-        : null;
     final bool canViewQuizzes =
-        isStaff ||
-        (user['canViewQuizzes'] == true) ||
-        (permissions?['canViewQuizzes'] == true);
+        isStaff || AppPermissions.has(AppPermissions.viewQuizzes);
 
     if (!canViewQuizzes) {
       return Scaffold(

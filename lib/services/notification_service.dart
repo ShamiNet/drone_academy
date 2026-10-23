@@ -1,12 +1,11 @@
-﻿import 'dart:convert';
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:drone_academy/main.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
-import 'package:http/http.dart' as http;
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -25,14 +24,35 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   static final Int64List _urgentVibrationPattern = Int64List.fromList([
-    0, 600, 200, 600, 200, 1000, 600, 200, 600, 200, 1000,
-    600, 200, 600, 200, 1000, 600, 200, 600, 200, 1000,
+    0,
+    600,
+    200,
+    600,
+    200,
+    1000,
+    600,
+    200,
+    600,
+    200,
+    1000,
+    600,
+    200,
+    600,
+    200,
+    1000,
+    600,
+    200,
+    600,
+    200,
+    1000,
   ]);
 
-  static final AndroidNotificationChannel _urgentChannel = AndroidNotificationChannel(
+  static final AndroidNotificationChannel
+  _urgentChannel = AndroidNotificationChannel(
     'urgent_tactical_channel_v4',
     '🚨 بلاغات العمليات والنداءات العاجلة',
-    description: 'قناة البلاغات التكتيكية الطارئة وأوامر العمليات بصوت خاص واهتزاز مكثف',
+    description:
+        'قناة البلاغات التكتيكية الطارئة وأوامر العمليات بصوت خاص واهتزاز مكثف',
     importance: Importance.max,
     playSound: true,
     sound: const RawResourceAndroidNotificationSound('tactical_alarm'),
@@ -42,14 +62,15 @@ class NotificationService {
     ledColor: const Color(0xFFFF0000),
   );
 
-  static const AndroidNotificationChannel _defaultChannel = AndroidNotificationChannel(
-    'high_importance_channel_v2',
-    '📢 التعميمات والواجبات اليومية',
-    description: 'قناة إسناد المهام والاختبارات والتحديثات',
-    importance: Importance.high,
-    playSound: true,
-    enableVibration: true,
-  );
+  static const AndroidNotificationChannel _defaultChannel =
+      AndroidNotificationChannel(
+        'high_importance_channel_v2',
+        '📢 التعميمات والواجبات اليومية',
+        description: 'قناة إسناد المهام والاختبارات والتحديثات',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      );
 
   void _navigateByRoute(String? route) {
     if (route == null || route.isEmpty) return;
@@ -168,18 +189,15 @@ class NotificationService {
     if (uid == null) return;
 
     try {
-      final baseUrl = ApiService().baseUrl;
-      await http.post(
-        Uri.parse('$baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'uid': uid,
-          'fcmToken': token,
-          'requester': {'uid': uid, 'role': user?['role']},
-        }),
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'fcmToken': token,
+        'lastActiveAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      debugPrint(
+        "✅ [FCM] تم حفظ توكن الجهاز مباشرة في Firestore للمستخدم: $uid",
       );
     } catch (e) {
-      debugPrint("Token sync error: $e");
+      debugPrint("❌ [FCM] خطأ في مزامنة توكن الإشعارات: $e");
     }
   }
 }

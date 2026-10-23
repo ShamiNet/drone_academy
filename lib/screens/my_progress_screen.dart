@@ -1,5 +1,6 @@
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/widgets/loading_view.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -99,18 +100,10 @@ class _MyProgressScreenState extends State<MyProgressScreen> {
     final bool isStaff =
         role == 'owner' || role == 'admin' || role == 'trainer';
 
-    final permissions = user['permissions'] is Map
-        ? user['permissions'] as Map<String, dynamic>
-        : null;
-
     final bool canViewProg =
-        isStaff ||
-        (user['canViewProgress'] == true) ||
-        (permissions?['canViewProgress'] == true);
+        isStaff || AppPermissions.has(AppPermissions.viewProgress);
     final bool canViewComp =
-        isStaff ||
-        (user['canViewCompetitions'] == true) ||
-        (permissions?['canViewCompetitions'] == true);
+        isStaff || AppPermissions.has(AppPermissions.viewCompetitions);
 
     // إذا كان كلاهما محجوباً، نظهر شاشة الرفض الكاملة
     if (!canViewProg && !canViewComp) {

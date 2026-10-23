@@ -12,7 +12,9 @@ import 'package:drone_academy/screens/trainee_competitions_screen.dart';
 import 'package:drone_academy/screens/trainee_dashboard.dart';
 import 'package:drone_academy/screens/trainer_dashboard.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/widgets/loading_view.dart';
+import 'package:drone_academy/widgets/permission_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _userName = user!['displayName'];
           _userRole = user['role'];
           _photoUrl = user['photoUrl'];
-          _hasInventoryAccess = user['hasInventoryAccess'] ?? false;
+          _hasInventoryAccess = AppPermissions.has(AppPermissions.viewInventory);
           _isLoading = false;
         });
       }
@@ -99,21 +101,22 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final freshData = await _apiService.fetchUser(uid);
         if (freshData != null && mounted) {
+          ApiService.currentUser = freshData;
+          final hasFreshInventoryAccess =
+              AppPermissions.has(AppPermissions.viewInventory);
           final isChanged = _userName != freshData['displayName'] ||
               _userRole != freshData['role'] ||
               _photoUrl != freshData['photoUrl'] ||
-              _hasInventoryAccess != (freshData['hasInventoryAccess'] ?? false);
+              _hasInventoryAccess != hasFreshInventoryAccess;
 
           if (isChanged) {
             setState(() {
               _userName = freshData['displayName'];
               _userRole = freshData['role'];
               _photoUrl = freshData['photoUrl'];
-              _hasInventoryAccess = freshData['hasInventoryAccess'] ?? false;
+              _hasInventoryAccess = hasFreshInventoryAccess;
             });
           }
-
-          ApiService.currentUser = freshData;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('cached_user_data', json.encode(freshData));
         }
@@ -212,28 +215,31 @@ class _HomeScreenState extends State<HomeScreen> {
         length: tabs.length,
         child: Column(
           children: [
-            Card(
-              color: const Color(0xFF1E293B),
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.3)),
-              ),
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Colors.teal,
-                  child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+            PermissionGate(
+              permissionKey: AppPermissions.viewSchedule,
+              child: Card(
+                color: const Color(0xFF1E293B),
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.3)),
                 ),
-                title: const Text(
-                  "البرنامج اليومي الميداني",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Colors.teal,
+                    child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+                  ),
+                  title: const Text(
+                    "البرنامج اليومي الميداني",
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                  subtitle: const Text(
+                    "استعراض مواعيد المحاضرات والتدريب العملي",
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.tealAccent),
+                  onTap: () => Navigator.pushNamed(context, '/daily-schedule'),
                 ),
-                subtitle: const Text(
-                  "استعراض مواعيد المحاضرات والتدريب العملي",
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.tealAccent),
-                onTap: () => Navigator.pushNamed(context, '/daily-schedule'),
               ),
             ),
             TabBar(tabs: tabs),

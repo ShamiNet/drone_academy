@@ -1,50 +1,67 @@
 ﻿import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_client_base.dart';
 
 mixin AuthUsersApiMixin on ApiClientBase {
-  // جلب المستخدمين المباشر
+  static const String _userStorageKey = 'CACHED_CURRENT_USER';
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // جلب المستخدمين المباشر من Firestore
   Future<List<dynamic>> fetchUsers() async {
     try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/users'), headers: authHeaders)
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body) as List<dynamic>;
-      }
-      return [];
-    } catch (_) {
+      final snapshot = await _firestore.collection('users').get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        data['uid'] = doc.id;
+        return data;
+      }).toList();
+    } catch (e) {
+      logApiError("FETCH_USERS_FIRESTORE", e.toString());
       return [];
     }
   }
 
-  Stream<List<dynamic>> streamUsers() =>
-      createSmartStream(fetcher: fetchUsers, cacheKey: 'CACHE_USERS');
-  static const String _userStorageKey = 'CACHED_CURRENT_USER';
+  Stream<List<dynamic>> streamUsers() {
+    return _firestore.collection('users').snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        data['uid'] = doc.id;
+        return data;
+      }).toList();
+    });
+  }
 
-  // تسجيل الدخول
+  // تسجيل الدخول عبر Firebase Auth وجلب الملف الشخصي
   Future<Map<String, dynamic>?> login(String email, String password) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/login'),
-            headers: authHeaders,
-            body: jsonEncode({'email': email.trim(), 'password': password}),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        await saveUserToPrefs(data);
-        return data;
-      }
-      return null;
-    } catch (_) {
+      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      final uid = credential.user?.uid;
+      if (uid == null) return null;
+
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (!doc.exists) return null;
+
+      final data = Map<String, dynamic>.from(doc.data()!);
+      data['uid'] = uid;
+      data['id'] = uid;
+
+      await saveUserToPrefs(data);
+      return data;
+    } catch (e) {
+      logApiError("AUTH_LOGIN_FIRESTORE", e.toString());
       return null;
     }
   }
 
-  // إنشاء حساب جديد بالتوقيع المطابق للمشروع
+  // إنشاء حساب جديد عبر Firebase Auth و Firestore
   Future<Map<String, dynamic>> signup({
     required String email,
     required String password,
@@ -53,23 +70,35 @@ mixin AuthUsersApiMixin on ApiClientBase {
     required String affiliation,
   }) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/signup'),
-            headers: authHeaders,
-            body: jsonEncode({
-              'email': email.trim(),
-              'password': password,
-              'displayName': displayName.trim(),
-              'role': role,
-              'affiliation': affiliation,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
+      final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      final uid = credential.user?.uid;
+      if (uid == null) {
+        return {'error': 'فشل إنشاء الحساب عبر Firebase'};
       }
-      return {'error': 'Failed to signup'};
+
+      final userData = {
+        'id': uid,
+        'uid': uid,
+        'email': email.trim(),
+        'displayName': displayName.trim(),
+        'role': role,
+        'affiliation': affiliation,
+        'createdAt': DateTime.now().toIso8601String(),
+        'isBlocked': false,
+        'level': 1,
+      };
+
+      await _firestore.collection('users').doc(uid).set(userData);
+      await credential.user?.updateDisplayName(displayName.trim());
+      await saveUserToPrefs(userData);
+
+      return {'success': true, ...userData};
+    } on FirebaseAuthException catch (e) {
+      return {'error': e.message ?? 'فشل إنشاء الحساب'};
     } catch (e) {
       return {'error': e.toString()};
     }
@@ -78,6 +107,7 @@ mixin AuthUsersApiMixin on ApiClientBase {
   // تسجيل الخروج
   Future<void> logout() async {
     try {
+      await FirebaseAuth.instance.signOut();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_userStorageKey);
       await prefs.remove('cached_user_data');
@@ -89,12 +119,24 @@ mixin AuthUsersApiMixin on ApiClientBase {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_userStorageKey, jsonEncode(user));
+      await prefs.setString('cached_user_data', jsonEncode(user));
     } catch (_) {}
   }
 
-  // محاولة تسجيل الدخول التلقائي بتوقيع Future<bool>
+  // محاولة تسجيل الدخول التلقائي
   Future<bool> tryAutoLogin() async {
     try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null) {
+        final doc = await _firestore.collection('users').doc(currentUser.uid).get();
+        if (doc.exists && doc.data()?['isBlocked'] != true) {
+          final data = Map<String, dynamic>.from(doc.data()!);
+          data['uid'] = currentUser.uid;
+          data['id'] = currentUser.uid;
+          await saveUserToPrefs(data);
+          return true;
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       final userStr = prefs.getString(_userStorageKey);
       return userStr != null && userStr.isNotEmpty;
@@ -103,51 +145,50 @@ mixin AuthUsersApiMixin on ApiClientBase {
     }
   }
 
-  // جلب بيانات مستخدم محدد
+  // جلب بيانات مستخدم محدد مباشرة من Firestore
   Future<Map<String, dynamic>?> fetchUser(String uid) async {
     if (uid.isEmpty) return null;
     try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/users/$uid'), headers: authHeaders)
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (doc.exists && doc.data() != null) {
+        final data = Map<String, dynamic>.from(doc.data()!);
+        data['uid'] = uid;
+        data['id'] = uid;
+        return data;
       }
       return null;
-    } catch (_) {
+    } catch (e) {
+      logApiError("FETCH_USER_FIRESTORE", e.toString());
       return null;
     }
   }
 
-  // جلب قائمة جميع المستخدمين
+  // جلب قائمة جميع المستخدمين مع دعم الكاش
   Future<List<dynamic>> getUsers({bool forceRefresh = false}) async {
-    try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/users'), headers: authHeaders)
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body) as List<dynamic>;
-      }
-      return [];
-    } catch (_) {
-      return [];
-    }
+    return fetchWithCache(
+      cacheKey: 'CACHE_USERS',
+      forceRefresh: forceRefresh,
+      fetcher: fetchUsers,
+    );
   }
 
-  // تحديث بيانات المستخدم (يقبل Map فقط كما في ApiService)
+  // تحديث بيانات المستخدم في Firestore
   Future<bool> updateUser(Map<String, dynamic> userData) async {
     try {
-      final uid = userData['uid'] ?? userData['id'] ?? '';
+      final uid = (userData['uid'] ?? userData['id'] ?? '').toString();
       if (uid.isEmpty) return false;
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/users'),
-            headers: authHeaders,
-            body: jsonEncode(withRequester({...userData, 'uid': uid})),
-          )
-          .timeout(const Duration(seconds: 12));
-      return response.statusCode == 200;
-    } catch (_) {
+
+      final dataToUpdate = Map<String, dynamic>.from(userData);
+      dataToUpdate.remove('requester');
+
+      await _firestore.collection('users').doc(uid).set(
+        dataToUpdate,
+        SetOptions(merge: true),
+      );
+      await invalidateCacheKey('CACHE_USERS');
+      return true;
+    } catch (e) {
+      logApiError("UPDATE_USER_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -156,11 +197,11 @@ mixin AuthUsersApiMixin on ApiClientBase {
   Future<bool> deleteUser(String uid) async {
     if (uid.isEmpty) return false;
     try {
-      final response = await http
-          .delete(Uri.parse('$baseUrl/users/$uid'), headers: authHeaders)
-          .timeout(const Duration(seconds: 10));
-      return response.statusCode == 200;
-    } catch (_) {
+      await _firestore.collection('users').doc(uid).delete();
+      await invalidateCacheKey('CACHE_USERS');
+      return true;
+    } catch (e) {
+      logApiError("DELETE_USER_FIRESTORE", e.toString());
       return false;
     }
   }

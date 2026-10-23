@@ -1,51 +1,91 @@
-﻿import 'dart:convert';
-import 'package:http/http.dart' as http;
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 import 'api_client_base.dart';
 
 mixin EquipmentInventoryApiMixin on ApiClientBase {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
   // ===========================================================================
-  // 👑 مسار الأونر الشامل (Owner)
+  // 👑 مسار ملخص المالك الشامل (Owner System Summary)
   // ===========================================================================
 
-  /// جلب ملخص النظام الشامل (للمالك)
+  /// جلب ملخص النظام الشامل للإدارة العليا والمالك
   Future<Map<String, dynamic>> fetchOwnerSummary() async {
     try {
-      final response = await http.get(
-        buildUri('/owner/system-summary'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      }
-      logApiError("FETCH_OWNER_SUMMARY", "Status: ${response.statusCode}");
-      return {};
+      final usersSnap = await _firestore.collection('users').get();
+      final equipSnap = await _firestore.collection('equipment').get();
+      final invSnap = await _firestore.collection('inventory').get();
+      final trainSnap = await _firestore.collection('trainings').get();
+      final resultsSnap = await _firestore.collection('results').get();
+
+      final totalUsers = usersSnap.docs.length;
+      final traineesCount = usersSnap.docs
+          .where((d) => d.data()['role'] == 'trainee')
+          .length;
+      final trainersCount = usersSnap.docs
+          .where((d) => d.data()['role'] == 'trainer')
+          .length;
+      final adminsCount = usersSnap.docs
+          .where((d) => d.data()['role'] == 'admin' || d.data()['role'] == 'owner')
+          .length;
+
+      final totalEquipment = equipSnap.docs.length;
+      final inUseEquipment = equipSnap.docs
+          .where((d) => d.data()['status'] == 'inUse')
+          .length;
+      final availableEquipment = equipSnap.docs
+          .where((d) => d.data()['status'] == 'available')
+          .length;
+      final maintenanceEquipment = equipSnap.docs
+          .where((d) => d.data()['status'] == 'maintenance')
+          .length;
+
+      return {
+        'totalUsers': totalUsers,
+        'traineesCount': traineesCount,
+        'trainersCount': trainersCount,
+        'adminsCount': adminsCount,
+        'totalEquipment': totalEquipment,
+        'inUseEquipment': inUseEquipment,
+        'availableEquipment': availableEquipment,
+        'maintenanceEquipment': maintenanceEquipment,
+        'totalInventory': invSnap.docs.length,
+        'totalTrainings': trainSnap.docs.length,
+        'totalEvaluations': resultsSnap.docs.length,
+      };
     } catch (e) {
-      logApiError("FETCH_OWNER_SUMMARY", e.toString());
+      logApiError("FETCH_OWNER_SUMMARY_FIRESTORE", e.toString());
       return {};
     }
   }
+
   // ===========================================================================
-  // 2. Equipment (المعدات وسجلاتها)
+  // 2. Equipment (المعدات والعتاد وسجلاتها)
   // ===========================================================================
 
-  Stream<List<dynamic>> streamEquipment() =>
-      createSmartStream(fetcher: fetchEquipment, cacheKey: 'CACHE_EQUIPMENT');
+  Stream<List<dynamic>> streamEquipment() {
+    return _firestore
+        .collection('equipment')
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    });
+  }
 
   Future<List<dynamic>> fetchEquipment() async {
     try {
-      final response = await http.get(
-        buildUri('/equipment'),
-        headers: authHeaders,
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        throw Exception('فشل في جلب بيانات المعدات: ${response.statusCode}');
-      }
+      final snapshot = await _firestore.collection('equipment').get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_EQUIPMENT", e.toString());
-      throw Exception('تعذر الاتصال بالخادم لجلب المعدات');
+      logApiError("FETCH_EQUIPMENT_FIRESTORE", e.toString());
+      return [];
     }
   }
 
@@ -59,18 +99,19 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
 
   Future<bool> updateEquipment(String id, Map<String, dynamic> updates) async {
     try {
-      final payload = withRequester(updates);
-      final response = await http.put(
-        buildUri('/equipment/$id'),
-        headers: authHeaders,
-        body: json.encode(payload),
-      );
-      if (response.statusCode != 200) {
-        logApiError("UPDATE_EQUIPMENT", response.body);
-      }
-      return response.statusCode == 200;
+      final payload = Map<String, dynamic>.from(updates);
+      payload.remove('requester');
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore
+          .collection('equipment')
+          .doc(id)
+          .set(payload, SetOptions(merge: true));
+
+      await invalidateCacheKey('CACHE_EQUIPMENT');
+      return true;
     } catch (e) {
-      logApiError("UPDATE_EQUIPMENT", e.toString());
+      logApiError("UPDATE_EQUIPMENT_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -78,20 +119,15 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   Future<bool> addEquipment(Map<String, dynamic> data) async {
     try {
       final payload = Map<String, dynamic>.from(data);
-      if (data['createdAt'] != null) {
-        payload['createdAt'] = DateTime.now().toIso8601String();
-      }
-      final response = await http.post(
-        buildUri('/equipment'),
-        headers: authHeaders,
-        body: json.encode(withRequester(payload)),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_EQUIPMENT", response.body);
-      }
-      return response.statusCode == 200;
+      payload.remove('requester');
+      payload['createdAt'] = FieldValue.serverTimestamp();
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore.collection('equipment').add(payload);
+      await invalidateCacheKey('CACHE_EQUIPMENT');
+      return true;
     } catch (e) {
-      logApiError("ADD_EQUIPMENT", e.toString());
+      logApiError("ADD_EQUIPMENT_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -99,70 +135,54 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   Future<bool> addEquipmentLog(Map<String, dynamic> data) async {
     try {
       final payload = Map<String, dynamic>.from(data);
+      payload.remove('requester');
       payload['checkOutTime'] = normalizeDateValue(payload['checkOutTime']);
       payload['checkInTime'] = normalizeDateValue(payload['checkInTime']);
-      final response = await http.post(
-        buildUri('/equipment_log'),
-        headers: authHeaders,
-        body: json.encode(withRequester(payload)),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_EQUIP_LOG", response.body);
-      }
-      return response.statusCode == 200;
+      payload['createdAt'] = FieldValue.serverTimestamp();
+
+      await _firestore.collection('equipment_log').add(payload);
+      return true;
     } catch (e) {
-      logApiError("ADD_EQUIP_LOG", e.toString());
+      logApiError("ADD_EQUIP_LOG_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<List<dynamic>> fetchEquipmentLogs(String id) async {
     try {
-      final response = await http.get(
-        buildUri('/equipment_log', {'equipmentId': id}),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_EQUIP_LOGS", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('equipment_log')
+          .where('equipmentId', isEqualTo: id)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_EQUIP_LOGS", e.toString());
+      logApiError("FETCH_EQUIP_LOGS_FIRESTORE", e.toString());
       return [];
     }
   }
 
   Future<bool> deleteEquipment(String id) async {
     try {
-      final response = await http.delete(
-        buildUri('/equipment/$id'),
-        headers: authHeaders,
-        body: json.encode({'requester': buildRequesterPayload()}),
-      );
-      if (response.statusCode != 200) {
-        logApiError("DELETE_EQUIPMENT", response.body);
-      }
-      return response.statusCode == 200;
+      await _firestore.collection('equipment').doc(id).delete();
+      await invalidateCacheKey('CACHE_EQUIPMENT');
+      return true;
     } catch (e) {
-      logApiError("DELETE_EQUIPMENT", e.toString());
+      logApiError("DELETE_EQUIPMENT_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<bool> deleteEquipmentLog(String id) async {
     try {
-      final response = await http.delete(
-        buildUri('/equipment_log/$id'),
-        headers: authHeaders,
-        body: json.encode({'requester': buildRequesterPayload()}),
-      );
-      if (response.statusCode != 200) {
-        logApiError("DELETE_EQUIP_LOG", response.body);
-      }
-      return response.statusCode == 200;
+      await _firestore.collection('equipment_log').doc(id).delete();
+      return true;
     } catch (e) {
-      logApiError("DELETE_EQUIP_LOG", e.toString());
+      logApiError("DELETE_EQUIP_LOG_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -171,22 +191,29 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   // 3. Inventory (المخزون وسجلاته)
   // ===========================================================================
 
-  Stream<List<dynamic>> streamInventory() =>
-      createSmartStream(fetcher: fetchInventory, cacheKey: 'CACHE_INVENTORY');
+  Stream<List<dynamic>> streamInventory() {
+    return _firestore
+        .collection('inventory')
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    });
+  }
 
   Future<List<dynamic>> fetchInventory() async {
     try {
-      final response = await http.get(
-        buildUri('/inventory'),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_INVENTORY", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore.collection('inventory').get();
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_INVENTORY", e.toString());
+      logApiError("FETCH_INVENTORY_FIRESTORE", e.toString());
       return [];
     }
   }
@@ -204,18 +231,19 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
     Map<String, dynamic> updates,
   ) async {
     try {
-      final payload = withRequester(updates);
-      final response = await http.put(
-        buildUri('/inventory/$id'),
-        headers: authHeaders,
-        body: json.encode(payload),
-      );
-      if (response.statusCode != 200) {
-        logApiError("UPDATE_INVENTORY", response.body);
-      }
-      return response.statusCode == 200;
+      final payload = Map<String, dynamic>.from(updates);
+      payload.remove('requester');
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore
+          .collection('inventory')
+          .doc(id)
+          .set(payload, SetOptions(merge: true));
+
+      await invalidateCacheKey('CACHE_INVENTORY_FUTURE');
+      return true;
     } catch (e) {
-      logApiError("UPDATE_INVENTORY", e.toString());
+      logApiError("UPDATE_INVENTORY_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -223,20 +251,15 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   Future<bool> addInventoryItem(Map<String, dynamic> data) async {
     try {
       final payload = Map<String, dynamic>.from(data);
-      if (data['createdAt'] != null) {
-        payload['createdAt'] = DateTime.now().toIso8601String();
-      }
-      final response = await http.post(
-        buildUri('/inventory'),
-        headers: authHeaders,
-        body: json.encode(withRequester(payload)),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_INVENTORY", response.body);
-      }
-      return response.statusCode == 200;
+      payload.remove('requester');
+      payload['createdAt'] = FieldValue.serverTimestamp();
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+
+      await _firestore.collection('inventory').add(payload);
+      await invalidateCacheKey('CACHE_INVENTORY_FUTURE');
+      return true;
     } catch (e) {
-      logApiError("ADD_INVENTORY", e.toString());
+      logApiError("ADD_INVENTORY_FIRESTORE", e.toString());
       return false;
     }
   }
@@ -244,52 +267,43 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   Future<bool> addInventoryLog(Map<String, dynamic> data) async {
     try {
       final payload = Map<String, dynamic>.from(data);
+      payload.remove('requester');
       payload['date'] = normalizeDateValue(payload['date']);
-      final response = await http.post(
-        buildUri('/inventory_log'),
-        headers: authHeaders,
-        body: json.encode(withRequester(payload)),
-      );
-      if (response.statusCode != 200) {
-        logApiError("ADD_INV_LOG", response.body);
-      }
-      return response.statusCode == 200;
+      payload['createdAt'] = FieldValue.serverTimestamp();
+
+      await _firestore.collection('inventory_log').add(payload);
+      return true;
     } catch (e) {
-      logApiError("ADD_INV_LOG", e.toString());
+      logApiError("ADD_INV_LOG_FIRESTORE", e.toString());
       return false;
     }
   }
 
   Future<List<dynamic>> fetchInventoryLogs(String id) async {
     try {
-      final response = await http.get(
-        buildUri('/inventory_log', {'itemId': id}),
-        headers: authHeaders,
-      );
-      if (response.statusCode == 200) {
-        return List<dynamic>.from(json.decode(response.body));
-      }
-      logApiError("FETCH_INV_LOGS", "Status: ${response.statusCode}");
-      return [];
+      final snapshot = await _firestore
+          .collection('inventory_log')
+          .where('itemId', isEqualTo: id)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        final data = Map<String, dynamic>.from(doc.data());
+        data['id'] = doc.id;
+        return data;
+      }).toList();
     } catch (e) {
-      logApiError("FETCH_INV_LOGS", e.toString());
+      logApiError("FETCH_INV_LOGS_FIRESTORE", e.toString());
       return [];
     }
   }
 
   Future<bool> deleteInventoryItem(String id) async {
     try {
-      final response = await http.delete(
-        buildUri('/inventory/$id'),
-        headers: authHeaders,
-        body: json.encode({'requester': buildRequesterPayload()}),
-      );
-      if (response.statusCode != 200) {
-        logApiError("DELETE_INVENTORY", response.body);
-      }
-      return response.statusCode == 200;
+      await _firestore.collection('inventory').doc(id).delete();
+      await invalidateCacheKey('CACHE_INVENTORY_FUTURE');
+      return true;
     } catch (e) {
-      logApiError("DELETE_INVENTORY", e.toString());
+      logApiError("DELETE_INVENTORY_FIRESTORE", e.toString());
       return false;
     }
   }

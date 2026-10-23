@@ -1,7 +1,9 @@
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/trainee_quizzes_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/widgets/empty_state_widget.dart';
+import 'package:drone_academy/widgets/permission_gate.dart';
 import 'package:drone_academy/widgets/training_card.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
@@ -79,27 +81,16 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
     final l10n = AppLocalizations.of(context)!;
     const bgColor = Color(0xFF111318);
 
-    // 🛡️ استخراج الصلاحيات مع فحص الجذر والكائن الفرعي بالتوازي
-    final userData = ApiService.currentUser ?? {};
-    final permissions = userData['permissions'] is Map
-        ? userData['permissions'] as Map<String, dynamic>
-        : null;
-
-    final String userRole = (userData['role'] ?? 'trainee')
+    final String userRole = (ApiService.currentUser?['role'] ?? 'trainee')
         .toString()
         .toLowerCase();
     final bool isStaff =
         userRole == 'owner' || userRole == 'admin' || userRole == 'trainer';
 
-    // الأولوية للحقل في الجذر (الذي يعدله السيرفر)، ثم الخريطة الفرعية، ثم الافتراضي
     final bool canViewQuizzes =
-        isStaff ||
-        (userData['canViewQuizzes'] ??
-            (permissions?['canViewQuizzes'] ?? false));
+        isStaff || AppPermissions.has(AppPermissions.viewQuizzes);
     final bool canViewProgress =
-        isStaff ||
-        (userData['canViewProgress'] ??
-            (permissions?['canViewProgress'] ?? true));
+        isStaff || AppPermissions.has(AppPermissions.viewProgress);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -120,21 +111,24 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
           ),
 
           // زر "واجباتي" مع شارة عدد المعلق/المتأخر
-          IconButton(
-            icon: Badge(
-              label: Text('$_pendingTasksCount'),
-              isLabelVisible: _pendingTasksCount > 0,
-              backgroundColor: Colors.redAccent,
-              child: const Icon(
-                Icons.assignment_turned_in,
-                color: Colors.deepPurpleAccent,
+          PermissionGate(
+            permissionKey: AppPermissions.viewTasks,
+            child: IconButton(
+              icon: Badge(
+                label: Text('$_pendingTasksCount'),
+                isLabelVisible: _pendingTasksCount > 0,
+                backgroundColor: Colors.redAccent,
+                child: const Icon(
+                  Icons.assignment_turned_in,
+                  color: Colors.deepPurpleAccent,
+                ),
               ),
+              tooltip: 'واجباتي',
+              onPressed: () async {
+                await Navigator.pushNamed(context, '/my_tasks');
+                _refreshTasksBadge();
+              },
             ),
-            tooltip: 'واجباتي',
-            onPressed: () async {
-              await Navigator.pushNamed(context, '/my_tasks');
-              _refreshTasksBadge();
-            },
           ),
 
           // زر سجل التدريبات (يظهر فقط إذا كانت الصلاحية true)
@@ -170,14 +164,17 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.pushNamed(context, '/terminology'),
-        backgroundColor: const Color(0xFFFF9800),
-        foregroundColor: Colors.black,
-        icon: const Icon(Icons.translate),
-        label: const Text(
-          'المصطلحات',
-          style: TextStyle(fontWeight: FontWeight.bold),
+      floatingActionButton: PermissionGate(
+        permissionKey: AppPermissions.viewTerminology,
+        child: FloatingActionButton.extended(
+          onPressed: () => Navigator.pushNamed(context, '/terminology'),
+          backgroundColor: const Color(0xFFFF9800),
+          foregroundColor: Colors.black,
+          icon: const Icon(Icons.translate),
+          label: const Text(
+            'المصطلحات',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
       ),
       body: RefreshIndicator(

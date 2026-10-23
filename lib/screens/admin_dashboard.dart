@@ -1,5 +1,7 @@
 ﻿import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:drone_academy/utils/app_permissions.dart';
+import 'package:drone_academy/widgets/permission_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -141,10 +143,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 SizedBox(height: 2),
                 Text(
                   'الاتصال مشفر ومباشر عبر خادم العمليات المركزي (Tunnel Mode)',
-                  style: TextStyle(
-                    color: Colors.white60,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: Colors.white60, fontSize: 11),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -153,7 +152,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
           const SizedBox(width: 6),
           IconButton(
-            icon: const Icon(Icons.notifications_rounded, color: Colors.white54, size: 20),
+            icon: const Icon(
+              Icons.notifications_rounded,
+              color: Colors.white54,
+              size: 20,
+            ),
             onPressed: () => Navigator.pushNamed(context, '/notifications'),
           ),
         ],
@@ -165,8 +168,68 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
+    final role = (ApiService.currentUser?['role'] ?? '')
+        .toString()
+        .toLowerCase();
+    final bool isOwner =
+        role == 'owner' ||
+        ApiService.currentUser?['email'] == 'kloklop8@gmail.com';
+    final bool isAdmin = role == 'admin' || isOwner;
+
+    // 1. بناء التبويبات والشاشات ديناميكياً بحسب الصلاحيات المفعلة للمستخدم
+    final List<Widget> tabs = [];
+    final List<Widget> tabViews = [];
+
+    // أ. المناهج والتدريبات
+    if (AppPermissions.has(AppPermissions.viewTrainings)) {
+      tabs.add(
+        Tab(text: l10n.trainings, icon: const Icon(Icons.model_training)),
+      );
+      tabViews.add(const ManageTrainingsTab());
+    }
+
+    // ب. المسابقات الميدانية
+    if (AppPermissions.has(AppPermissions.viewCompetitions)) {
+      tabs.add(
+        Tab(text: l10n.competitions, icon: const Icon(Icons.emoji_events)),
+      );
+      tabViews.add(const ManageCompetitionsTab());
+    }
+
+    // ج. إدارة المستخدمين (محصورة بالإدارة فقط)
+    if (isAdmin) {
+      tabs.add(Tab(text: l10n.users, icon: const Icon(Icons.people)));
+      tabViews.add(const ManageUsersScreen());
+    }
+
+    // د. العتاد والمعدات
+    if (AppPermissions.has(AppPermissions.viewEquipment)) {
+      tabs.add(Tab(text: l10n.equipment, icon: const Icon(Icons.construction)));
+      tabViews.add(const ManageEquipmentScreen());
+    }
+
+    // هـ. المخزون وقطع الغيار
+    if (AppPermissions.has(AppPermissions.viewInventory)) {
+      tabs.add(Tab(text: l10n.inventory, icon: const Icon(Icons.inventory_2)));
+      tabViews.add(const ManageInventoryScreen());
+    }
+
+    // صمام أمان: في حال سُحبت كافة الصلاحيات من المستخدم
+    if (tabs.isEmpty) {
+      tabs.add(const Tab(text: 'الصلاحيات', icon: Icon(Icons.lock_rounded)));
+      tabViews.add(
+        const Center(
+          child: Text(
+            'لا تملك تصريحاً للوصول إلى أي قسم حالياً.\nيرجى مراجعة إدارة العمليات.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white54, fontSize: 15, height: 1.5),
+          ),
+        ),
+      );
+    }
+
     return DefaultTabController(
-      length: 5,
+      length: tabs.length, // يتطابق تلقائياً مع عدد التبويبات المسموحة
       child: Scaffold(
         backgroundColor: _bgColor,
         resizeToAvoidBottomInset: false,
@@ -185,22 +248,28 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
           iconTheme: const IconThemeData(color: Colors.white),
           actions: [
-            IconButton(
-              tooltip: 'الإعدادات والضبط العام',
-              icon: const Icon(
-                Icons.settings_suggest_rounded,
-                color: Color(0xFFFF9800),
-                size: 24,
+            // زر الإعدادات محصور بالإدارة فقط
+            if (isAdmin)
+              IconButton(
+                tooltip: 'الإعدادات والضبط العام',
+                icon: const Icon(
+                  Icons.settings_suggest_rounded,
+                  color: Color(0xFFFF9800),
+                  size: 24,
+                ),
+                onPressed: () => Navigator.pushNamed(context, '/app_settings'),
               ),
-              onPressed: () => Navigator.pushNamed(context, '/app_settings'),
-            ),
-            IconButton(
-              tooltip: 'واجباتي',
-              icon: const Icon(
-                Icons.assignment_turned_in,
-                color: Colors.deepPurpleAccent,
+            // 🔒 إظهار زر الواجبات فقط لمن لديه صلاحية الواجبات
+            PermissionGate(
+              permissionKey: AppPermissions.viewTasks,
+              child: IconButton(
+                tooltip: 'واجباتي',
+                icon: const Icon(
+                  Icons.assignment_turned_in,
+                  color: Colors.deepPurpleAccent,
+                ),
+                onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
               ),
-              onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
             ),
             Padding(
               padding: const EdgeInsets.all(8.0),
@@ -232,38 +301,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   labelColor: _primaryColor,
                   unselectedLabelColor: Colors.grey,
                   indicatorColor: _primaryColor,
-                  tabs: [
-                    Tab(
-                      text: l10n.trainings,
-                      icon: const Icon(Icons.model_training),
-                    ),
-                    Tab(
-                      text: l10n.competitions,
-                      icon: const Icon(Icons.emoji_events),
-                    ),
-                    Tab(text: l10n.users, icon: const Icon(Icons.people)),
-                    Tab(
-                      text: l10n.equipment,
-                      icon: const Icon(Icons.construction),
-                    ),
-                    Tab(
-                      text: l10n.inventory,
-                      icon: const Icon(Icons.inventory_2),
-                    ),
-                  ],
+                  tabs: tabs, // التبويبات الديناميكية
                 ),
               ],
             ),
           ),
         ),
-        body: const TabBarView(
-          children: [
-            ManageTrainingsTab(),
-            ManageCompetitionsTab(),
-            ManageUsersScreen(),
-            ManageEquipmentScreen(),
-            ManageInventoryScreen(),
-          ],
+        body: TabBarView(
+          children: tabViews, // الشاشات الديناميكية المطابقة
         ),
       ),
     );
@@ -273,7 +318,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final role = (ApiService.currentUser?['role'] ?? '')
         .toString()
         .toLowerCase();
-    final bool isOwner = role == 'owner' || ApiService.currentUser?['email'] == 'kloklop8@gmail.com';
+    final bool isOwner =
+        role == 'owner' ||
+        ApiService.currentUser?['email'] == 'kloklop8@gmail.com';
     final bool isAdmin = role == 'admin' || isOwner;
 
     return Drawer(
@@ -301,8 +348,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     backgroundColor: Colors.grey.shade800,
                     backgroundImage:
                         (_photoUrl != null && _photoUrl!.isNotEmpty)
-                            ? CachedNetworkImageProvider(_photoUrl!)
-                            : null,
+                        ? CachedNetworkImageProvider(_photoUrl!)
+                        : null,
                     child: (_photoUrl == null)
                         ? const Icon(Icons.person, color: Colors.white)
                         : null,
@@ -323,7 +370,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 children: [
                   // 👑 مركز السيطرة العليا للمالك
                   if (isOwner)
@@ -357,37 +407,56 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: Text(
                       'العمليات الميدانية السريعة',
-                      style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
 
-                  _buildDrawerItem(
-                    icon: Icons.calendar_month_rounded,
-                    title: "البرنامج والجدول اليومي",
-                    color: Colors.tealAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.pushNamed(context, '/daily-schedule');
-                    },
+                  // 🔒 1. البرنامج والجدول اليومي
+                  PermissionGate(
+                    permissionKey: AppPermissions.viewSchedule,
+                    child: _buildDrawerItem(
+                      icon: Icons.calendar_month_rounded,
+                      title: "البرنامج والجدول اليومي",
+                      color: Colors.tealAccent,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/daily-schedule');
+                      },
+                    ),
                   ),
-                  _buildDrawerItem(
-                    icon: Icons.assignment_turned_in_rounded,
-                    title: "قائمة الواجبات والمهمات",
-                    color: Colors.deepPurpleAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.pushNamed(context, '/my_tasks');
-                    },
+
+                  // 🔒 2. قائمة الواجبات والمهمات
+                  PermissionGate(
+                    permissionKey: AppPermissions.viewTasks,
+                    child: _buildDrawerItem(
+                      icon: Icons.assignment_turned_in_rounded,
+                      title: "قائمة الواجبات والمهمات",
+                      color: Colors.deepPurpleAccent,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/my_tasks');
+                      },
+                    ),
                   ),
-                  _buildDrawerItem(
-                    icon: Icons.translate_rounded,
-                    title: "قاموس المصطلحات التكتيكية",
-                    color: Colors.orangeAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.pushNamed(context, '/terminology');
-                    },
+
+                  // 🔒 3. قاموس المصطلحات التكتيكية
+                  PermissionGate(
+                    permissionKey: AppPermissions.viewTerminology,
+                    child: _buildDrawerItem(
+                      icon: Icons.translate_rounded,
+                      title: "قاموس المصطلحات التكتيكية",
+                      color: Colors.orangeAccent,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/terminology');
+                      },
+                    ),
                   ),
+
                   _buildDrawerItem(
                     icon: Icons.person_outline_rounded,
                     title: l10n.editProfile,
@@ -400,17 +469,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
                   const Divider(color: Colors.white12, height: 20),
 
-                  // ⚙️ الإعدادات والضبط العام
-                  _buildDrawerItem(
-                    icon: Icons.tune_rounded,
-                    title: "الإعدادات والضبط العام",
-                    color: const Color(0xFFFF9800),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.pushNamed(context, '/app_settings');
-                    },
-                  ),
+                  // ⚙️ الإعدادات والضبط العام (محصورة بالمدراء والمشرفين فقط)
+                  if (isAdmin)
+                    _buildDrawerItem(
+                      icon: Icons.tune_rounded,
+                      title: "الإعدادات والضبط العام",
+                      color: const Color(0xFFFF9800),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/app_settings');
+                      },
+                    ),
 
+                  // 📞 التواصل والدعم الفني (متاحة لجميع المستخدمين)
                   _buildDrawerItem(
                     icon: Icons.support_agent_rounded,
                     title: l10n.contactDeveloperTitle,
