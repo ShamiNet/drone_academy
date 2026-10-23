@@ -1119,16 +1119,14 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
       currentRole = 'trainee';
     }
     String? currentParentId = user['parentId'];
-    String? currentUnitType = user['unitType'];
-    if (currentUnitType != null && currentUnitType.isEmpty) {
+    String? currentUnitType = (user['unitType'] ?? '').toString().trim();
+    if (currentUnitType.isEmpty) {
       currentUnitType = null;
     }
-    String? currentDivision = divisionLabelFromUser(user);
-    if (currentDivision.isEmpty) {
-      currentDivision = null;
-    }
+    final normalizedDivision = (divisionLabelFromUser(user)).trim();
+    String? currentDivision = normalizedDivision.isEmpty ? null : normalizedDivision;
 
-    int currentLevel = int.tryParse(user['level'].toString()) ?? 1;
+    int currentLevel = int.tryParse((user['level'] ?? '1').toString()) ?? 1;
     if (currentLevel < 1 || currentLevel > 3) {
       currentLevel = 1;
     }
@@ -1139,7 +1137,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         permissions[AppPermissions.viewInventory] == true ||
         user[AppPermissions.viewInventory] == true;
 
-    final userId = user['id'] ?? user['uid'];
+    final userId = (user['id'] ?? user['uid'] ?? '').toString();
 
     if (currentParentId != null && currentParentId.isEmpty) {
       currentParentId = null;
@@ -1401,19 +1399,25 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
+                    if (userId.isEmpty) {
+                      showCustomSnackBar(context, l10n.failed, isError: true);
+                      return;
+                    }
+
                     final updatedPermissions =
                         Map<String, dynamic>.from(permissions);
                     updatedPermissions[AppPermissions.viewInventory] =
                         currentHasInventoryAccess;
 
+                    final safeDivision = currentDivision ?? '';
                     final success = await _apiService.updateUser({
                       'uid': userId,
                       'role': currentRole,
                       'parentId': currentParentId ?? '',
                       'unitType': currentUnitType ?? '',
-                      'division': currentDivision ?? '',
-                      'affiliation': affiliationFromDivision(currentDivision),
-                      'level': currentLevel,
+                      'division': safeDivision,
+                      'affiliation': affiliationFromDivision(safeDivision),
+                      'level': currentLevel.clamp(1, 3),
                       'permissions': updatedPermissions,
                     });
                     if (mounted) {
