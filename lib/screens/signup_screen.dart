@@ -6,8 +6,6 @@ import 'package:drone_academy/widgets/language_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 
-enum UserRole { trainee, trainer }
-
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
   @override
@@ -18,7 +16,6 @@ class _SignupScreenState extends State<SignupScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _displayNameController = TextEditingController();
-  UserRole? _selectedRole = UserRole.trainee;
   String? _selectedDivision; // متغير حفظ التبعية المختار
   bool _isLoading = false;
 
@@ -33,7 +30,6 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _signUp() async {
     final l10n = AppLocalizations.of(context)!;
 
-    if (_selectedRole == null) return;
     if (_emailController.text.isEmpty ||
         _passwordController.text.isEmpty ||
         _displayNameController.text.isEmpty) {
@@ -50,16 +46,12 @@ class _SignupScreenState extends State<SignupScreen> {
     setState(() => _isLoading = true);
 
     final ApiService apiService = ApiService();
-    final String roleString = _selectedRole == UserRole.trainer
-        ? 'trainer'
-        : 'trainee';
-
     // استدعاء الدالة المحدثة مع التبعية المضمونة
     final result = await apiService.signup(
       email: _emailController.text.trim(),
       password: _passwordController.text.trim(),
       displayName: _displayNameController.text.trim(),
-      role: roleString,
+      role: 'trainee',
       affiliation: affiliationFromDivision(_selectedDivision),
     );
 
@@ -175,27 +167,13 @@ class _SignupScreenState extends State<SignupScreen> {
               ),
               const SizedBox(height: 24),
 
-              // اختيار الدور
-              Text(
-                l10n.selectYourRole,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'التسجيل الذاتي ينشئ حساب متدرب فقط. حسابات المدربين والإدارة تُنشأ بواسطة الإدارة المخولة.',
+                  ),
                 ),
-              ),
-              RadioListTile<UserRole>(
-                title: Text(l10n.iAmATrainee),
-                value: UserRole.trainee,
-                groupValue: _selectedRole,
-                onChanged: (UserRole? value) =>
-                    setState(() => _selectedRole = value),
-              ),
-              RadioListTile<UserRole>(
-                title: Text(l10n.iAmATrainer),
-                value: UserRole.trainer,
-                groupValue: _selectedRole,
-                onChanged: (UserRole? value) =>
-                    setState(() => _selectedRole = value),
               ),
               const SizedBox(height: 24),
 

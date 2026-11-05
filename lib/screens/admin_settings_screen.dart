@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:drone_academy/screens/settings/app_settings_screen.dart';
 import 'package:drone_academy/main.dart' show MyAppState;
 

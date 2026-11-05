@@ -120,7 +120,9 @@ class LanguageSelector extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: isSelected ? Colors.blue : Colors.white.withValues(alpha: 0.1),
+            color: isSelected
+                ? Colors.blue
+                : Colors.white.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Center(

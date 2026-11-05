@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 
 class QuizLeaderboardScreen extends StatefulWidget {
@@ -120,7 +120,9 @@ class _QuizLeaderboardScreenState extends State<QuizLeaderboardScreen> {
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E293B),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.05),
+                      ),
                     ),
                     child: ListTile(
                       leading: CircleAvatar(

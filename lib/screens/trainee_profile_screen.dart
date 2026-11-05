@@ -142,7 +142,9 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
               _selectedTrainingIdForChart = trainingId;
               _generateChartData(trainingId);
             }
-          } catch (e) {}
+          } on StateError {
+            // A deleted training can still have historical results. Skip it.
+          }
         }
       });
     }
@@ -182,16 +184,24 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
   }
 
   Future<void> _analyzeNotes() async {
+    if (_isAnalyzing) return;
     setState(() => _isAnalyzing = true);
-    final notes = await _apiService.getDailyNotes(traineeUid: _traineeId);
-    final notesList = notes.map((doc) => doc['note'] as String).toList();
-    final summary = await AiAnalyzerService.summarizeTraineeNotes(notesList);
-
-    if (mounted) {
-      setState(() {
-        _aiSummary = summary;
-        _isAnalyzing = false;
-      });
+    try {
+      final notes = await _apiService.getDailyNotes(traineeUid: _traineeId);
+      final summary = await AiAnalyzerService.summarizeTraineeNotes(
+        notes.map((doc) => doc['note']?.toString() ?? '').toList(),
+      );
+      if (mounted) setState(() => _aiSummary = summary);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Bad state: ', '')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isAnalyzing = false);
     }
   }
 
@@ -318,7 +328,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
       ),
     );
 
-    if (!proceed) return;
+    if (!proceed || !mounted) return;
 
     showDialog(
       context: context,
@@ -339,10 +349,6 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
       final results = await _apiService.getResults(traineeUid: _traineeId);
       final notes = await _apiService.getDailyNotes(traineeUid: _traineeId);
       String? aiSummary = _aiSummary;
-      if (aiSummary == null && notes.isNotEmpty) {
-        final notesList = notes.map((doc) => doc['note'] as String).toList();
-        aiSummary = await AiAnalyzerService.summarizeTraineeNotes(notesList);
-      }
 
       LevelProgress? levelProgress;
       if (_allTrainings != null) {
@@ -1046,7 +1052,11 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(icon, color: Colors.white.withValues(alpha: 0.8), size: 28),
+                Icon(
+                  icon,
+                  color: Colors.white.withValues(alpha: 0.8),
+                  size: 28,
+                ),
                 CircularPercentIndicator(
                   radius: 20.0,
                   lineWidth: 4.0,
@@ -1094,6 +1104,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
   // --- باقي الدوال (Dialogs) ---
   Future<void> _showAddResultDialog() async {
     final trainings = await _apiService.getTrainings();
+    if (!mounted) return;
     String? selectedId;
     String? selectedTitle;
     double mastery = 80;
@@ -1179,7 +1190,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                       }
 
                       if (mounted) {
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                         if (status == OfflineSubmitStatus.synced) {
                           _loadProgressData();
                         } else {
@@ -1334,6 +1345,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
 
   Future<void> _showCompetitionsForLeaderboard() async {
     final comps = await _apiService.getCompetitions();
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1492,7 +1504,7 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
                 }
 
                 if (mounted) {
-                  Navigator.pop(ctx);
+                  if (ctx.mounted) Navigator.pop(ctx);
                   if (status == OfflineSubmitStatus.synced) {
                     setState(() {});
                   } else {

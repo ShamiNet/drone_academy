@@ -20,7 +20,7 @@ class MaintenanceScreen extends StatelessWidget {
       await launchUrl(Uri.parse(url!), mode: LaunchMode.externalApplication);
     } else {
       // Handle error
-      print('Could not launch $url');
+      debugPrint('Could not launch $url');
     }
   }
 

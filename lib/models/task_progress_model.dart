@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 // lib/models/task_progress_model.dart
 //
 // نموذج تقدم مستخدم واحد في واجب معيّن لتكرار (occurrence) معيّن، مع سجل تحديثاته.
@@ -39,6 +41,8 @@ class TaskProgressUpdateEntry {
       percent: int.tryParse(map['percent']?.toString() ?? '') ?? 0,
       createdAt: map['createdAt'] == null
           ? null
+          : map['createdAt'] is Timestamp
+          ? (map['createdAt'] as Timestamp).toDate()
           : DateTime.tryParse(map['createdAt'].toString()),
       createdByUid: map['createdByUid']?.toString() ?? '',
     );
@@ -88,6 +92,8 @@ class TaskProgressModel {
 
   static DateTime? _parseDate(dynamic value) {
     if (value == null) return null;
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
     return DateTime.tryParse(value.toString());
   }
 

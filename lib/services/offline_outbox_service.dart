@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'firebase_json.dart';
 
 enum OfflineMutationType {
   addResult,
@@ -73,8 +76,23 @@ class OfflineOutboxService {
   static final OfflineOutboxService instance = OfflineOutboxService._();
   static const String _storageKey = 'offline_outbox_v1';
   static final Random _random = Random();
+  Future<void> _tail = Future<void>.value();
 
-  Future<List<PendingOfflineMutation>> getPendingMutations() async {
+  // Every read/modify/write runs in invocation order. A failed write must not
+  // prevent later operations from using the queue.
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stack) {},
+    );
+    return result;
+  }
+
+  Future<List<PendingOfflineMutation>> getPendingMutations() =>
+      _serialize(_readPendingMutations);
+
+  Future<List<PendingOfflineMutation>> _readPendingMutations() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
     if (raw == null || raw.isEmpty) {
@@ -95,46 +113,45 @@ class OfflineOutboxService {
   Future<PendingOfflineMutation> enqueue({
     required OfflineMutationType type,
     required Map<String, dynamic> payload,
-  }) async {
+  }) => _serialize(() async {
     final entry = PendingOfflineMutation(
       id: _generateId(),
       type: type,
-      payload: Map<String, dynamic>.from(payload),
+      payload: FirebaseJson.normalizeMap(payload),
       createdAt: DateTime.now(),
     );
 
-    final items = await getPendingMutations();
+    final items = await _readPendingMutations();
     items.add(entry);
     await _save(items);
     return entry;
-  }
+  });
 
-  Future<void> remove(String id) async {
-    final items = await getPendingMutations();
+  Future<void> remove(String id) => _serialize(() async {
+    final items = await _readPendingMutations();
     items.removeWhere((item) => item.id == id);
     await _save(items);
-  }
+  });
 
-  Future<void> replace(PendingOfflineMutation mutation) async {
-    final items = await getPendingMutations();
+  Future<void> replace(PendingOfflineMutation mutation) => _serialize(() async {
+    final items = await _readPendingMutations();
     final index = items.indexWhere((item) => item.id == mutation.id);
-    if (index == -1) {
-      items.add(mutation);
-    } else {
-      items[index] = mutation;
-    }
+    if (index == -1) return;
+    items[index] = mutation;
     await _save(items);
-  }
+  });
 
-  Future<void> clear() async {
+  Future<void> clear() => _serialize(() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_storageKey);
-  }
+  });
 
   Future<void> _save(List<PendingOfflineMutation> items) async {
     final prefs = await SharedPreferences.getInstance();
     final raw = json.encode(items.map((item) => item.toJson()).toList());
-    await prefs.setString(_storageKey, raw);
+    if (!await prefs.setString(_storageKey, raw)) {
+      throw StateError('Failed to persist offline outbox');
+    }
   }
 
   String _generateId() {

@@ -65,8 +65,7 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
           task: widget.task,
           progressList: progressList,
           creatorName:
-              ApiService.currentUser?['displayName']?.toString() ??
-              'الإدارة',
+              ApiService.currentUser?['displayName']?.toString() ?? 'الإدارة',
         );
         await Printing.layoutPdf(onLayout: (format) => doc.save());
       }
@@ -147,7 +146,10 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
           task.title,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           PopupMenuButton<String>(
@@ -173,12 +175,18 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
         stream: _apiService.streamTaskProgressForTask(task.id),
         builder: (context, snapshot) {
           final progressList = (snapshot.data ?? [])
-              .map((m) => TaskProgressModel.fromMap(Map<String, dynamic>.from(m)))
+              .map(
+                (m) => TaskProgressModel.fromMap(Map<String, dynamic>.from(m)),
+              )
               .toList();
 
-          final completedCount = progressList.where((p) => p.isCompleted).length;
+          final completedCount = progressList
+              .where((p) => p.isCompleted)
+              .length;
           final overdueCount = progressList.where((p) => p.isOverdue).length;
-          final inProgressCount = progressList.where((p) => p.isInProgress).length;
+          final inProgressCount = progressList
+              .where((p) => p.isInProgress)
+              .length;
           final pendingCount = progressList.where((p) => p.isPending).length;
 
           return ListView(
@@ -212,10 +220,16 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _statCard('منجز', completedCount, Colors.green)),
+                  Expanded(
+                    child: _statCard('منجز', completedCount, Colors.green),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _statCard('قيد التنفيذ', inProgressCount, Colors.blueAccent),
+                    child: _statCard(
+                      'قيد التنفيذ',
+                      inProgressCount,
+                      Colors.blueAccent,
+                    ),
                   ),
                 ],
               ),
@@ -226,7 +240,9 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
                     child: _statCard('متأخر', overdueCount, Colors.redAccent),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: _statCard('لم يبدأ', pendingCount, Colors.grey)),
+                  Expanded(
+                    child: _statCard('لم يبدأ', pendingCount, Colors.grey),
+                  ),
                 ],
               ),
               const SizedBox(height: 20),
@@ -292,7 +308,9 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _statusColor(progress.status).withValues(alpha: 0.15),
+                          color: _statusColor(
+                            progress.status,
+                          ).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -413,9 +431,7 @@ class _ProgressDetailSheetState extends State<_ProgressDetailSheet> {
                                       fit: BoxFit.cover,
                                     ),
                                   )
-                                : const CircleAvatar(
-                                    child: Icon(Icons.update),
-                                  ),
+                                : const CircleAvatar(child: Icon(Icons.update)),
                             title: Text(
                               'القيمة: ${update.value} (${update.percent}%)',
                               style: const TextStyle(color: Colors.white),

@@ -1,8 +1,9 @@
+import '../widgets/organization_cluster_canvas.dart';
+import '../models/organization_tree.dart';
+import '../services/organization_repository.dart';
+import '../widgets/organization_move_dialog.dart';
+import '../utils/organization_capture.dart';
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-import 'dart:math'; // للحسابات الرياضية
-import 'package:animate_do/animate_do.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/add_user_screen.dart';
@@ -10,9 +11,7 @@ import 'package:drone_academy/screens/user_details_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
-import 'package:graphview/GraphView.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -31,6 +30,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       TransformationController();
   late AppLocalizations l10n;
   final GlobalKey _chartKey = GlobalKey();
+  final GlobalKey _viewportKey = GlobalKey();
 
   // مفتاح للـ GraphView لحساب حجم المحتوى
   final GlobalKey _graphViewKey = GlobalKey();
@@ -38,11 +38,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
   String? _highlightedUserId;
   late Future<List<dynamic>> _futureUsers;
 
-  final Graph graph = Graph();
-  final SugiyamaConfiguration builder = SugiyamaConfiguration()
-    ..orientation = SugiyamaConfiguration.ORIENTATION_TOP_BOTTOM
-    ..nodeSeparation = 40
-    ..levelSeparation = 80;
+  final _canvasKey = GlobalKey<OrganizationClusterCanvasState>();
 
   @override
   void initState() {
@@ -57,6 +53,12 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
   }
 
   @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     l10n = AppLocalizations.of(context)!;
@@ -64,56 +66,28 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
 
   // --- دالة "احتواء الشاشة" المحسنة ---
   void _fitToScreen({double? customScale}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final RenderBox? graphBox =
-          _graphViewKey.currentContext?.findRenderObject() as RenderBox?;
-      final RenderBox? containerBox =
-          _chartKey.currentContext?.findRenderObject() as RenderBox?;
-
-      if (graphBox != null && containerBox != null) {
-        final graphSize = graphBox.size;
-        final containerSize = containerBox.size;
-
-        if (graphSize.width == 0 || graphSize.height == 0) return;
-
-        // تحديد نسبة التقريب
-        double scale;
-        if (customScale != null) {
-          scale = customScale;
-        } else {
-          // حساب النسبة تلقائياً
-          final double scaleX = containerSize.width / graphSize.width;
-          final double scaleY = containerSize.height / graphSize.height;
-          scale = min(scaleX, scaleY) * 0.9; // هامش أمان
-        }
-
-        // حساب الإزاحة للتوسط
-        final double dx = (containerSize.width - graphSize.width * scale) / 2;
-        final double dy = (containerSize.height - graphSize.height * scale) / 2;
-
-        // تطبيق التحويل
-        _transformationController.value =
-            Matrix4.translationValues(dx, dy, 0) *
-            Matrix4.diagonal3Values(scale, scale, 1);
-      }
-    });
+    if (customScale == null) {
+      _canvasKey.currentState?.fit();
+      return;
+    }
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox) return;
+    final center = _transformationController.toScene(
+      viewport.size.center(Offset.zero),
+    );
+    _transformationController.value = Matrix4.identity()
+      ..translateByDouble(
+        viewport.size.width / 2 - center.dx * customScale,
+        viewport.size.height / 2 - center.dy * customScale,
+        0,
+        1,
+      )
+      ..scaleByDouble(customScale, customScale, 1, 1);
   }
 
-  // --- أدوات التصدير ---
   Future<void> _captureAndSaveImage() async {
     try {
-      RenderRepaintBoundary? boundary =
-          _chartKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-
-      ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (byteData == null) return;
-
-      final pngBytes = byteData.buffer.asUint8List();
+      final pngBytes = await captureOrganizationChart(_chartKey);
       final tempDir = await getTemporaryDirectory();
       final file = await File(
         '${tempDir.path}/org_chart_${DateTime.now().millisecondsSinceEpoch}.png',
@@ -131,18 +105,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
 
   Future<void> _captureAndSharePdf() async {
     try {
-      RenderRepaintBoundary? boundary =
-          _chartKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-
-      ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (byteData == null) return;
-
-      final pngBytes = byteData.buffer.asUint8List();
+      final pngBytes = await captureOrganizationChart(_chartKey);
       final doc = pw.Document();
       final pdfImage = pw.MemoryImage(pngBytes);
 
@@ -161,84 +124,8 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     }
   }
 
-  void _showSearchDialog(List<dynamic> users) {
-    TextEditingController searchCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          final filtered = users.where((u) {
-            final name = (u['displayName'] ?? '').toString().toLowerCase();
-            return name.contains(searchCtrl.text.toLowerCase());
-          }).toList();
-
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1E2230),
-            title: const Text(
-              "بحث عن مستخدم",
-              style: TextStyle(color: Colors.white),
-            ),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 300,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: searchCtrl,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      hintText: "اكتب الاسم...",
-                      hintStyle: TextStyle(color: Colors.grey),
-                      prefixIcon: Icon(Icons.search, color: Colors.grey),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey),
-                      ),
-                    ),
-                    onChanged: (v) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final user = filtered[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundImage:
-                                (user['photoUrl'] != null &&
-                                    user['photoUrl'].isNotEmpty)
-                                ? CachedNetworkImageProvider(user['photoUrl'])
-                                : null,
-                            child: (user['photoUrl'] == null)
-                                ? const Icon(Icons.person)
-                                : null,
-                          ),
-                          title: Text(
-                            user['displayName'] ?? 'Unknown',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          onTap: () {
-                            this.setState(() {
-                              _highlightedUserId = user['id'] ?? user['uid'];
-                            });
-                            Navigator.pop(context);
-                            showCustomSnackBar(
-                              context,
-                              "تم تحديد المستخدم: ${user['displayName']}",
-                              isError: false,
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+  void _showSearchDialog(List<dynamic> records) {
+    _canvasKey.currentState?.openSearch();
   }
 
   @override
@@ -250,80 +137,29 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
         backgroundColor: const Color(0xFF111318),
         elevation: 0,
         actions: [
-          // زر القائمة للتحكم في الحجم
-          PopupMenuButton<double>(
-            icon: const Icon(Icons.zoom_in_map),
-            tooltip: "تغيير حجم العرض",
-            color: const Color(0xFF1E2230), // لون الخلفية
-            onSelected: (value) => _fitToScreen(customScale: value),
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: null,
-                child: Text(
-                  "احتواء تلقائي (Fit)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 1.0,
-                child: Text(
-                  "حجم أصلي (100%)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuItem(
-                value: 0.9,
-                child: Text(
-                  "تصغير (90%)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuItem(
-                value: 0.7,
-                child: Text(
-                  "تصغير (70%)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuItem(
-                value: 0.5,
-                child: Text(
-                  "تصغير (50%)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuItem(
-                value: 0.3,
-                child: Text(
-                  "تصغير (30%)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuItem(
-                value: 0.1,
-                child: Text(
-                  "تصغير (10%)",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
           IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: "بحث",
+            tooltip: 'قائمة الهيكل ومراجعته',
+            icon: const Icon(Icons.view_list_outlined),
             onPressed: () =>
-                _futureUsers.then((users) => _showSearchDialog(users)),
+                Navigator.pushNamed(context, '/organization_workspace'),
           ),
           IconButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            tooltip: l10n.exportAsPdf,
-            onPressed: _captureAndSharePdf,
+            tooltip: 'بحث في الخريطة',
+            icon: const Icon(Icons.search),
+            onPressed: () => _showSearchDialog(const []),
           ),
-          IconButton(
-            icon: const Icon(Icons.camera_alt_outlined),
-            tooltip: l10n.saveAsImage,
-            onPressed: _captureAndSaveImage,
+          PopupMenuButton<String>(
+            tooltip: 'التصدير والتحديث',
+            onSelected: (value) {
+              if (value == 'pdf') _captureAndSharePdf();
+              if (value == 'image') _captureAndSaveImage();
+              if (value == 'refresh') _refreshChart();
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'pdf', child: Text('تصدير PDF')),
+              PopupMenuItem(value: 'image', child: Text('حفظ صورة')),
+              PopupMenuItem(value: 'refresh', child: Text('تحديث البيانات')),
+            ],
           ),
         ],
       ),
@@ -358,8 +194,17 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             child: FutureBuilder<List<dynamic>>(
               future: _futureUsers,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: _refreshChart,
+                      child: const Text('تعذر تحميل الهيكل • إعادة المحاولة'),
+                    ),
+                  );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return Center(
@@ -371,65 +216,33 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                 }
 
                 final allUsers = snapshot.data!;
-                graph.nodes.clear();
-                graph.edges.clear();
-                final Map<String, Node> nodesMap = {};
-                final Map<String, Map<String, dynamic>> usersDataMap = {};
-
-                for (var user in allUsers) {
-                  final id = user['id'] ?? user['uid'];
-                  if (id != null) {
-                    nodesMap[id] = Node.Id(id);
-                    graph.addNode(nodesMap[id]!);
-                    usersDataMap[id] = user as Map<String, dynamic>;
-                  }
-                }
-
-                for (var user in allUsers) {
-                  final id = user['id'] ?? user['uid'];
-                  final parentId = user['parentId'] as String?;
-                  if (parentId != null &&
-                      parentId.isNotEmpty &&
-                      nodesMap.containsKey(parentId) &&
-                      nodesMap.containsKey(id)) {
-                    graph.addEdge(nodesMap[parentId]!, nodesMap[id]!);
-                  }
-                }
-
-                // استدعاء التوسيط التلقائي عند اكتمال بناء الرسم لأول مرة
-                if (_chartKey.currentContext == null) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => _fitToScreen(),
-                  );
-                }
-
-                return InteractiveViewer(
-                  transformationController: _transformationController,
-                  constrained: false,
-                  boundaryMargin: const EdgeInsets.all(
-                    500,
-                  ), // هامش كبير للسماح بالحركة
-                  minScale: 0.001,
-                  maxScale: 6.0,
-                  child: RepaintBoundary(
-                    key: _chartKey,
-                    child: Center(
-                      child: GraphView(
-                        key: _graphViewKey,
-                        graph: graph,
-                        algorithm: SugiyamaAlgorithm(builder),
-                        paint: Paint()
-                          ..color = Colors.grey.withValues(alpha: 0.3)
-                          ..strokeWidth = 1.5
-                          ..style = PaintingStyle.stroke,
-                        builder: (Node node) {
-                          final id = node.key!.value as String;
-                          final user = usersDataMap[id]!;
-                          return _buildNodeWidget(user, allUsers);
-                        },
-                      ),
-                    ),
-                  ),
+                return OrganizationClusterCanvas(
+                  key: _canvasKey,
+                  records: allUsers
+                      .map((r) => Map<String, dynamic>.from(r))
+                      .toList(),
+                  people: true,
+                  controller: _transformationController,
+                  captureKey: _chartKey,
+                  contentKey: _graphViewKey,
+                  viewportKey: _viewportKey,
+                  highlightedId: _highlightedUserId,
+                  layoutKey:
+                      'ORG_CANVAS_V1_${ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'] ?? 'session'}_people',
+                  onNodeTap: (entry) =>
+                      _showNodeOptionsDialog(entry.data, allUsers),
+                  onReparent: (tree, entry, parent) async {
+                    final changed = await showOrganizationMove(
+                      context,
+                      tree: tree,
+                      entry: entry,
+                      repository: OrganizationRepository(),
+                      proposedParentId: parent,
+                      startAtPreview: true,
+                    );
+                    if (changed && mounted) _refreshChart();
+                    return changed;
+                  },
                 );
               },
             ),
@@ -467,118 +280,6 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     );
   }
 
-  Widget _buildNodeWidget(Map<String, dynamic> user, List<dynamic> allUsers) {
-    final String role = user['role'] ?? 'trainee';
-    final String name = user['displayName'] ?? 'Unknown';
-    final String? photoUrl = user['photoUrl'];
-    final bool isHighlighted =
-        (user['id'] ?? user['uid']) == _highlightedUserId;
-
-    Color startColor, endColor;
-    IconData roleIcon;
-
-    switch (role.toLowerCase()) {
-      case 'owner':
-        startColor = const Color(0xFFFFD700);
-        endColor = const Color(0xFFFFA000);
-        roleIcon = Icons.workspace_premium;
-        break;
-      case 'admin':
-        startColor = const Color(0xFFFF5252);
-        endColor = const Color(0xFFD32F2F);
-        roleIcon = Icons.shield;
-        break;
-      case 'trainer':
-        startColor = const Color(0xFF448AFF);
-        endColor = const Color(0xFF1976D2);
-        roleIcon = Icons.school;
-        break;
-      default:
-        startColor = const Color(0xFF69F0AE);
-        endColor = const Color(0xFF388E3C);
-        roleIcon = Icons.person;
-    }
-
-    return InkWell(
-      onTap: () => _showNodeOptionsDialog(user, allUsers),
-      child: FadeInUp(
-        duration: const Duration(milliseconds: 500),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          width: 150,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: isHighlighted
-                ? Border.all(color: Colors.white, width: 3)
-                : null,
-            gradient: LinearGradient(
-              colors: [
-                const Color(0xFF1E2230).withValues(alpha: 0.9),
-                const Color(0xFF111318).withValues(alpha: 0.9),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: endColor.withValues(alpha: 0.3),
-                spreadRadius: 1,
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                height: 4,
-                width: 50,
-                decoration: BoxDecoration(
-                  color: endColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 8),
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.grey.shade800,
-                backgroundImage: (photoUrl != null && photoUrl.isNotEmpty)
-                    ? CachedNetworkImageProvider(photoUrl)
-                    : null,
-                child: (photoUrl == null)
-                    ? Icon(roleIcon, color: endColor, size: 26)
-                    : null,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                role.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: startColor,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 4),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _showNodeOptionsDialog(
     Map<String, dynamic> user,
     List<dynamic> allUsers,
@@ -611,7 +312,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             ListTile(
               leading: const Icon(Icons.edit, color: Colors.amber),
               title: Text(
-                l10n.edit,
+                'نقل التبعية الإدارية',
                 style: const TextStyle(color: Colors.white),
               ),
               onTap: () {
@@ -634,7 +335,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
               ListTile(
                 leading: const Icon(Icons.delete, color: Colors.red),
                 title: Text(
-                  l10n.delete,
+                  'فك الارتباط الإداري',
                   style: const TextStyle(color: Colors.red),
                 ),
                 onTap: () {
@@ -648,110 +349,25 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     );
   }
 
-  void _showEditUserDialog(Map<String, dynamic> user, List<dynamic> allUsers) {
-    String currentRole = user['role'] ?? 'trainee';
-    String? currentParentId = user['parentId'];
-    if (currentParentId == "") currentParentId = null;
-    final userId = user['id'] ?? user['uid'];
-    final potentialParents = allUsers
-        .where((u) => (u['id'] ?? u['uid']) != userId)
-        .toList();
-
-    if (currentParentId != null) {
-      final exists = potentialParents.any(
-        (u) => (u['id'] ?? u['uid']) == currentParentId,
-      );
-      if (!exists) currentParentId = null;
-    }
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSt) => AlertDialog(
-          backgroundColor: const Color(0xFF1E2230),
-          title: const Text(
-            "تعديل العقدة",
-            style: TextStyle(color: Colors.white),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButton<String>(
-                value: currentRole,
-                dropdownColor: const Color(0xFF2C2C2C),
-                style: const TextStyle(color: Colors.white),
-                items: ['admin', 'trainer', 'trainee']
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                    .toList(),
-                onChanged: (v) => setSt(() => currentRole = v!),
-              ),
-              const SizedBox(height: 10),
-              DropdownButton<String?>(
-                value: currentParentId,
-                dropdownColor: const Color(0xFF2C2C2C),
-                style: const TextStyle(color: Colors.white),
-                hint: const Text(
-                  "اختر المسؤول",
-                  style: TextStyle(color: Colors.grey),
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text("بدون مسؤول"),
-                  ),
-                  ...potentialParents.map(
-                    (p) => DropdownMenuItem(
-                      value: p['id'] ?? p['uid'],
-                      child: Text(p['displayName'] ?? 'Unknown'),
-                    ),
-                  ),
-                ],
-                onChanged: (v) => setSt(() => currentParentId = v),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("إلغاء"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final dialogContext = ctx;
-                final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
-                try {
-                  await _apiService.updateUser({
-                    'uid': userId,
-                    'role': currentRole,
-                    'parentId': currentParentId ?? '',
-                  });
-                  if (!mounted) return;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
-                    if (rootNavigator.canPop()) {
-                      rootNavigator.pop();
-                    }
-                    _refreshChart();
-                  });
-                } catch (_) {
-                  if (mounted) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
-                      showCustomSnackBar(
-                        context,
-                        'فشل تحديث العلاقة الإدارية',
-                        isError: true,
-                      );
-                    });
-                  }
-                }
-              },
-              child: const Text("حفظ"),
-            ),
-          ],
-        ),
-      ),
+  void _showEditUserDialog(
+    Map<String, dynamic> user,
+    List<dynamic> allUsers,
+  ) async {
+    final tree = OrganizationTree(
+      allUsers.map((u) => Map<String, dynamic>.from(u)),
+      people: true,
     );
+    final entry = tree.entries[(user['id'] ?? user['uid']).toString()];
+    if (entry == null || entry.owner) return;
+    if (await showOrganizationMove(
+          context,
+          tree: tree,
+          entry: entry,
+          repository: OrganizationRepository(),
+        ) &&
+        mounted) {
+      _refreshChart();
+    }
   }
 
   void _showSelectSubordinateDialog(
@@ -760,9 +376,18 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
   ) {
     final parentId = parentUser['id'] ?? parentUser['uid'];
 
-    // إظهار جميع المستخدمين ما عدا الشخص نفسه
+    final safeTree = OrganizationTree(
+      allUsers.map((u) => Map<String, dynamic>.from(u)),
+      people: true,
+    );
+    // Prevent moving an ancestor underneath a descendant.
     final potentialSubordinates = allUsers
-        .where((u) => (u['id'] ?? u['uid']) != parentId)
+        .where(
+          (u) => safeTree.canMove(
+            (u['id'] ?? u['uid']).toString(),
+            parentId.toString(),
+          ),
+        )
         .toList();
     potentialSubordinates.sort(
       (a, b) => (a['displayName'] ?? '').compareTo(b['displayName'] ?? ''),
@@ -844,12 +469,18 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                           ),
                           onTap: () async {
                             final dialogContext = context;
-                            final rootNavigator = Navigator.of(dialogContext, rootNavigator: true);
+                            final rootNavigator = Navigator.of(
+                              dialogContext,
+                              rootNavigator: true,
+                            );
                             try {
-                              await _apiService.updateUser({
-                                'uid': u['id'] ?? u['uid'],
-                                'parentId': parentId,
-                              });
+                              await OrganizationRepository().move(
+                                people: true,
+                                id: (u['id'] ?? u['uid']).toString(),
+                                parentId: parentId.toString(),
+                                expectedParentId: (u['parentId'] ?? '')
+                                    .toString(),
+                              );
                               if (!mounted) return;
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 if (!mounted) return;
@@ -865,7 +496,9 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                               });
                             } catch (_) {
                               if (mounted) {
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                WidgetsBinding.instance.addPostFrameCallback((
+                                  _,
+                                ) {
                                   if (!mounted) return;
                                   showCustomSnackBar(
                                     context,
@@ -896,11 +529,11 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E2230),
         title: Text(
-          l10n.confirmDeletion,
+          'فك الارتباط الإداري',
           style: const TextStyle(color: Colors.white),
         ),
         content: Text(
-          "${l10n.areYouSureDelete} (${user['displayName']})?",
+          "إعادة ${user['displayName']} إلى المستوى الرئيسي؟ تبقى بيانات الحساب وصلاحياته محفوظة.",
           style: const TextStyle(color: Colors.white70),
         ),
         actions: [
@@ -913,11 +546,19 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             onPressed: () async {
               final dialogContext = ctx;
               try {
-                await _apiService.deleteUser(userId);
+                await OrganizationRepository().move(
+                  people: true,
+                  id: userId.toString(),
+                  parentId: '',
+                  expectedParentId: (user['parentId'] ?? '').toString(),
+                );
                 if (!mounted) return;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  if (Navigator.of(dialogContext, rootNavigator: true).canPop()) {
+                  if (Navigator.of(
+                    dialogContext,
+                    rootNavigator: true,
+                  ).canPop()) {
                     Navigator.of(dialogContext, rootNavigator: true).pop();
                   }
                   _refreshChart();
@@ -928,14 +569,14 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                     if (!mounted) return;
                     showCustomSnackBar(
                       context,
-                      'فشل حذف المستخدم',
+                      'تعذر فك الارتباط الإداري',
                       isError: true,
                     );
                   });
                 }
               }
             },
-            child: Text(l10n.delete),
+            child: const Text('تأكيد فك الارتباط'),
           ),
         ],
       ),

@@ -1,9 +1,11 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+import '../task_progress_update.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../offline_outbox_service.dart';
 import 'api_client_base.dart';
 
 mixin TasksCompetitionsApiMixin on ApiClientBase {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore => firestore;
 
   // ===========================================================================
   // Competitions (المسابقات والمشاركات)
@@ -19,7 +21,7 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
     });
   }
 
-  Future<List<dynamic>> fetchCompetitions() async {
+  Future<List<dynamic>> fetchCompetitions({bool throwOnError = false}) async {
     try {
       final snapshot = await _firestore.collection('competitions').get();
       return snapshot.docs.map((doc) {
@@ -29,6 +31,7 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       }).toList();
     } catch (e) {
       logApiError("FETCH_COMPETITIONS_FIRESTORE", e.toString());
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -36,7 +39,7 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
   Future<List<dynamic>> getCompetitions({bool forceRefresh = false}) {
     return fetchWithCache(
       cacheKey: 'CACHE_COMPETITIONS_FUTURE',
-      fetcher: fetchCompetitions,
+      fetcher: () => fetchCompetitions(throwOnError: true),
       forceRefresh: forceRefresh,
     );
   }
@@ -123,8 +126,9 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
   }
 
   Future<List<dynamic>> fetchCompetitionEntriesForTrainee(
-    String traineeUid,
-  ) async {
+    String traineeUid, {
+    bool throwOnError = false,
+  }) async {
     try {
       final snapshot = await _firestore
           .collection('competition_entries')
@@ -138,6 +142,7 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       }).toList();
     } catch (e) {
       logApiError("FETCH_TRAINEE_COMP_ENTRIES_FIRESTORE", e.toString());
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -148,7 +153,8 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
   }) {
     return fetchWithCache(
       cacheKey: 'CACHE_COMP_ENTRIES_TRAINEE_$traineeUid',
-      fetcher: () => fetchCompetitionEntriesForTrainee(traineeUid),
+      fetcher: () =>
+          fetchCompetitionEntriesForTrainee(traineeUid, throwOnError: true),
       forceRefresh: forceRefresh,
     );
   }
@@ -230,6 +236,7 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       final requesterUid = user?['uid'] ?? user?['id'];
       final payload = Map<String, dynamic>.from(data);
       payload['createdBy'] = requesterUid;
+      payload['isActive'] ??= true;
       payload['createdByName'] = user?['displayName'] ?? user?['email'] ?? '';
       payload['createdAt'] = FieldValue.serverTimestamp();
       payload['updatedAt'] = FieldValue.serverTimestamp();
@@ -301,36 +308,108 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
     }
   }
 
+  List<dynamic> _joinMyTasks(
+    String uid,
+    List<Map<String, dynamic>> tasks,
+    List<Map<String, dynamic>> progress,
+  ) {
+    final now = DateTime.now();
+    final today = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).toIso8601String().split('T').first;
+    final role = currentSessionUser?['role'];
+    return tasks
+        .where((task) {
+          if (task['assignMode'] == 'users') {
+            return (task['assignUserIds'] as List? ?? []).contains(uid);
+          }
+          if (task['assignMode'] == 'role') return task['assignRole'] == role;
+          return true;
+        })
+        .map((task) {
+          final occurrence = task['recurrence'] == 'weekly' ? today : 'once';
+          final matches = progress.where(
+            (p) =>
+                p['taskId'] == task['id'] &&
+                (p['occurrenceKey'] ?? 'once') == occurrence,
+          );
+          return {
+            ...task,
+            'progress': matches.isNotEmpty
+                ? matches.first
+                : {
+                    'id': '${uid}_${task['id']}_$occurrence',
+                    'taskId': task['id'],
+                    'userId': uid,
+                    'type': task['type'],
+                    'targetValue': task['targetValue'] ?? 0,
+                    'unit': task['unit'] ?? '',
+                    'occurrenceKey': occurrence,
+                  },
+          };
+        })
+        .toList();
+  }
+
   Stream<List<dynamic>> streamMyTasks(String uid) {
-    return _firestore
-        .collection('tasks')
-        .where('isActive', isEqualTo: true)
-        .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            final data = Map<String, dynamic>.from(doc.data());
-            data['id'] = doc.id;
-            return data;
-          }).toList();
-        });
+    late StreamController<List<dynamic>> controller;
+    StreamSubscription? tasksSub;
+    StreamSubscription? progressSub;
+    List<Map<String, dynamic>>? tasks;
+    List<Map<String, dynamic>>? progress;
+    void emit() {
+      if (!controller.isClosed && tasks != null && progress != null) {
+        controller.add(_joinMyTasks(uid, tasks!, progress!));
+      }
+    }
+
+    controller = StreamController<List<dynamic>>(
+      onListen: () {
+        tasksSub = _firestore
+            .collection('tasks')
+            .where('isActive', isEqualTo: true)
+            .snapshots()
+            .listen((snapshot) {
+              tasks = snapshot.docs
+                  .map((d) => {...d.data(), 'id': d.id})
+                  .toList();
+              emit();
+            }, onError: controller.addError);
+        progressSub = _firestore
+            .collection('task_progress')
+            .where('userId', isEqualTo: uid)
+            .snapshots()
+            .listen((snapshot) {
+              progress = snapshot.docs
+                  .map((d) => {...d.data(), 'id': d.id})
+                  .toList();
+              emit();
+            }, onError: controller.addError);
+      },
+      onCancel: () async {
+        await tasksSub?.cancel();
+        await progressSub?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   Future<List<dynamic>> fetchMyTasks(String uid) async {
-    try {
-      final snapshot = await _firestore
-          .collection('tasks')
-          .where('isActive', isEqualTo: true)
-          .get();
-
-      return snapshot.docs.map((doc) {
-        final data = Map<String, dynamic>.from(doc.data());
-        data['id'] = doc.id;
-        return data;
-      }).toList();
-    } catch (e) {
-      logApiError("FETCH_MY_TASKS_FIRESTORE", e.toString());
-      return [];
-    }
+    final tasks = await _firestore
+        .collection('tasks')
+        .where('isActive', isEqualTo: true)
+        .get();
+    final progress = await _firestore
+        .collection('task_progress')
+        .where('userId', isEqualTo: uid)
+        .get();
+    return _joinMyTasks(
+      uid,
+      tasks.docs.map((d) => {...d.data(), 'id': d.id}).toList(),
+      progress.docs.map((d) => {...d.data(), 'id': d.id}).toList(),
+    );
   }
 
   Stream<List<dynamic>> streamTaskProgressForTask(String taskId) {
@@ -405,40 +484,72 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
 
   Future<bool> submitTaskProgressUpdate(Map<String, dynamic> data) async {
     try {
-      final progressId = data['progressId']?.toString();
+      final progressId = data['progressId']?.toString() ?? '';
       final user = currentSessionUser;
       final requesterUid = user?['uid'] ?? user?['id'];
-
-      final updatePayload = {
-        'lastUpdateAt': FieldValue.serverTimestamp(),
-        'status': data['status'] ?? 'in_progress',
-        'percent': data['percent'] ?? 0,
-        'notes': data['notes'] ?? '',
-      };
-
-      if (progressId != null && progressId.isNotEmpty) {
-        await _firestore
-            .collection('task_progress')
-            .doc(progressId)
-            .set(updatePayload, SetOptions(merge: true));
-
-        await _firestore
-            .collection('task_progress')
-            .doc(progressId)
-            .collection('updates')
-            .add({
-              ...data,
-              'timestamp': FieldValue.serverTimestamp(),
-              'updatedBy': requesterUid,
-            });
-      }
-
-      if (requesterUid != null) {
-        await invalidateCacheKey('CACHE_MY_TASKS_$requesterUid');
-      }
+      if (progressId.isEmpty || requesterUid == null) return false;
+      final ref = _firestore.collection('task_progress').doc(progressId);
+      final mutationId = data['clientMutationId']?.toString();
+      final updateRef = ref.collection('updates').doc(mutationId);
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(ref);
+        final progress = snapshot.data() ?? <String, dynamic>{};
+        final taskId = (progress['taskId'] ?? data['taskId'])?.toString();
+        if (taskId == null || taskId.isEmpty) {
+          throw ArgumentError('Missing task');
+        }
+        final taskSnapshot = await transaction.get(
+          _firestore.collection('tasks').doc(taskId),
+        );
+        final task = taskSnapshot.data();
+        if (task == null) throw ArgumentError('Task not found');
+        if (progress.isNotEmpty && progress['userId'] != requesterUid) {
+          throw ArgumentError('Progress belongs to another user');
+        }
+        final assigned = task['assignMode'] == 'users'
+            ? (task['assignUserIds'] as List? ?? []).contains(requesterUid)
+            : task['assignMode'] == 'role'
+            ? task['assignRole'] == (user?['role'])
+            : true;
+        if (!assigned) throw ArgumentError('Task is not assigned to this user');
+        if (mutationId != null && (await transaction.get(updateRef)).exists) {
+          return;
+        }
+        final fields = buildTaskProgressUpdate(
+          task: task,
+          progress: progress,
+          input: data,
+          now: DateTime.now(),
+        );
+        transaction.set(ref, {
+          if (!snapshot.exists) ...{
+            'taskId': taskId,
+            'taskTitle': task['title'],
+            'userId': requesterUid,
+            'userName': user?['displayName'] ?? '',
+            'userRole': user?['role'] ?? '',
+            'type': task['type'],
+            'targetValue': task['targetValue'] ?? 0,
+            'unit': task['unit'] ?? '',
+            'occurrenceKey': data['occurrenceKey'] ?? 'once',
+          },
+          ...fields,
+        }, SetOptions(merge: true));
+        transaction.set(updateRef, {
+          ...data,
+          'value': fields['currentValue'] ?? 0,
+          'percent': fields['percent'],
+          'status': fields['status'],
+          'createdAt': FieldValue.serverTimestamp(),
+          'timestamp': FieldValue.serverTimestamp(),
+          'createdByUid': requesterUid,
+          'updatedBy': requesterUid,
+        });
+      });
+      await invalidateCacheKey('CACHE_MY_TASKS_$requesterUid');
       return true;
     } catch (e) {
-      logApiError("SUBMIT_TASK_PROGRESS_FIRESTORE", e.toString());
+      logApiError('SUBMIT_TASK_PROGRESS_FIRESTORE', e.toString());
       return false;
     }
   }
@@ -446,6 +557,9 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
   Future<OfflineSubmitStatus> submitTaskProgressUpdateWithOfflineFallback(
     Map<String, dynamic> data,
   ) async {
+    if ((data['progressId']?.toString() ?? '').isEmpty) {
+      return OfflineSubmitStatus.failed;
+    }
     final payload = Map<String, dynamic>.from(data);
     payload['clientMutationId'] ??= createClientMutationId(
       'task_progress_update',

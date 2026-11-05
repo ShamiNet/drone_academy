@@ -1,9 +1,13 @@
+import 'notification_service.dart';
+import 'device_identity.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'firebase_json.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import '../utils/admin_access.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 // تصدير الأساس والـ Mixins لضمان عمل كافة الشاشات دون كسر
@@ -37,6 +41,89 @@ class ApiService extends ApiClientBase
   factory ApiService() => _instance;
   ApiService._internal();
 
+  @visibleForTesting
+  ApiService.forTesting({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+    DateTime Function()? now,
+    Future<Map<String, dynamic>> Function(Map<String, dynamic>)? aiInvoker,
+    Future<String?> Function()? deviceIdProvider,
+  }) : _authOverride = auth,
+       _firestoreOverride = firestore,
+       _nowOverride = now,
+       _aiInvokerOverride = aiInvoker,
+       _deviceIdOverride =
+           deviceIdProvider ??
+           (() async => 'academy_android_${List.filled(64, 'a').join()}');
+
+  Future<Map<String, dynamic>> Function(Map<String, dynamic>)?
+  _aiInvokerOverride;
+  @override
+  Future<Map<String, dynamic>> invokeAcademyAi(
+    Map<String, dynamic> payload,
+  ) async {
+    final Map<String, dynamic> actor;
+    try {
+      actor = await AdminAccess.verify(
+        ownerOnly: true,
+        auth: _auth,
+        firestore: firestore,
+      ).timeout(const Duration(seconds: 12));
+    } on FirebaseException {
+      throw StateError(
+        'تعذر التحقق من الجلسة. تحقق من الإنترنت وصلاحية الحساب ثم أعد المحاولة.',
+      );
+    } on TimeoutException {
+      throw StateError(
+        'انتهت مهلة التحقق من الجلسة. تحقق من الإنترنت ثم أعد المحاولة.',
+      );
+    }
+    final uid = actor['uid'] as String;
+    try {
+      final override = _aiInvokerOverride;
+      final Map<String, dynamic> result;
+      if (override != null) {
+        result = await override(payload).timeout(const Duration(seconds: 100));
+      } else {
+        final response =
+            await FirebaseFunctions.instanceFor(region: 'us-central1')
+                .httpsCallable(
+                  'academyai',
+                  options: HttpsCallableOptions(
+                    timeout: const Duration(seconds: 100),
+                  ),
+                )
+                .call(payload);
+        result = Map<String, dynamic>.from(response.data as Map);
+      }
+      if (_auth.currentUser?.uid != uid) {
+        throw StateError('تغيّرت الجلسة؛ تجاهلنا الإجابة لحماية حسابك.');
+      }
+      if (result['success'] != true ||
+          result['answer'] is! String ||
+          (result['answer'] as String).trim().isEmpty) {
+        throw StateError('لم تصل إجابة صالحة من المساعد. أعد المحاولة.');
+      }
+      return {...result, 'sessionUid': uid};
+    } on FirebaseFunctionsException catch (error) {
+      throw StateError(
+        error.message ?? 'تعذر الاتصال بالمساعد. تحقق من الشبكة وأعد المحاولة.',
+      );
+    } on TimeoutException {
+      throw StateError('انتهت مهلة الطلب. أعد المحاولة بطلب أقصر.');
+    }
+  }
+
+  Future<String?> Function()? _deviceIdOverride;
+  FirebaseAuth? _authOverride;
+  FirebaseFirestore? _firestoreOverride;
+  DateTime Function()? _nowOverride;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
+  @override
+  FirebaseFirestore get firestore =>
+      _firestoreOverride ?? FirebaseFirestore.instance;
+  DateTime get _now => (_nowOverride ?? DateTime.now)();
+
   @override
   final String baseUrl = '';
 
@@ -46,7 +133,13 @@ class ApiService extends ApiClientBase
 
   static Map<String, dynamic>? currentUser;
   static const String _userKey = 'cached_user_data';
-  Timer? _statusCheckTimer;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _profileSubscription;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _deviceSubscription;
+  int _sessionGeneration = 0;
+  bool _revokingSession = false;
+  void Function(String)? _onSessionRevoked;
 
   // ===========================================================================
   // عقود وجسور ApiClientBase
@@ -115,28 +208,20 @@ class ApiService extends ApiClientBase
   }) async {
     if (!forceRefresh) {
       final cachedInMemory = _memoryCache[cacheKey];
-      if (cachedInMemory != null && !cachedInMemory.isExpired) {
+      if (cachedInMemory != null && cachedInMemory.expiresAt.isAfter(_now)) {
         return cachedInMemory.data;
       }
-      final cachedDisk = await _loadFromDisk(cacheKey);
-      if (cachedDisk.isNotEmpty) {
-        _memoryCache[cacheKey] = CachedData(
-          cachedDisk,
-          DateTime.now().add(_cacheTTL),
-        );
-        return cachedDisk;
+      final cachedDisk = await _loadCacheRecord(cacheKey);
+      if (cachedDisk != null && cachedDisk.expiresAt.isAfter(_now)) {
+        _memoryCache[cacheKey] = cachedDisk;
+        return cachedDisk.data;
       }
     }
 
     try {
       final data = await fetcher();
-      if (data.isNotEmpty) {
-        _saveToDisk(cacheKey, data);
-        _memoryCache[cacheKey] = CachedData(
-          data,
-          DateTime.now().add(_cacheTTL),
-        );
-      }
+      await _saveToDisk(cacheKey, data);
+      _memoryCache[cacheKey] = CachedData(data, _now.add(_cacheTTL));
       return data;
     } catch (_) {
       return await _loadFromDisk(cacheKey);
@@ -155,7 +240,7 @@ class ApiService extends ApiClientBase
     void tick() async {
       if (controller.isClosed) return;
       final cached = _memoryCache[cacheKey];
-      if (cached != null && !cached.isExpired) {
+      if (cached != null && cached.expiresAt.isAfter(_now)) {
         if (!controller.isClosed) controller.add(cached.data);
         return;
       }
@@ -165,26 +250,20 @@ class ApiService extends ApiClientBase
         if (!controller.isClosed && (emitEmptyResults || data.isNotEmpty)) {
           controller.add(data);
           _saveToDisk(cacheKey, data);
-          _memoryCache[cacheKey] = CachedData(
-            data,
-            DateTime.now().add(_cacheTTL),
-          );
+          _memoryCache[cacheKey] = CachedData(data, _now.add(_cacheTTL));
         }
       } catch (_) {}
     }
 
     void start() async {
       final cached = _memoryCache[cacheKey];
-      if (cached != null && !cached.isExpired) {
+      if (cached != null && cached.expiresAt.isAfter(_now)) {
         if (!controller.isClosed) controller.add(cached.data);
       } else {
         final diskData = await _loadFromDisk(cacheKey);
         if (diskData.isNotEmpty && !controller.isClosed) {
           controller.add(diskData);
-          _memoryCache[cacheKey] = CachedData(
-            diskData,
-            DateTime.now().add(_cacheTTL),
-          );
+          // Show stale disk data, then fetch without extending its expiry.
         }
       }
       tick();
@@ -196,23 +275,48 @@ class ApiService extends ApiClientBase
       onCancel: () => timer?.cancel(),
     );
 
-    return controller.stream.asBroadcastStream();
+    return controller.stream.asBroadcastStream(
+      onCancel: (subscription) => subscription.cancel(),
+    );
   }
 
   Future<void> _saveToDisk(String key, List<dynamic> data) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, json.encode(data));
+      await prefs.setString(
+        key,
+        FirebaseJson.encode({
+          'data': data,
+          'expiresAt': _now.add(_cacheTTL).toIso8601String(),
+        }),
+      );
     } catch (_) {}
   }
 
-  Future<List<dynamic>> _loadFromDisk(String key) async {
+  Future<CachedData?> _loadCacheRecord(String key) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final str = prefs.getString(key);
-      if (str != null) return List<dynamic>.from(json.decode(str));
+      final raw = prefs.getString(key);
+      if (raw == null) return null;
+      final decoded = json.decode(raw);
+      // Legacy lists remain available offline, but are always stale.
+      if (decoded is List) {
+        return CachedData(decoded, DateTime.fromMillisecondsSinceEpoch(0));
+      }
+      if (decoded is Map && decoded['data'] is List) {
+        final expiry = DateTime.tryParse(
+          decoded['expiresAt']?.toString() ?? '',
+        );
+        if (expiry != null) {
+          return CachedData(List<dynamic>.from(decoded['data']), expiry);
+        }
+      }
     } catch (_) {}
-    return [];
+    return null;
+  }
+
+  Future<List<dynamic>> _loadFromDisk(String key) async {
+    return (await _loadCacheRecord(key))?.data ?? [];
   }
 
   void cleanExpiredCache() {
@@ -234,12 +338,8 @@ class ApiService extends ApiClientBase
   @override
   Future<Map<String, dynamic>> testServerConnectivity() async {
     try {
-      await _firestore.collection('users').limit(1).get();
-      return {
-        'success': true,
-        'statusCode': 200,
-        'mode': 'firestore',
-      };
+      await _firestore.collection('academy_users').limit(1).get();
+      return {'success': true, 'statusCode': 200, 'mode': 'firestore'};
     } catch (e) {
       return {'success': false, 'error': e.toString(), 'mode': 'firestore'};
     }
@@ -273,7 +373,7 @@ class ApiService extends ApiClientBase
       final name =
           customUserName ?? user?['displayName'] ?? user?['email'] ?? 'Unknown';
 
-      await FirebaseFirestore.instance.collection('system_errors').add({
+      await _firestore.collection('system_errors').add({
         'error': error,
         'stackTrace': stackTrace,
         'userId': user?['uid'] ?? user?['id'] ?? 'Anonymous',
@@ -286,57 +386,209 @@ class ApiService extends ApiClientBase
   }
 
   Future<String?> _getDeviceId() async {
-    final deviceInfo = DeviceInfoPlugin();
     try {
-      if (Platform.isAndroid) return (await deviceInfo.androidInfo).id;
-      if (Platform.isIOS) return (await deviceInfo.iosInfo).identifierForVendor;
-    } catch (_) {}
-    return null;
+      return await (_deviceIdOverride ?? DeviceIdentity.current)();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get _nativeOwner =>
+      _auth.currentUser?.email?.trim().toLowerCase() == AdminAccess.ownerEmail;
+
+  Future<void> _assertDeviceAllowed(String? id) async {
+    if (_nativeOwner) return;
+    if (!DeviceIdentity.isScoped(id)) {
+      throw const DeviceAccessDenied(
+        'تعذر التحقق من معرّف الجهاز. أعد تشغيل التطبيق المحدث.',
+      );
+    }
+    final ban = await _firestore
+        .collection('blocked_devices')
+        .doc(id)
+        .get(const GetOptions(source: Source.server));
+    if (ban.exists) {
+      throw DeviceAccessDenied(
+        ban.data()?['reason']?.toString() ?? 'هذا الجهاز محظور من الأكاديمية.',
+      );
+    }
+  }
+
+  Future<String?> _prepareSessionDevice(
+    Map<String, dynamic> profile,
+    String uid,
+  ) async {
+    final id = await _getDeviceId();
+    await _assertDeviceAllowed(id);
+    if (id != null && profile['lastDeviceId'] != id) {
+      await _firestore.collection('academy_users').doc(uid).update({
+        'lastDeviceId': id,
+      });
+    }
+    return id;
   }
 
   void startUserStatusMonitoring(BuildContext context) {
-    _statusCheckTimer?.cancel();
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 60), (
-      timer,
-    ) async {
-      final user = currentUser;
-      final uid = user?['uid'] ?? user?['id'];
-      if (uid == null) return;
-      try {
-        final freshData = await fetchUser(uid);
-        if (freshData != null) {
-          if (freshData['isBlocked'] == true) {
-            timer.cancel();
-            await logout();
-            if (context.mounted) {
-              Navigator.of(context).pushNamedAndRemoveUntil('/', (r) => false);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    "⛔ تم حظر حسابك من قبل الإدارة. تم تسجيل الخروج.",
-                  ),
-                  backgroundColor: Colors.red,
+    startSessionProtection(
+      onRevoked: (reason) {
+        if (!context.mounted) return;
+        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(reason), backgroundColor: Colors.red),
+        );
+      },
+    );
+  }
+
+  void startSessionProtection({required void Function(String) onRevoked}) {
+    stopMonitoring();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || currentUser == null) return;
+    final generation = _sessionGeneration;
+    _onSessionRevoked = onRevoked;
+    _profileSubscription = _firestore
+        .collection('academy_users')
+        .doc(uid)
+        .snapshots()
+        .listen(
+          (snapshot) async {
+            if (generation != _sessionGeneration ||
+                _auth.currentUser?.uid != uid) {
+              return;
+            }
+            final data = snapshot.data();
+            if (!_nativeOwner &&
+                (!snapshot.exists || data?['isBlocked'] == true)) {
+              await _revokeSession(
+                uid,
+                generation,
+                'تم إيقاف وصول حسابك إلى الأكاديمية.',
+              );
+              return;
+            }
+            if (data != null && generation == _sessionGeneration) {
+              currentUser = FirebaseJson.normalizeMap({
+                ...data,
+                'uid': uid,
+                'id': uid,
+                'email': _auth.currentUser?.email ?? '',
+              });
+            }
+          },
+          onError: (Object error) {
+            if (error is FirebaseException &&
+                error.code == 'permission-denied' &&
+                !_nativeOwner) {
+              unawaited(
+                _revokeSession(
+                  uid,
+                  generation,
+                  'لم تعد الجلسة مخولة للوصول إلى الأكاديمية.',
                 ),
               );
             }
-          } else {
-            currentUser = freshData;
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(_userKey, json.encode(freshData));
-          }
-        }
-      } catch (_) {}
-    });
+          },
+        );
+    unawaited(_watchSessionDevice(uid, generation));
+  }
+
+  Future<void> _watchSessionDevice(String uid, int generation) async {
+    final id = await _getDeviceId();
+    if (generation != _sessionGeneration ||
+        _auth.currentUser?.uid != uid ||
+        _nativeOwner) {
+      return;
+    }
+    if (!DeviceIdentity.isScoped(id)) {
+      await _revokeSession(
+        uid,
+        generation,
+        'تعذر التحقق من الجهاز. حدّث التطبيق وأعد الدخول.',
+      );
+      return;
+    }
+    _deviceSubscription = _firestore
+        .collection('blocked_devices')
+        .doc(id)
+        .snapshots()
+        .listen(
+          (snapshot) {
+            if (snapshot.exists) {
+              unawaited(
+                _revokeSession(
+                  uid,
+                  generation,
+                  'تم حظر هذا الجهاز من الأكاديمية.',
+                ),
+              );
+            }
+          },
+          onError: (Object error) {
+            if (error is FirebaseException &&
+                error.code == 'permission-denied') {
+              unawaited(
+                _revokeSession(
+                  uid,
+                  generation,
+                  'تعذر تأكيد صلاحية الجهاز. أعد الدخول.',
+                ),
+              );
+            }
+          },
+        );
+  }
+
+  Future<void> _revokeSession(String uid, int generation, String reason) async {
+    if (_nativeOwner ||
+        _revokingSession ||
+        generation != _sessionGeneration ||
+        _auth.currentUser?.uid != uid) {
+      return;
+    }
+    _revokingSession = true;
+    final notify = _onSessionRevoked;
+    try {
+      await logout();
+    } finally {
+      _revokingSession = false;
+      notify?.call(reason);
+    }
+  }
+
+  Future<void> revalidateSessionAccess() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || currentUser == null || _nativeOwner) return;
+    final generation = _sessionGeneration;
+    try {
+      final snapshot = await _firestore
+          .collection('academy_users')
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
+      if (!snapshot.exists || snapshot.data()?['isBlocked'] == true) {
+        await _revokeSession(uid, generation, 'تم حظر الحساب أو إنهاء عضويته.');
+        return;
+      }
+      await _assertDeviceAllowed(await _getDeviceId());
+    } on DeviceAccessDenied catch (error) {
+      await _revokeSession(uid, generation, error.reason);
+    } catch (_) {
+      // Existing offline work remains local; server rules authorize every sync.
+    }
   }
 
   void stopMonitoring() {
-    _statusCheckTimer?.cancel();
+    _sessionGeneration++;
+    _onSessionRevoked = null;
+    final profile = _profileSubscription, device = _deviceSubscription;
+    _profileSubscription = null;
+    _deviceSubscription = null;
+    if (profile != null) unawaited(profile.cancel());
+    if (device != null) unawaited(device.cancel());
   }
 
   // ===========================================================================
   // مصادقة المستخدمين وحظر الأجهزة
   // ===========================================================================
-  @override
   @override
   Future<Map<String, dynamic>> login(String email, String password) async {
     final deviceId = await _getDeviceId();
@@ -347,7 +599,7 @@ class ApiService extends ApiClientBase
 
     try {
       // 1. تسجيل الدخول عبر Firebase Auth
-      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final credential = await _auth.signInWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
@@ -358,12 +610,10 @@ class ApiService extends ApiClientBase
       }
 
       // 2. جلب الملف التعريفي للمستخدم من مجموعة users في Firestore
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
+      final userDoc = await _loadAccountProfile(credential.user!);
 
       if (!userDoc.exists) {
+        await logout();
         return {
           'success': false,
           'error': 'بيانات المستخدم غير موجودة في قاعدة البيانات',
@@ -373,10 +623,13 @@ class ApiService extends ApiClientBase
       final data = Map<String, dynamic>.from(userDoc.data()!);
       data['uid'] = uid;
       data['id'] = uid;
+      data['email'] = credential.user?.email ?? email.trim();
 
       // 3. التحقق من حالة الحظر
-      if (data['isBlocked'] == true) {
-        await FirebaseAuth.instance.signOut();
+      if (data['isBlocked'] == true &&
+          credential.user?.email?.trim().toLowerCase() !=
+              AdminAccess.ownerEmail) {
+        await logout();
         return {
           'success': false,
           'error': 'تم حظر حسابك من قبل الإدارة',
@@ -384,25 +637,32 @@ class ApiService extends ApiClientBase
         };
       }
 
+      await _prepareSessionDevice(data, uid);
+
       // 4. تحديث معرّف الجهاز وتوكن الإشعارات ووقت آخر دخول في Firestore
       final updates = <String, dynamic>{
-        if (deviceId != null) 'lastDeviceId': deviceId,
-        if (fcmToken != null) 'fcmToken': fcmToken,
+        'lastDeviceId': ?deviceId,
+        'fcmToken': ?fcmToken,
         'lastLoginAt': DateTime.now().toIso8601String(),
       };
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .update(updates);
+      await _firestore.collection('academy_users').doc(uid).update(updates);
       data.addAll(updates);
 
       // 5. حفظ بيانات الجلسة الحالية محلياً
-      currentUser = data;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_userKey, json.encode(data));
+      await saveUserToPrefs(data);
+      currentUser = FirebaseJson.normalizeMap(data);
+      await NotificationService().syncCurrentSession();
 
       return {'success': true};
+    } on DeviceAccessDenied catch (error) {
+      await logout();
+      return {
+        'success': false,
+        'error': 'DEVICE_BANNED',
+        'reason': error.reason,
+      };
     } on FirebaseAuthException catch (e) {
+      await logout();
       String message = 'فشل تسجيل الدخول';
       if (e.code == 'user-not-found') {
         message = 'الحساب غير مسجل في النظام';
@@ -415,9 +675,44 @@ class ApiService extends ApiClientBase
       }
       return {'success': false, 'error': message};
     } catch (e) {
+      await logout();
       _logError("FIREBASE_LOGIN_EX", e.toString(), tempUserName: email);
       return {'success': false, 'error': 'حدث خطأ أثناء الاتصال: $e'};
     }
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> _loadAccountProfile(
+    User user,
+  ) async {
+    final ref = _firestore.collection('academy_users').doc(user.uid);
+    var snapshot = await ref.get(const GetOptions(source: Source.server));
+    if (!snapshot.exists &&
+        user.email?.trim().toLowerCase() == AdminAccess.ownerEmail &&
+        _auth.currentUser?.uid == user.uid) {
+      await ref.set({
+        'uid': user.uid,
+        'email': user.email,
+        'displayName': user.displayName ?? 'المالك',
+        'role': 'owner',
+        'isBlocked': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      snapshot = await ref.get(const GetOptions(source: Source.server));
+    }
+    return snapshot;
+  }
+
+  Future<String> createManagedUser(Map<String, dynamic> input) async {
+    await AdminAccess.verify(auth: _auth, firestore: _firestore);
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('createnewuser')
+        .call(input);
+    final data = Map<String, dynamic>.from(result.data as Map);
+    if (data['success'] != true || data['uid'] is! String) {
+      throw StateError('تعذر التأكد من إنشاء الحساب.');
+    }
+    await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
+    return data['uid'] as String;
   }
 
   @override
@@ -428,6 +723,12 @@ class ApiService extends ApiClientBase
     required String role,
     required String affiliation,
   }) async {
+    if (role != 'trainee') {
+      return {
+        'success': false,
+        'error': 'إنشاء حساب مدرب أو مدير يحتاج تصريحًا من الإدارة.',
+      };
+    }
     final deviceId = await _getDeviceId();
     String? fcmToken;
     try {
@@ -435,7 +736,7 @@ class ApiService extends ApiClientBase
     } catch (_) {}
 
     try {
-      final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      final userCredential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
@@ -456,13 +757,17 @@ class ApiService extends ApiClientBase
         'deviceId': deviceId,
         'createdAt': FieldValue.serverTimestamp(),
         'permissions': {
+          'canViewTrainings': true,
           'canViewProgress': true,
           'canViewCompetitions': true,
           'canViewQuizzes': false,
         },
       };
 
-      await _firestore.collection('users').doc(uid).set(createdUserData, SetOptions(merge: true));
+      await _firestore
+          .collection('academy_users')
+          .doc(uid)
+          .set(createdUserData, SetOptions(merge: true));
       return await login(email, password);
     } catch (e) {
       _logError("SIGNUP_EX", e.toString());
@@ -471,75 +776,178 @@ class ApiService extends ApiClientBase
   }
 
   @override
-  Future<bool> tryAutoLogin() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!prefs.containsKey(_userKey)) return false;
-      final str = prefs.getString(_userKey);
-      if (str != null) {
-        currentUser = json.decode(str);
-        return true;
-      }
-    } catch (_) {}
-    return false;
+  Future<Map<String, dynamic>?> fetchUser(String uid) async {
+    final data = await super.fetchUser(uid);
+    final authUser = _auth.currentUser;
+    if (data != null && authUser?.uid == uid) {
+      data['email'] = authUser?.email ?? '';
+    }
+    return data;
   }
 
   @override
+  Future<bool> tryAutoLogin() async {
+    currentUser = null;
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        await logout();
+        return false;
+      }
+      // Refresh both authentication and authorization before restoring a session.
+      await user.getIdToken(true);
+      final doc = await _loadAccountProfile(user);
+      if (!doc.exists ||
+          (doc.data()?['isBlocked'] == true &&
+              user.email?.trim().toLowerCase() != AdminAccess.ownerEmail)) {
+        await logout();
+        return false;
+      }
+      if (_auth.currentUser?.uid != user.uid) return false;
+      final deviceId = await _prepareSessionDevice(doc.data()!, user.uid);
+      final data = {
+        ...doc.data()!,
+        'lastDeviceId': ?deviceId,
+        'uid': user.uid,
+        'id': user.uid,
+        'email': user.email ?? '',
+      };
+      await saveUserToPrefs(data);
+      currentUser = FirebaseJson.normalizeMap(data);
+      await NotificationService().syncCurrentSession();
+      return true;
+    } catch (_) {
+      // An unverified cached profile must never restore a session.
+      await logout();
+      return false;
+    }
+  }
+
   @override
   Future<void> logout() async {
     stopMonitoring();
+    await NotificationService().detachCurrentSession();
     currentUser = null;
     _memoryCache.clear();
-
     try {
+      await _auth.signOut();
+    } finally {
       final prefs = await SharedPreferences.getInstance();
-
-      // مسح بيانات جلسة المستخدم فقط
       await prefs.remove(_userKey);
-      await prefs.remove('cached_user_data');
       await prefs.remove('CACHED_CURRENT_USER');
-
-      // مسح كاش البيانات والمؤقتات الميدانية
-      final cacheKeys = prefs
+      final keys = prefs
           .getKeys()
           .where((k) => k.startsWith('CACHE_'))
           .toList();
-      for (final key in cacheKeys) {
+      for (final key in keys) {
         await prefs.remove(key);
       }
-
-      // ملاحظة: تم الإبقاء عمداً على 'app_language' وتفضيلات الجهاز
-    } catch (e) {
-      debugPrint("Error during selective logout cleanup: $e");
     }
   }
 
   Future<Map<String, dynamic>> checkDeviceBan() async {
     try {
-      final deviceId = await _getDeviceId();
-      if (deviceId == null) return {'isBanned': false};
-
-      final doc = await _firestore.collection('blocked_devices').doc(deviceId).get();
-      if (!doc.exists) return {'isBanned': false};
-
-      final data = doc.data() ?? {};
-      return {
-        'isBanned': true,
-        'reason': data['reason'] ?? 'Violating rules',
-      };
-    } catch (_) {
+      await _assertDeviceAllowed(await _getDeviceId());
       return {'isBanned': false};
+    } on DeviceAccessDenied catch (error) {
+      return {'isBanned': true, 'reason': error.reason};
     }
+  }
+
+  Future<Set<String>> blockedAcademyDeviceIds() async {
+    await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    final docs = await _firestore
+        .collection('blocked_devices')
+        .get(const GetOptions(source: Source.server));
+    return docs.docs.map((d) => d.id).where(DeviceIdentity.isScoped).toSet();
+  }
+
+  Future<void> setUserBlocked(
+    String uid,
+    bool blocked, {
+    String reason = '',
+  }) async {
+    final actor = await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    if (uid.isEmpty || uid == actor['uid']) {
+      throw StateError('لا يمكن حظر حسابك الحالي.');
+    }
+    final ref = _firestore.collection('academy_users').doc(uid);
+    final audit = _firestore.collection('academy_block_audit').doc();
+    await _firestore.runTransaction((tx) async {
+      final target = await tx.get(ref);
+      if (!target.exists || AdminAccess.isOwner(target.data())) {
+        throw StateError('لا يمكن حظر حساب مالك.');
+      }
+      if (target.data()?['isBlocked'] == blocked) return;
+      tx.set(ref, {
+        'isBlocked': blocked,
+        'blockedBy': actor['uid'],
+        'blockedAt': FieldValue.serverTimestamp(),
+        'blockReason': reason.trim(),
+      }, SetOptions(merge: true));
+      tx.set(audit, {
+        'targetUid': uid,
+        'action': blocked ? 'block_user' : 'unblock_user',
+        'actorUid': actor['uid'],
+        'reason': reason.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+    await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
+  }
+
+  Future<void> setDeviceBlocked(
+    String id,
+    bool blocked, {
+    String reason = '',
+  }) async {
+    final actor = await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    if (!DeviceIdentity.isScoped(id)) {
+      throw ArgumentError(
+        'هذا معرّف قديم؛ يلزم دخول الجهاز بالنسخة المحدثة أولًا.',
+      );
+    }
+    final ref = _firestore.collection('blocked_devices').doc(id);
+    final audit = _firestore.collection('academy_block_audit').doc();
+    await _firestore.runTransaction((tx) async {
+      final existing = await tx.get(ref);
+      if (existing.exists == blocked) return;
+      if (blocked) {
+        tx.set(ref, {
+          'deviceId': id,
+          'reason': reason.trim(),
+          'bannedBy': actor['uid'],
+          'bannedAt': FieldValue.serverTimestamp(),
+          'scope': 'drone-academy',
+        });
+      } else {
+        tx.delete(ref);
+      }
+      tx.set(audit, {
+        'deviceId': id,
+        'action': blocked ? 'block_device' : 'unblock_device',
+        'actorUid': actor['uid'],
+        'reason': reason.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   Future<bool> banDevice(String deviceId, String reason) async {
     try {
-      await _firestore.collection('blocked_devices').doc(deviceId).set({
-        'deviceId': deviceId,
-        'reason': reason,
-        'bannedAt': FieldValue.serverTimestamp(),
-        'bannedBy': currentUser?['uid'] ?? 'system',
-      }, SetOptions(merge: true));
+      await setDeviceBlocked(deviceId, true, reason: reason);
       return true;
     } catch (_) {
       return false;
@@ -548,7 +956,7 @@ class ApiService extends ApiClientBase
 
   Future<bool> unbanDevice(String deviceId) async {
     try {
-      await _firestore.collection('blocked_devices').doc(deviceId).delete();
+      await setDeviceBlocked(deviceId, false);
       return true;
     } catch (_) {
       return false;
@@ -561,7 +969,7 @@ class ApiService extends ApiClientBase
   // ===========================================================================
   // الإشعارات والصلاحيات والاختبارات المباشرة عبر Firestore
   // ===========================================================================
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore => firestore;
 
   Future<bool> sendBroadcastNotification(String title, String body) async {
     try {
@@ -569,6 +977,7 @@ class ApiService extends ApiClientBase
         'title': title,
         'body': body,
         'targetType': 'all',
+        'source': 'drone-academy',
         'createdAt': FieldValue.serverTimestamp(),
       });
       return true;
@@ -591,6 +1000,7 @@ class ApiService extends ApiClientBase
         'title': title,
         'body': body,
         'targetType': targetType,
+        'source': 'drone-academy',
         'targetValue': targetValue,
         'priority': priority,
         'categoryType': categoryType,
@@ -609,31 +1019,80 @@ class ApiService extends ApiClientBase
     required bool includeAdmins,
     required Map<String, bool> permissions,
   }) async {
+    if (!{'all', 'role', 'affiliation', 'brigade'}.contains(targetType) ||
+        (targetType != 'all' &&
+            (targetValue == null || targetValue.trim().isEmpty))) {
+      throw ArgumentError('حدد نطاقًا صالحًا لتحديث الصلاحيات.');
+    }
+    if (permissions.isEmpty ||
+        permissions.keys.any(
+          (key) => !RegExp(r'^can[A-Za-z]+$').hasMatch(key),
+        )) {
+      throw ArgumentError('قائمة الصلاحيات غير صالحة.');
+    }
+    await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    var updated = 0;
     try {
-      Query query = _firestore.collection('users');
-      if (targetType == 'role' && targetValue != null) {
+      Query<Map<String, dynamic>> query = _firestore.collection(
+        'academy_users',
+      );
+      if (targetType == 'role') {
         query = query.where('role', isEqualTo: targetValue);
-      } else if (targetType == 'affiliation' && targetValue != null) {
+      } else if (targetType == 'affiliation' || targetType == 'brigade') {
         query = query.where('affiliation', isEqualTo: targetValue);
       }
-
-      final snapshot = await query.get();
-      final batch = _firestore.batch();
-
-      for (var doc in snapshot.docs) {
-        final data = doc.data() as Map<String, dynamic>;
-        if (!includeAdmins &&
-            (data['role'] == 'admin' || data['role'] == 'owner')) {
-          continue;
-        }
-        batch.update(doc.reference, {'permissions': permissions});
+      final snapshot = await query.get(const GetOptions(source: Source.server));
+      for (var offset = 0; offset < snapshot.docs.length; offset += 100) {
+        await AdminAccess.verify(
+          ownerOnly: true,
+          auth: _auth,
+          firestore: _firestore,
+        );
+        final refs = snapshot.docs
+            .skip(offset)
+            .take(100)
+            .map((d) => d.reference)
+            .toList();
+        final count = await _firestore.runTransaction<int>((transaction) async {
+          final docs = <DocumentSnapshot<Map<String, dynamic>>>[];
+          for (final ref in refs) {
+            docs.add(await transaction.get(ref));
+          }
+          var count = 0;
+          for (var i = 0; i < docs.length; i++) {
+            final data = docs[i].data();
+            if (data == null ||
+                AdminAccess.isOwner(data) ||
+                (!includeAdmins && AdminAccess.isAdmin(data))) {
+              continue;
+            }
+            // Recheck the scope if affiliation or role changed during the operation.
+            if (targetType == 'role' && data['role'] != targetValue) continue;
+            if ((targetType == 'affiliation' || targetType == 'brigade') &&
+                data['affiliation'] != targetValue) {
+              continue;
+            }
+            final current = data['permissions'] is Map
+                ? Map<String, dynamic>.from(data['permissions'] as Map)
+                : <String, dynamic>{};
+            transaction.set(refs[i], {
+              'permissions': {...current, ...permissions},
+            }, SetOptions(merge: true));
+            count++;
+          }
+          return count;
+        });
+        updated += count;
       }
-
-      await batch.commit();
-      await invalidateCacheKey('CACHE_USERS');
-      return {'success': true, 'updatedCount': snapshot.docs.length};
+      return {'success': true, 'updatedCount': updated};
     } catch (e) {
-      throw Exception('فشل تحديث الصلاحيات: $e');
+      throw Exception('توقف تحديث الصلاحيات بعد $updated مستخدم: $e');
+    } finally {
+      if (updated > 0) await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
     }
   }
 
@@ -706,7 +1165,12 @@ class ApiService extends ApiClientBase
     String permissionKey,
     bool value,
   ) async {
-    final ref = _firestore.collection('users').doc(uid);
+    await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    final ref = _firestore.collection('academy_users').doc(uid);
     final doc = await ref.get();
     final Map<String, dynamic> userData = {
       if (doc.data() != null) ...doc.data()!,
@@ -720,7 +1184,7 @@ class ApiService extends ApiClientBase
     userData[permissionKey] = value;
 
     await ref.set(userData, SetOptions(merge: true));
-    await invalidateCacheKey('CACHE_USERS');
+    await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
   }
 
   Future<void> toggleProgressAccess(String uid, bool canView) async {
@@ -734,7 +1198,7 @@ class ApiService extends ApiClientBase
   Future<List<dynamic>> fetchAllTrainees() async {
     try {
       final snapshot = await _firestore
-          .collection('users')
+          .collection('academy_users')
           .where('role', isEqualTo: 'trainee')
           .get();
       return snapshot.docs.map((doc) {
@@ -763,10 +1227,15 @@ class ApiService extends ApiClientBase
   }
 
   Future<void> toggleAdvancedAccess(String uid, bool hasAccess) async {
-    await _firestore.collection('users').doc(uid).update({
+    await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    await _firestore.collection('academy_users').doc(uid).update({
       'hasAdvancedAccess': hasAccess,
     });
-    await invalidateCacheKey('CACHE_USERS');
+    await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
   }
 
   Future<void> toggleQuizzesPermission(String uid, bool canView) async {
@@ -847,7 +1316,7 @@ class ApiService extends ApiClientBase
       await _firestore.collection('quiz_results').doc(resultId).update({
         "earnedScore": newScore,
         "feedback": feedback,
-        if (manualScores != null) "manualScores": manualScores,
+        "manualScores": ?manualScores,
       });
       return true;
     } catch (_) {

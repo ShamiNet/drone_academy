@@ -1,4 +1,3 @@
-﻿
 class DailyScheduleItem {
   final String id;
   final String title;
@@ -46,7 +45,8 @@ class DailyScheduleItem {
       instructorName: json['instructorName']?.toString() ?? '',
       traineeNotes: json['traineeNotes']?.toString() ?? '',
       trainerNotes: json['trainerNotes']?.toString(),
-      remindMinutesBefore: int.tryParse(json['remindMinutesBefore']?.toString() ?? '10') ?? 10,
+      remindMinutesBefore:
+          int.tryParse(json['remindMinutesBefore']?.toString() ?? '10') ?? 10,
       repeatDuration: json['repeatDuration']?.toString() ?? 'day',
     );
   }
@@ -69,7 +69,10 @@ class DailyScheduleItem {
   };
 
   static String formatTo12Hour(String rawTime) {
-    if (rawTime.contains('ص') || rawTime.contains('م') || rawTime.contains('AM') || rawTime.contains('PM')) {
+    if (rawTime.contains('ص') ||
+        rawTime.contains('م') ||
+        rawTime.contains('AM') ||
+        rawTime.contains('PM')) {
       return rawTime;
     }
     final clean = rawTime.trim();
@@ -132,7 +135,8 @@ class DailyScheduleItem {
   bool get isActiveNow {
     try {
       final now = DateTime.now();
-      final todayStr = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+      final todayStr =
+          "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
       if (date != todayStr) return false;
 
       final currentMins = now.hour * 60 + now.minute;
@@ -149,4 +153,3 @@ class DailyScheduleItem {
     }
   }
 }
-

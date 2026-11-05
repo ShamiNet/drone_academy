@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -38,7 +38,11 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
         q.correctOptionIndex = qData['correctOptionIndex'] ?? 0;
         if (qData['options'] != null) {
           final opts = qData['options'] as List;
-          for (int i = 0; i < opts.length && i < q.optionControllers.length; i++) {
+          for (
+            int i = 0;
+            i < opts.length && i < q.optionControllers.length;
+            i++
+          ) {
             q.optionControllers[i].text = opts[i];
           }
         }
@@ -163,7 +167,12 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        _typeChip('خيارات', Icons.list_alt, Colors.indigoAccent, 'multiple_choice'),
+        _typeChip(
+          'خيارات',
+          Icons.list_alt,
+          Colors.indigoAccent,
+          'multiple_choice',
+        ),
         _typeChip('صح / خطأ', Icons.rule, Colors.tealAccent, 'true_false'),
         _typeChip('كتابي', Icons.edit_note, Colors.orangeAccent, 'short_text'),
       ],
@@ -219,15 +228,17 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
   Future<void> _submit() async {
     if (_title.isEmpty || _questions.isEmpty) return;
     setState(() => _isSubmitting = true);
-    List<Map<String, dynamic>> formattedQuestions =
-        _questions.map((q) => q.toMap()).toList();
+    List<Map<String, dynamic>> formattedQuestions = _questions
+        .map((q) => q.toMap())
+        .toList();
     try {
       if (widget.quizToEdit != null) {
         await ApiService().updateQuiz(widget.quizToEdit!['id'], {
           'title': _title,
           'level': _level,
           'description':
-              widget.quizToEdit!['description'] ?? 'مهمة تقييم طياري الأكاديمية',
+              widget.quizToEdit!['description'] ??
+              'مهمة تقييم طياري الأكاديمية',
           'type': 'theoretical',
           'questions': formattedQuestions,
         });
@@ -247,31 +258,31 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
   }
 
   Widget _inputLabel(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8, left: 4),
-        child: Text(
-          t,
-          style: TextStyle(
-            color: accentColor.withValues(alpha: 0.7),
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 8, left: 4),
+    child: Text(
+      t,
+      style: TextStyle(
+        color: accentColor.withValues(alpha: 0.7),
+        fontSize: 11,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
 
   Widget _buildTacticalLabel(String t) => Row(
-        children: [
-          Container(width: 3, height: 15, color: accentColor),
-          const SizedBox(width: 8),
-          Text(
-            t,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      );
+    children: [
+      Container(width: 3, height: 15, color: accentColor),
+      const SizedBox(width: 8),
+      Text(
+        t,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ],
+  );
 
   InputDecoration _tacticalInputDeco(String hint, IconData icon) =>
       InputDecoration(
@@ -412,68 +423,82 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
                     decoration: BoxDecoration(
                       color: const Color(0xFF0F172A),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: accentColor.withValues(alpha: 0.1)),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: 0.1),
+                      ),
                     ),
                     child: _isUploading
                         ? Center(
-                            child: CircularProgressIndicator(color: accentColor),
+                            child: CircularProgressIndicator(
+                              color: accentColor,
+                            ),
                           )
                         : q.imageUrlController.text.isNotEmpty
-                            ? Stack(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(15),
-                                    child: Image.network(
-                                      q.imageUrlController.text,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: 8,
-                                    right: 8,
-                                    child: CircleAvatar(
-                                      backgroundColor: Colors.black54,
-                                      child: IconButton(
-                                        icon: const Icon(
-                                          Icons.close,
-                                          color: Colors.white,
-                                          size: 18,
-                                        ),
-                                        onPressed: () => setState(
-                                          () => q.imageUrlController.clear(),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.add_photo_alternate_outlined,
-                                    color: accentColor.withValues(alpha: 0.4),
-                                    size: 35,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'رفع صورة توضيحية',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.white24,
-                                    ),
-                                  ),
-                                ],
+                        ? Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(15),
+                                child: Image.network(
+                                  q.imageUrlController.text,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: CircleAvatar(
+                                  backgroundColor: Colors.black54,
+                                  child: IconButton(
+                                    icon: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                    onPressed: () => setState(
+                                      () => q.imageUrlController.clear(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_photo_alternate_outlined,
+                                color: accentColor.withValues(alpha: 0.4),
+                                size: 35,
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'رفع صورة توضيحية',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white24,
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
                 if (q.type != 'short_text') ...[
                   const SizedBox(height: 25),
                   _subLabel('تحديد مصفوفة الإجابة'),
-                  ...List.generate(
-                    q.type == 'multiple_choice' ? 4 : 2,
-                    (i) => _buildOpt(i, q, accentColor),
+                  RadioGroup<int>(
+                    groupValue: q.correctOptionIndex,
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => q.correctOptionIndex = value);
+                      }
+                    },
+                    child: Column(
+                      children: List.generate(
+                        q.type == 'multiple_choice' ? 4 : 2,
+                        (i) => _buildOpt(i, q, accentColor),
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -485,27 +510,27 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
   }
 
   Widget _subLabel(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          t,
-          style: const TextStyle(
-            color: Colors.white38,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      t,
+      style: const TextStyle(
+        color: Colors.white38,
+        fontSize: 11,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
 
   InputDecoration _innerDeco(String h) => InputDecoration(
-        hintText: h,
-        hintStyle: const TextStyle(color: Colors.white10, fontSize: 13),
-        filled: true,
-        fillColor: const Color(0xFF0F172A),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-      );
+    hintText: h,
+    hintStyle: const TextStyle(color: Colors.white10, fontSize: 13),
+    filled: true,
+    fillColor: const Color(0xFF0F172A),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide.none,
+    ),
+  );
 
   Widget _buildOpt(int i, QuestionData q, Color accent) {
     bool sel = q.correctOptionIndex == i;
@@ -515,17 +540,14 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
         color: sel ? accent.withValues(alpha: 0.05) : const Color(0xFF0F172A),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: sel ? accent.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.03),
+          color: sel
+              ? accent.withValues(alpha: 0.5)
+              : Colors.white.withValues(alpha: 0.03),
         ),
       ),
       child: Row(
         children: [
-          Radio<int>(
-            value: i,
-            activeColor: accent,
-            groupValue: q.correctOptionIndex,
-            onChanged: (v) => setState(() => q.correctOptionIndex = v!),
-          ),
+          Radio<int>(value: i, activeColor: accent),
           Expanded(
             child: TextFormField(
               controller: q.optionControllers[i],

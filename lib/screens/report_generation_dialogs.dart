@@ -19,18 +19,18 @@ final ApiService _apiService = ApiService();
 // --- 1. دالة البدء ---
 Future<void> generateAllTraineesReport(BuildContext context) async {
   final l10n = AppLocalizations.of(context)!;
-  print('═══════════════════════════════════════════════════════════');
-  print('🔵 بدء عملية إنشاء التقرير الشامل');
-  print('═══════════════════════════════════════════════════════════');
+  debugPrint('═══════════════════════════════════════════════════════════');
+  debugPrint('🔵 بدء عملية إنشاء التقرير الشامل');
+  debugPrint('═══════════════════════════════════════════════════════════');
 
   try {
-    print('📥 جاري جلب قائمة المتدربين...');
+    debugPrint('📥 جاري جلب قائمة المتدربين...');
     final allUsers = await _apiService.getUsers();
     final trainees = allUsers.where((u) {
       final role = (u['role'] ?? '').toString().toLowerCase();
       return role == 'trainee';
     }).toList();
-    print('✅ تم جلب ${trainees.length} متدرب');
+    debugPrint('✅ تم جلب ${trainees.length} متدرب');
 
     if (context.mounted) {
       final selectedTraineeIds = await _showTraineeSelectionDialog(
@@ -39,16 +39,16 @@ Future<void> generateAllTraineesReport(BuildContext context) async {
       );
 
       if (selectedTraineeIds != null && selectedTraineeIds.isNotEmpty) {
-        print('✅ تم تحديد ${selectedTraineeIds.length} متدرب للتقرير');
+        debugPrint('✅ تم تحديد ${selectedTraineeIds.length} متدرب للتقرير');
         if (context.mounted) {
           await _showReportOptionsDialog(context, selectedTraineeIds);
         }
       } else {
-        print('⚠️ لم يتم تحديد أي متدرب');
+        debugPrint('⚠️ لم يتم تحديد أي متدرب');
       }
     }
   } catch (e) {
-    print('❌ خطأ أثناء جلب بيانات المتدربين: $e');
+    debugPrint('❌ خطأ أثناء جلب بيانات المتدربين: $e');
     if (context.mounted) {
       showCustomSnackBar(context, '${l10n.failed}: $e');
     }
@@ -291,9 +291,9 @@ Future<void> _showReportOptionsDialog(
                 ),
                 child: const Text('إنشاء'),
                 onPressed: () {
-                  print('🎯 تم اختيار اللغة: $selectedLanguage');
-                  print('🤖 تضمين الذكاء الاصطناعي: $includeAi');
-                  print('💧 العلامة المائية: $showWatermark');
+                  debugPrint('🎯 تم اختيار اللغة: $selectedLanguage');
+                  debugPrint('🤖 تضمين الذكاء الاصطناعي: $includeAi');
+                  debugPrint('💧 العلامة المائية: $showWatermark');
                   Navigator.of(dialogContext).pop();
                   _processAndShowSuccessDialog(
                     context,
@@ -320,16 +320,15 @@ Future<void> _processAndShowSuccessDialog(
   required bool showWatermark,
   required String selectedLanguage,
 }) async {
-  final l10n = AppLocalizations.of(context)!;
   final currentUser = FirebaseAuth.instance.currentUser;
   final creatorName = currentUser?.displayName ?? 'Admin';
 
-  print('═══════════════════════════════════════════════════════════');
-  print('⚙️ بدء معالجة التقرير الشامل');
-  print('   عدد المتدربين: ${selectedTraineeIds.length}');
-  print('   اللغة: $selectedLanguage');
-  print('   منشئ التقرير: $creatorName');
-  print('═══════════════════════════════════════════════════════════');
+  debugPrint('═══════════════════════════════════════════════════════════');
+  debugPrint('⚙️ بدء معالجة التقرير الشامل');
+  debugPrint('   عدد المتدربين: ${selectedTraineeIds.length}');
+  debugPrint('   اللغة: $selectedLanguage');
+  debugPrint('   منشئ التقرير: $creatorName');
+  debugPrint('═══════════════════════════════════════════════════════════');
 
   late NavigatorState navigator;
   late BuildContext safeContext;
@@ -337,19 +336,19 @@ Future<void> _processAndShowSuccessDialog(
   try {
     navigator = Navigator.of(context, rootNavigator: true);
     safeContext = context;
-    print('✅ تم الحصول على Navigator و context بنجاح');
+    debugPrint('✅ تم الحصول على Navigator و context بنجاح');
   } catch (e) {
-    print('⚠️ خطأ في الحصول على Navigator: $e');
+    debugPrint('⚠️ خطأ في الحصول على Navigator: $e');
     return;
   }
 
-  print('🔍 عرض dialog التحميل...');
+  debugPrint('🔍 عرض dialog التحميل...');
   showDialog(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
     builder: (ctx) {
-      print('🎬 بناء محتوى dialog التحميل');
+      debugPrint('🎬 بناء محتوى dialog التحميل');
       return Center(
         child: Container(
           padding: const EdgeInsets.all(20),
@@ -362,10 +361,10 @@ Future<void> _processAndShowSuccessDialog(
       );
     },
   );
-  print('✅ تم عرض dialog التحميل');
+  debugPrint('✅ تم عرض dialog التحميل');
 
   try {
-    print('📊 جاري جلب البيانات الأساسية...');
+    debugPrint('📊 جاري جلب البيانات الأساسية...');
     final initialData = await Future.wait([
       _apiService.getTrainings(),
       _apiService.getUsers(),
@@ -378,7 +377,7 @@ Future<void> _processAndShowSuccessDialog(
     final allResults = initialData[2];
     final allNotes = initialData[3];
 
-    print('✅ تم جلب البيانات');
+    debugPrint('✅ تم جلب البيانات');
 
     final traineeDocs = allUsers.where((u) {
       final uid = u['uid'] ?? u['id'];
@@ -390,7 +389,7 @@ Future<void> _processAndShowSuccessDialog(
 
     Map<String, String> aiSummaries = {};
     if (includeAiAnalysis) {
-      print('🤖 جاري تحليل الملاحظات بالذكاء الاصطناعي...');
+      debugPrint('🤖 جاري تحليل الملاحظات بالذكاء الاصطناعي...');
       final notesForAiAnalysis = <String, List<String>>{};
       for (var trainee in traineeDocs) {
         final uid = trainee['uid'] ?? trainee['id'];
@@ -407,12 +406,12 @@ Future<void> _processAndShowSuccessDialog(
             notesForAiAnalysis,
           ).timeout(const Duration(seconds: 60));
         } catch (e) {
-          print('⚠️ خطأ في تحليل الذكاء الاصطناعي: $e');
+          debugPrint('⚠️ خطأ في تحليل الذكاء الاصطناعي: $e');
         }
       }
     }
 
-    print('📋 جاري معالجة بيانات المتدربين...');
+    debugPrint('📋 جاري معالجة بيانات المتدربين...');
     List<PdfReportData> allTraineesData = [];
     for (var i = 0; i < traineeDocs.length; i++) {
       final trainee = traineeDocs[i];
@@ -503,7 +502,7 @@ Future<void> _processAndShowSuccessDialog(
     try {
       navigator.pop();
     } catch (e) {
-      print('⚠️ خطأ في إغلاق dialog: $e');
+      debugPrint('⚠️ خطأ في إغلاق dialog: $e');
     }
 
     await Future.delayed(const Duration(milliseconds: 500));
@@ -522,7 +521,7 @@ Future<void> _processAndShowSuccessDialog(
           );
         }
       } catch (e) {
-        print('❌ خطأ في عرض نافذة النجاح: $e');
+        debugPrint('❌ خطأ في عرض نافذة النجاح: $e');
       }
     });
   } catch (e) {
@@ -603,7 +602,7 @@ void showReportReadyDialog(BuildContext context, pw.Document pdfDoc) {
       },
     );
   } catch (e) {
-    print('❌ خطأ في showReportReadyDialog: $e');
+    debugPrint('❌ خطأ في showReportReadyDialog: $e');
   }
 }
 

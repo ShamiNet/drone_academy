@@ -1,13 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 
 class TacticalSettingsAction extends StatelessWidget {
   final VoidCallback? onSettingsClosed;
 
-  const TacticalSettingsAction({
-    super.key,
-    this.onSettingsClosed,
-  });
+  const TacticalSettingsAction({super.key, this.onSettingsClosed});
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +36,7 @@ class TacticalSettingsAction extends StatelessWidget {
               color: const Color(0xFF1E2230),
               shape: BoxShape.circle,
               border: Border.all(
-                color: badgeColor.withOpacity(0.4),
+                color: badgeColor.withValues(alpha: 0.4),
                 width: 1.2,
               ),
             ),
@@ -54,7 +51,7 @@ class TacticalSettingsAction extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: badgeColor.withOpacity(0.8),
+                    color: badgeColor.withValues(alpha: 0.8),
                     blurRadius: 4,
                   ),
                 ],

@@ -14,7 +14,7 @@ class TraineeQuizzesScreen extends StatefulWidget {
   });
 
   @override
-  _TraineeQuizzesScreenState createState() => _TraineeQuizzesScreenState();
+  State<TraineeQuizzesScreen> createState() => _TraineeQuizzesScreenState();
 }
 
 class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
@@ -44,11 +44,13 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
         level: isManager ? null : widget.currentLevel,
       );
 
+      if (!mounted) return;
       setState(() {
         _quizzes = quizzes;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
       _showErrorSnackBar(e.toString());
     }
@@ -208,7 +210,7 @@ class TakeQuizScreen extends StatefulWidget {
   });
 
   @override
-  _TakeQuizScreenState createState() => _TakeQuizScreenState();
+  State<TakeQuizScreen> createState() => _TakeQuizScreenState();
 }
 
 class _TakeQuizScreenState extends State<TakeQuizScreen> {
@@ -672,9 +674,11 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
         answers: finalAnswers,
       );
 
+      if (!mounted) return;
       setState(() => _isSubmitting = false);
       _showResultDialog(result['score'], result['total']);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isSubmitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -685,7 +689,7 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
     }
   }
 
-  void _showResultDialog(int score, int total) {
+  void _showResultDialog(int? score, int? total) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -707,11 +711,15 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'النتيجة المحققة:',
+              score == null || total == null
+                  ? 'تم حفظ إجاباتك وبانتظار التصحيح'
+                  : 'النتيجة المحققة:',
               style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
             ),
             Text(
-              '$score / $total',
+              score == null || total == null
+                  ? 'قيد المراجعة'
+                  : '$score / $total',
               style: const TextStyle(
                 color: Colors.greenAccent,
                 fontSize: 36,

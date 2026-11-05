@@ -1,4 +1,5 @@
-﻿import 'dart:async';
+import 'package:drone_academy/utils/admin_access.dart';
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/widgets/permission_gate.dart';
@@ -9,7 +10,6 @@ import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/contact_developer_screen.dart';
-import 'package:drone_academy/screens/notifications_screen.dart';
 import 'package:drone_academy/screens/manage_trainings_tab.dart';
 import 'package:drone_academy/screens/manage_competitions_tab.dart';
 import 'package:drone_academy/screens/manage_users_screen.dart';
@@ -17,9 +17,6 @@ import 'package:drone_academy/screens/manage_equipment_screen.dart';
 import 'package:drone_academy/screens/manage_inventory_screen.dart';
 
 // استيراد مراكز السيطرة والإعدادات المحدثة
-import 'package:drone_academy/screens/settings/app_settings_screen.dart';
-import 'package:drone_academy/screens/settings/admin_hub_screen.dart';
-import 'package:drone_academy/screens/settings/owner_hub_screen.dart';
 
 class ThemeService {
   static Future<void> saveThemeMode(ThemeMode mode) async {
@@ -101,12 +98,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
         color: const Color(0xFF1E2230),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFFF9800).withOpacity(0.35),
+          color: const Color(0xFFFF9800).withValues(alpha: 0.35),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -117,7 +114,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFF9800).withOpacity(0.15),
+              color: const Color(0xFFFF9800).withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -133,7 +130,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'منظومة الربط الميداني الآمن',
+                  'منظومة إدارة الأكاديمية',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -142,7 +139,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'الاتصال مشفر ومباشر عبر خادم العمليات المركزي (Tunnel Mode)',
+                  'إدارة البرامج والمستخدمين والموارد من لوحة واحدة',
                   style: TextStyle(color: Colors.white60, fontSize: 11),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -168,13 +165,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    final role = (ApiService.currentUser?['role'] ?? '')
-        .toString()
-        .toLowerCase();
-    final bool isOwner =
-        role == 'owner' ||
-        ApiService.currentUser?['email'] == 'kloklop8@gmail.com';
-    final bool isAdmin = role == 'admin' || isOwner;
+    final bool isAdmin = AdminAccess.isAdmin(ApiService.currentUser);
 
     // 1. بناء التبويبات والشاشات ديناميكياً بحسب الصلاحيات المفعلة للمستخدم
     final List<Widget> tabs = [];
@@ -315,13 +306,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildProfessionalDrawer(AppLocalizations l10n) {
-    final role = (ApiService.currentUser?['role'] ?? '')
-        .toString()
-        .toLowerCase();
-    final bool isOwner =
-        role == 'owner' ||
-        ApiService.currentUser?['email'] == 'kloklop8@gmail.com';
-    final bool isAdmin = role == 'admin' || isOwner;
+    final bool isOwner = AdminAccess.isOwner(ApiService.currentUser);
+    final bool isAdmin = AdminAccess.isAdmin(ApiService.currentUser);
 
     return Drawer(
       backgroundColor: const Color(0xFF1E2230),
@@ -524,16 +510,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.35), width: 1.2),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.2),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, color: color, size: 24),
@@ -573,7 +559,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ),
       ),
       onTap: onTap,
-      hoverColor: Colors.white.withOpacity(0.05),
+      hoverColor: Colors.white.withValues(alpha: 0.05),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     );

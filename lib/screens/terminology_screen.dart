@@ -1,4 +1,4 @@
-﻿// lib/screens/terminology_screen.dart
+// lib/screens/terminology_screen.dart
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -280,7 +280,9 @@ class _TerminologyScreenState extends State<TerminologyScreen>
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFF9800).withValues(alpha: 0.15),
+                              color: const Color(
+                                0xFFFF9800,
+                              ).withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Center(
@@ -695,7 +697,9 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
         }
       } else {
         // إجبار المتدرب على القسم المحدد من المالك حصراً
-        targetPool = await _apiService.fetchTerminology(category: _targetCategory);
+        targetPool = await _apiService.fetchTerminology(
+          category: _targetCategory,
+        );
       }
     } catch (_) {
       targetPool = widget.terms;
@@ -705,7 +709,9 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
 
     if (targetPool.length < 4) {
       // محاولة أخيرة لجلب أي بنك مصطلحات متاح إذا كان القسم فارغاً جداً
-      targetPool = widget.terms.isNotEmpty ? widget.terms : await _apiService.fetchTerminology(category: 'all');
+      targetPool = widget.terms.isNotEmpty
+          ? widget.terms
+          : await _apiService.fetchTerminology(category: 'all');
     }
 
     _startNewSessionWithPool(targetPool);
@@ -1454,5 +1460,3 @@ class _QuizChallengeWidgetState extends State<_QuizChallengeWidget>
     );
   }
 }
-
-

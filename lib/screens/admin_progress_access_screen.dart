@@ -5,7 +5,7 @@ import 'package:drone_academy/utils/app_permissions.dart';
 class AdminProgressAccessScreen extends StatefulWidget {
   const AdminProgressAccessScreen({super.key});
   @override
-  _AdminProgressAccessScreenState createState() =>
+  State<AdminProgressAccessScreen> createState() =>
       _AdminProgressAccessScreenState();
 }
 
@@ -27,11 +27,13 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
     setState(() => _isLoading = true);
     try {
       final allUsers = await ApiService().fetchUsers();
+      if (!mounted) return;
       setState(() {
         _trainees = allUsers.where((u) => u['role'] == 'trainee').toList();
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
@@ -39,8 +41,10 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
   Future<void> _toggleProgress(String uid, bool currentValue) async {
     try {
       await ApiService().toggleProgressAccess(uid, !currentValue);
+      if (!mounted) return;
       _loadTrainees();
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('خطأ تقدم: $e')));
@@ -50,8 +54,10 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
   Future<void> _toggleQuizzesPermission(String uid, bool currentValue) async {
     try {
       await ApiService().toggleQuizzesPermission(uid, !currentValue);
+      if (!mounted) return;
       _loadTrainees(); // إعادة جلب البيانات لتحديث الواجهة
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('خطأ: $e')));

@@ -75,6 +75,7 @@ class _AdminAppControlPanelState extends State<AdminAppControlPanel> {
       },
     });
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
     if (success) {

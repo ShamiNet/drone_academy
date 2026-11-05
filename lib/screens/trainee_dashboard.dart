@@ -276,36 +276,39 @@ class _TraineeDashboardState extends State<TraineeDashboard> {
                           )
                         : null,
                   ),
-                  child: Theme(
-                    data: Theme.of(
-                      context,
-                    ).copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      title: Text(
-                        '${l10n.level} $level', // عرض "المستوى X" حسب اللغة
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: isCurrentLevel
-                              ? const Color(0xFF64B5F6)
-                              : Colors.white,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Theme(
+                      data: Theme.of(
+                        context,
+                      ).copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        title: Text(
+                          '${l10n.level} $level', // عرض "المستوى X" حسب اللغة
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: isCurrentLevel
+                                ? const Color(0xFF64B5F6)
+                                : Colors.white,
+                          ),
                         ),
-                      ),
-                      leading: CircleAvatar(
-                        backgroundColor: isCurrentLevel
-                            ? const Color(0xFF3F51B5)
-                            : Colors.grey.shade700,
-                        child: Text(
-                          '$level',
-                          style: const TextStyle(color: Colors.white),
+                        leading: CircleAvatar(
+                          backgroundColor: isCurrentLevel
+                              ? const Color(0xFF3F51B5)
+                              : Colors.grey.shade700,
+                          child: Text(
+                            '$level',
+                            style: const TextStyle(color: Colors.white),
+                          ),
                         ),
+                        collapsedIconColor: Colors.grey,
+                        iconColor: const Color(0xFF8FA1B4),
+                        initiallyExpanded: isCurrentLevel,
+                        children: levelTrainings.map((training) {
+                          return TrainingCard(training: training);
+                        }).toList(),
                       ),
-                      collapsedIconColor: Colors.grey,
-                      iconColor: const Color(0xFF8FA1B4),
-                      initiallyExpanded: isCurrentLevel,
-                      children: levelTrainings.map((training) {
-                        return TrainingCard(training: training);
-                      }).toList(),
                     ),
                   ),
                 );

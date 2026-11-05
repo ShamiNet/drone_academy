@@ -1,0 +1,216 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function fixedOwner() {
+      return signedIn() && request.auth.token.get('email', '').lower() == 'kloklop8@gmail.com';
+    }
+    function profile() { return get(/databases/$(database)/documents/academy_users/$(request.auth.uid)).data; }
+    function scopedDevice(id) { return id is string && id.matches('academy_(android|ios)_[a-f0-9]{64}'); }
+    function deviceAllowed(id) { return !scopedDevice(id) || !exists(/databases/$(database)/documents/blocked_devices/$(id)); }
+    function active() {
+      return signedIn() && exists(/databases/$(database)/documents/academy_users/$(request.auth.uid)) &&
+        profile().get('isBlocked', false) != true && deviceAllowed(profile().get('lastDeviceId', ''));
+    }
+    function owner() { return fixedOwner() || (active() && profile().get('role', '') == 'owner'); }
+    function admin() { return owner() || (active() && profile().get('role', '') == 'admin'); }
+    function staff() { return admin() || (active() && profile().get('role', '') == 'trainer'); }
+    function permitted(key) {
+      return admin() || (active() && (profile().get('permissions', null) is map
+        ? profile().permissions.get(key, false) == true : profile().get(key, false) == true));
+    }
+    function own(data, key) { return signedIn() && data.get(key, '') == request.auth.uid; }
+    function safeRole(data) { return data.get('role', '') in ['trainee', 'trainer']; }
+    function protectedAccount(data) {
+      return data.get('role', '') in ['owner', 'admin'] || data.get('email', '').lower() == 'kloklop8@gmail.com';
+    }
+    function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function assigned(taskId) {
+      let task = get(/databases/$(database)/documents/tasks/$(taskId)).data;
+      return task.get('isActive', false) == true &&
+        (task.get('assignMode', '') == 'all' ||
+         (task.get('assignMode', '') == 'users' && request.auth.uid in task.get('assignUserIds', [])) ||
+         (task.get('assignMode', '') == 'role' && task.get('assignRole', '') == profile().get('role', '')));
+    }
+    function validProgress(data) {
+      return own(data, 'userId') && assigned(data.taskId) &&
+        data.get('percent', 0) is number && data.get('percent', 0) >= 0 && data.get('percent', 0) <= 100 &&
+        data.get('currentValue', 0) is number && data.get('currentValue', 0) >= 0;
+    }
+
+    function academyCollection(name) {
+      return name.matches('academy_.*') || name in [
+        'app_config', 'app_status', 'blocked_devices', 'trainings', 'tasks',
+        'task_progress', 'step_progress', 'results', 'daily_notes', 'quizzes',
+        'quiz_results', 'competitions', 'competition_entries', 'equipment',
+        'equipment_log', 'inventory', 'inventory_log', 'schedule', 'daily_schedule',
+        'field_duties', 'field_guards', 'org_nodes', 'terminology',
+        'terminology_challenges', 'terminology_sessions', 'notifications',
+        'user_notifications', 'user_favorites', 'user_favorite_competitions', 'system_errors'
+      ];
+    }
+    // Preserve the existing contracts of other applications. These legacy
+    // profiles never authorize academy operations: only academy_users does.
+    match /access_codes/{id} { allow read: if true; allow write: if signedIn(); }
+    match /config/{document=**} { allow read, write: if true; }
+    match /users/{id} { allow read, write: if true; }
+    match /locations/{id} { allow read, write: if true; }
+    match /measurements/{id} { allow read, write: if true; }
+    match /{collection}/{document=**} {
+      allow read, write: if (academyCollection(collection) && owner()) ||
+        (!academyCollection(collection) && signedIn());
+    }
+
+    match /academy_users/{uid} {
+      // The existing organization and leaderboard query full user documents.
+      // Authentication is required; writes below never infer authority from client fields.
+      allow get: if (signedIn() && request.auth.uid == uid) || active();
+      allow list: if active();
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'affiliation', 'photoUrl', 'fcmToken', 'deviceId', 'createdAt', 'permissions']) &&
+        request.resource.data.uid == uid && request.resource.data.role == 'trainee' &&
+        request.resource.data.email.lower() == request.auth.token.get('email', '').lower() &&
+        request.resource.data.permissions == {'canViewTrainings': true, 'canViewProgress': true, 'canViewCompetitions': true, 'canViewQuizzes': false};
+      allow update: if active() && (
+        (request.auth.uid == uid && changedOnly([
+          'displayName', 'photoUrl', 'militaryNumber', 'nickname', 'specialization', 'attribute', 'age', 'bio',
+          'country', 'job', 'groupName', 'phoneSyria', 'whatsapp', 'telegram', 'recommendation', 'maritalStatus',
+          'fcmToken', 'deviceId', 'lastDeviceId', 'lastLoginAt', 'totalChallengesPlayed', 'bestChallengeScore', 'lastChallengeDate'
+        ])) ||
+        (admin() && !protectedAccount(resource.data) && safeRole(request.resource.data) && changedOnly([
+          'displayName', 'photoUrl', 'militaryNumber', 'nickname', 'specialization', 'attribute', 'age', 'bio',
+          'country', 'job', 'groupName', 'phoneSyria', 'whatsapp', 'telegram', 'recommendation', 'maritalStatus',
+          'role', 'parentId', 'unitType', 'division', 'affiliation', 'level'
+        ]))
+      );
+      // Revoked sessions may only detach their notification token during logout.
+      allow update: if signedIn() && request.auth.uid == uid && changedOnly(['fcmToken']) &&
+        !request.resource.data.keys().hasAny(['fcmToken']);
+      allow update: if signedIn() && request.auth.uid == uid &&
+        resource.data.get('isBlocked', false) != true && changedOnly(['lastDeviceId']) &&
+        scopedDevice(request.resource.data.get('lastDeviceId', '')) && deviceAllowed(request.resource.data.lastDeviceId);
+      allow delete: if admin() && !protectedAccount(resource.data) && resource.data.get('isBlocked', false) != true;
+    }
+    match /app_config/{id} {
+      allow get: if id in ['general_config', 'terminology_challenge'] || admin();
+      allow list: if admin();
+    }
+    match /app_status/{id} { allow get: if id == 'config' || admin(); allow list: if admin(); }
+    match /blocked_devices/{id} { allow get: if signedIn(); }
+
+    match /trainings/{id} {
+      allow read: if permitted('canViewTrainings');
+      allow write: if admin();
+      match /steps/{stepId} { allow read: if permitted('canViewTrainings'); allow write: if admin(); }
+    }
+    match /tasks/{id} { allow read: if permitted('canViewTasks'); allow write: if admin(); }
+    match /task_progress/{id} {
+      allow get: if staff() || (permitted('canViewTasks') &&
+        (!exists(/databases/$(database)/documents/task_progress/$(id)) || own(resource.data, 'userId')));
+      allow list: if staff() || (permitted('canViewTasks') && own(resource.data, 'userId'));
+      allow create: if admin() || (permitted('canViewTasks') && validProgress(request.resource.data));
+      allow update: if admin() || (permitted('canViewTasks') && own(resource.data, 'userId') &&
+        validProgress(request.resource.data) && changedOnly([
+          'currentValue', 'percent', 'status', 'lastUpdateAt', 'updatedAt', 'completedAt', 'checklistState',
+          'completedItems', 'note', 'lastNote', 'notes', 'photoUrl', 'isDone', 'checkedItemIds', 'durationSeconds', 'deadlineAt', 'lastUpdateNote', 'checklistProgress'
+        ]));
+      allow delete: if admin();
+      match /updates/{updateId} {
+        function progress() { return get(/databases/$(database)/documents/task_progress/$(id)).data; }
+        allow get: if staff() || (permitted('canViewTasks') &&
+          (!exists(/databases/$(database)/documents/task_progress/$(id)/updates/$(updateId)) || own(progress(), 'userId')));
+        allow list: if staff() || (permitted('canViewTasks') && own(progress(), 'userId'));
+        allow create: if admin() || (permitted('canViewTasks') && own(request.resource.data, 'createdByUid') &&
+          own(request.resource.data, 'updatedBy') &&
+          own(getAfter(/databases/$(database)/documents/task_progress/$(id)).data, 'userId'));
+        allow update, delete: if admin();
+      }
+    }
+    match /step_progress/{id} {
+      allow read: if staff() || (permitted('canViewTrainings') && own(resource.data, 'userId'));
+      allow create: if admin() || (permitted('canViewTrainings') && own(request.resource.data, 'userId'));
+      allow update: if admin() || (permitted('canViewTrainings') && own(resource.data, 'userId') &&
+        own(request.resource.data, 'userId') && changedOnly(['completedAt']));
+      allow delete: if admin() || (permitted('canViewTrainings') && own(resource.data, 'userId'));
+    }
+    match /results/{id} {
+      allow read: if staff() || (permitted('canViewProgress') && own(resource.data, 'traineeUid'));
+      allow write: if staff();
+    }
+    match /daily_notes/{id} {
+      allow read: if staff() || own(resource.data, 'traineeUid') && active();
+      allow create: if staff() || active() && own(request.resource.data, 'traineeUid');
+      allow update: if staff() || active() && own(resource.data, 'traineeUid') &&
+        own(request.resource.data, 'traineeUid');
+      allow delete: if staff() || active() && own(resource.data, 'traineeUid');
+    }
+    match /quizzes/{id} { allow read: if permitted('canViewQuizzes'); allow write: if admin(); }
+    match /quiz_results/{id} {
+      allow read: if staff() || permitted('canViewLeaderboard') || permitted('canViewQuizzes') && own(resource.data, 'traineeUid');
+      allow create: if staff() || (permitted('canViewQuizzes') && own(request.resource.data, 'traineeUid') &&
+        request.resource.data.keys().hasOnly(['quizId', 'traineeUid', 'answers', 'createdAt']));
+      allow update, delete: if staff();
+    }
+    match /competitions/{id} { allow read: if permitted('canViewCompetitions'); allow write: if admin(); }
+    match /competition_entries/{id} {
+      allow read: if staff() || permitted('canViewCompetitions') && own(resource.data, 'traineeUid');
+      allow write: if staff();
+    }
+    match /equipment/{id} {
+      allow read: if permitted('canViewEquipment') || permitted('canCheckoutEquipment');
+      allow create, delete: if admin();
+      allow update: if admin() || (permitted('canCheckoutEquipment') && changedOnly(['status', 'currentUserId', 'currentUserName', 'updatedAt']) &&
+        ((resource.data.get('status', '') == 'available' && request.resource.data.status == 'inUse' && own(request.resource.data, 'currentUserId')) ||
+         (own(resource.data, 'currentUserId') && request.resource.data.currentUserId == '' && request.resource.data.status in ['available', 'inMaintenance'])));
+    }
+    match /equipment_log/{id} {
+      allow read: if permitted('canViewEquipment') || permitted('canCheckoutEquipment');
+      allow create: if admin() || permitted('canCheckoutEquipment') && own(request.resource.data, 'userId');
+      allow update, delete: if admin();
+    }
+    match /inventory/{id} {
+      allow read: if permitted('canViewInventory') || permitted('canConsumeInventory');
+      allow create, delete: if admin();
+      allow update: if admin() || (permitted('canConsumeInventory') && changedOnly(['availableQuantity', 'totalQuantity', 'updatedAt']) &&
+        request.resource.data.availableQuantity is number && request.resource.data.totalQuantity is number &&
+        request.resource.data.availableQuantity >= 0 && request.resource.data.totalQuantity >= 0 &&
+        request.resource.data.availableQuantity <= request.resource.data.totalQuantity &&
+        request.resource.data.totalQuantity <= resource.data.totalQuantity);
+    }
+    match /inventory_log/{id} {
+      allow read: if permitted('canViewInventory') || permitted('canConsumeInventory');
+      allow create: if admin() || permitted('canConsumeInventory') && own(request.resource.data, 'userId');
+      allow update, delete: if admin();
+    }
+    match /{collection}/{id} {
+      allow read: if collection in ['schedule', 'daily_schedule', 'field_duties', 'field_guards'] &&
+        (staff() || permitted('canViewSchedule'));
+      allow write: if collection in ['schedule', 'daily_schedule', 'field_duties', 'field_guards'] && admin();
+    }
+    match /org_nodes/{id} { allow read: if staff() || permitted('canViewOrgChart'); }
+    match /terminology/{id} { allow read: if permitted('canViewTerminology'); allow write: if admin(); }
+    match /terminology_challenges/{id} {
+      allow read: if staff() || permitted('canViewTerminology') && own(resource.data, 'traineeUid');
+      allow create: if permitted('canViewTerminology') && own(request.resource.data, 'traineeUid');
+    }
+    match /terminology_sessions/{id} { allow read: if permitted('canViewTerminology'); }
+    match /notifications/{id} { allow read: if active(); }
+    match /user_notifications/{id} {
+      allow read: if active() && own(resource.data, 'uid');
+      allow update: if active() && own(resource.data, 'uid') && changedOnly(['isRead']) && request.resource.data.isRead is bool;
+      allow delete: if active() && own(resource.data, 'uid');
+    }
+    match /{collection}/{id} {
+      allow read, delete: if collection in ['user_favorites', 'user_favorite_competitions'] && active() &&
+        (id == request.auth.uid || own(resource.data, 'userId'));
+      allow create, update: if collection in ['user_favorites', 'user_favorite_competitions'] && active() &&
+        (id == request.auth.uid || own(request.resource.data, 'userId')) &&
+        (!exists(/databases/$(database)/documents/$(collection)/$(id)) || id == request.auth.uid || own(resource.data, 'userId'));
+    }
+    match /system_errors/{id} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly([
+        'error', 'stackTrace', 'deviceInfo', 'timestamp', 'userId', 'userName', 'category', 'context', 'createdAt'
+      ]);
+    }
+  }
+}

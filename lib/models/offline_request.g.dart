@@ -31,7 +31,7 @@ const OfflineRequestSchema = CollectionSchema(
       id: 2,
       name: r'jsonData',
       type: IsarType.string,
-    )
+    ),
   },
   estimateSize: _offlineRequestEstimateSize,
   serialize: _offlineRequestSerialize,
@@ -110,7 +110,10 @@ List<IsarLinkBase<dynamic>> _offlineRequestGetLinks(OfflineRequest object) {
 }
 
 void _offlineRequestAttach(
-    IsarCollection<dynamic> col, Id id, OfflineRequest object) {
+  IsarCollection<dynamic> col,
+  Id id,
+  OfflineRequest object,
+) {
   object.id = id;
 }
 
@@ -126,17 +129,16 @@ extension OfflineRequestQueryWhereSort
 extension OfflineRequestQueryWhere
     on QueryBuilder<OfflineRequest, OfflineRequest, QWhereClause> {
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterWhereClause> idEqualTo(
-      Id id) {
+    Id id,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: id,
-        upper: id,
-      ));
+      return query.addWhereClause(IdWhereClause.between(lower: id, upper: id));
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterWhereClause> idNotEqualTo(
-      Id id) {
+    Id id,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
@@ -159,8 +161,9 @@ extension OfflineRequestQueryWhere
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterWhereClause> idGreaterThan(
-      Id id,
-      {bool include = false}) {
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.greaterThan(lower: id, includeLower: include),
@@ -169,8 +172,9 @@ extension OfflineRequestQueryWhere
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterWhereClause> idLessThan(
-      Id id,
-      {bool include = false}) {
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.lessThan(upper: id, includeUpper: include),
@@ -185,12 +189,14 @@ extension OfflineRequestQueryWhere
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: lowerId,
-        includeLower: includeLower,
-        upper: upperId,
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IdWhereClause.between(
+          lower: lowerId,
+          includeLower: includeLower,
+          upper: upperId,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -198,109 +204,111 @@ extension OfflineRequestQueryWhere
 extension OfflineRequestQueryFilter
     on QueryBuilder<OfflineRequest, OfflineRequest, QFilterCondition> {
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      createdAtEqualTo(DateTime value) {
+  createdAtEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'createdAt',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'createdAt', value: value),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      createdAtGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  createdAtGreaterThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'createdAt',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'createdAt',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      createdAtLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  createdAtLessThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'createdAt',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'createdAt',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      createdAtBetween(
+  createdAtBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'createdAt',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'createdAt',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointEqualTo(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  endpointEqualTo(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'endpoint',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'endpoint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointGreaterThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'endpoint',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointLessThan(
+  endpointGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'endpoint',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'endpoint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointBetween(
+  endpointLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'endpoint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
+  endpointBetween(
     String lower,
     String upper, {
     bool includeLower = true,
@@ -308,122 +316,122 @@ extension OfflineRequestQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'endpoint',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'endpoint',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  endpointStartsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'endpoint',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'endpoint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  endpointEndsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'endpoint',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'endpoint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointContains(String value, {bool caseSensitive = true}) {
+  endpointContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'endpoint',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'endpoint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointMatches(String pattern, {bool caseSensitive = true}) {
+  endpointMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'endpoint',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'endpoint',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointIsEmpty() {
+  endpointIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'endpoint',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'endpoint', value: ''),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      endpointIsNotEmpty() {
+  endpointIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'endpoint',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'endpoint', value: ''),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition> idEqualTo(
-      Id value) {
+    Id value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'id', value: value),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      idGreaterThan(
-    Id value, {
-    bool include = false,
-  }) {
+  idGreaterThan(Id value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      idLessThan(
-    Id value, {
-    bool include = false,
-  }) {
+  idLessThan(Id value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -434,64 +442,69 @@ extension OfflineRequestQueryFilter
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'id',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'id',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataEqualTo(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  jsonDataEqualTo(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'jsonData',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'jsonData',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataGreaterThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'jsonData',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataLessThan(
+  jsonDataGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'jsonData',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'jsonData',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataBetween(
+  jsonDataLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'jsonData',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
+  jsonDataBetween(
     String lower,
     String upper, {
     bool includeLower = true,
@@ -499,84 +512,86 @@ extension OfflineRequestQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'jsonData',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'jsonData',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  jsonDataStartsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'jsonData',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'jsonData',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  jsonDataEndsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'jsonData',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'jsonData',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataContains(String value, {bool caseSensitive = true}) {
+  jsonDataContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'jsonData',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'jsonData',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataMatches(String pattern, {bool caseSensitive = true}) {
+  jsonDataMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'jsonData',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'jsonData',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataIsEmpty() {
+  jsonDataIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'jsonData',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'jsonData', value: ''),
+      );
     });
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterFilterCondition>
-      jsonDataIsNotEmpty() {
+  jsonDataIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'jsonData',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'jsonData', value: ''),
+      );
     });
   }
 }
@@ -596,7 +611,7 @@ extension OfflineRequestQuerySortBy
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterSortBy>
-      sortByCreatedAtDesc() {
+  sortByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.desc);
     });
@@ -609,7 +624,7 @@ extension OfflineRequestQuerySortBy
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterSortBy>
-      sortByEndpointDesc() {
+  sortByEndpointDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'endpoint', Sort.desc);
     });
@@ -622,7 +637,7 @@ extension OfflineRequestQuerySortBy
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterSortBy>
-      sortByJsonDataDesc() {
+  sortByJsonDataDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'jsonData', Sort.desc);
     });
@@ -638,7 +653,7 @@ extension OfflineRequestQuerySortThenBy
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterSortBy>
-      thenByCreatedAtDesc() {
+  thenByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.desc);
     });
@@ -651,7 +666,7 @@ extension OfflineRequestQuerySortThenBy
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterSortBy>
-      thenByEndpointDesc() {
+  thenByEndpointDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'endpoint', Sort.desc);
     });
@@ -676,7 +691,7 @@ extension OfflineRequestQuerySortThenBy
   }
 
   QueryBuilder<OfflineRequest, OfflineRequest, QAfterSortBy>
-      thenByJsonDataDesc() {
+  thenByJsonDataDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'jsonData', Sort.desc);
     });
@@ -686,21 +701,23 @@ extension OfflineRequestQuerySortThenBy
 extension OfflineRequestQueryWhereDistinct
     on QueryBuilder<OfflineRequest, OfflineRequest, QDistinct> {
   QueryBuilder<OfflineRequest, OfflineRequest, QDistinct>
-      distinctByCreatedAt() {
+  distinctByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'createdAt');
     });
   }
 
-  QueryBuilder<OfflineRequest, OfflineRequest, QDistinct> distinctByEndpoint(
-      {bool caseSensitive = true}) {
+  QueryBuilder<OfflineRequest, OfflineRequest, QDistinct> distinctByEndpoint({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'endpoint', caseSensitive: caseSensitive);
     });
   }
 
-  QueryBuilder<OfflineRequest, OfflineRequest, QDistinct> distinctByJsonData(
-      {bool caseSensitive = true}) {
+  QueryBuilder<OfflineRequest, OfflineRequest, QDistinct> distinctByJsonData({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'jsonData', caseSensitive: caseSensitive);
     });

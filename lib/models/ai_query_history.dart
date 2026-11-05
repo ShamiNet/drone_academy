@@ -101,8 +101,34 @@ class AiQueryHistory {
         return 'تقارير مقارنة';
       case 'recommend':
         return 'توصيات تدريب';
+      case 'add_quiz':
+        return 'مسودة اختبار';
+      case 'grade':
+        return 'اقتراح تصحيح';
+      case 'notes':
+        return 'تحليل ملاحظات';
+      case 'bulk_notes':
+        return 'تحليل مجمّع';
+      case 'add_training':
+        return 'اقتراح تدريب';
+      case 'edit_training':
+        return 'اقتراح تعديل تدريب';
+      case 'add_training_steps':
+      case 'add_steps':
+        return 'اقتراح خطوات تدريب';
+      case 'edit_training_steps':
+      case 'edit_steps':
+        return 'اقتراح تعديل خطوات';
+      case 'add_equipment':
+        return 'اقتراح معدات';
+      case 'edit_equipment':
+        return 'اقتراح تعديل معدات';
+      case 'add_competition':
+        return 'اقتراح مسابقة';
+      case 'edit_competition':
+        return 'اقتراح تعديل مسابقة';
       default:
-        return mode;
+        return 'استعلام';
     }
   }
 }

@@ -1,3 +1,4 @@
+import '../utils/admin_access.dart';
 // lib/widgets/user_permissions_manager_dialog.dart
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -19,12 +20,14 @@ class UserPermissionsManagerDialog extends StatefulWidget {
     Map<String, dynamic> user, {
     VoidCallback? onSaved,
   }) {
+    if (!AdminAccess.isOwner(ApiService.currentUser)) {
+      AppNotifications.showError(context, 'إدارة الصلاحيات متاحة للمالك فقط.');
+      return;
+    }
     showDialog(
       context: context,
-      builder: (ctx) => UserPermissionsManagerDialog(
-        user: user,
-        onSaved: onSaved,
-      ),
+      builder: (ctx) =>
+          UserPermissionsManagerDialog(user: user, onSaved: onSaved),
     );
   }
 
@@ -43,11 +46,15 @@ class _UserPermissionsManagerDialogState
     super.initState();
     _currentPermissions = {};
     final rawPerms = widget.user['permissions'] as Map<String, dynamic>? ?? {};
+    debugPrint('[UserPermissions] Received permissions: $rawPerms');
 
     for (var item in AppPermissions.allPermissions) {
       _currentPermissions[item.key] =
           rawPerms[item.key] == true || widget.user[item.key] == true;
     }
+    debugPrint(
+      '[UserPermissions] Initialized permissions: $_currentPermissions',
+    );
   }
 
   void _toggleAll(bool value) {
@@ -65,12 +72,16 @@ class _UserPermissionsManagerDialogState
     if (uid.isEmpty) {
       if (mounted) {
         setState(() => _isSaving = false);
-        AppNotifications.showError(context, 'تعذر تحديد المستخدم لحفظ الصلاحيات');
+        AppNotifications.showError(
+          context,
+          'تعذر تحديد المستخدم لحفظ الصلاحيات',
+        );
       }
       return;
     }
 
     try {
+      await AdminAccess.verify(ownerOnly: true);
       final permissionsMap = Map<String, dynamic>.from(_currentPermissions);
       final payload = <String, dynamic>{
         'uid': uid,
@@ -78,7 +89,11 @@ class _UserPermissionsManagerDialogState
         ...permissionsMap,
       };
 
+      debugPrint(
+        '[UserPermissions] Submitting permission changes: $permissionsMap',
+      );
       final success = await ApiService().updateUser(payload);
+      debugPrint('[UserPermissions] Permission update succeeded: $success');
       if (!mounted) return;
 
       if (success) {
@@ -97,7 +112,10 @@ class _UserPermissionsManagerDialogState
           'تم تحديث صلاحيات ${widget.user['displayName'] ?? ''} بنجاح',
         );
       } else {
-        AppNotifications.showError(context, 'فشل حفظ الصلاحيات: تحديث المستخدم لم ينجح');
+        AppNotifications.showError(
+          context,
+          'فشل حفظ الصلاحيات: تحديث المستخدم لم ينجح',
+        );
       }
     } catch (e) {
       if (mounted) {

@@ -16,11 +16,13 @@ import 'package:intl/intl.dart';
 class TaskProgressScreen extends StatefulWidget {
   final TaskModel task;
   final TaskProgressModel progress;
+  final ApiService? apiService;
 
   const TaskProgressScreen({
     super.key,
     required this.task,
     required this.progress,
+    this.apiService,
   });
 
   @override
@@ -28,7 +30,7 @@ class TaskProgressScreen extends StatefulWidget {
 }
 
 class _TaskProgressScreenState extends State<TaskProgressScreen> {
-  final ApiService _apiService = ApiService();
+  ApiService get _apiService => widget.apiService ?? ApiService();
   final _valueController = TextEditingController();
   final _noteController = TextEditingController();
 
@@ -134,6 +136,8 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
 
     final payload = <String, dynamic>{
       'progressId': widget.progress.id,
+      'taskId': task.id,
+      'occurrenceKey': widget.progress.occurrenceKey,
       'note': _noteController.text.trim(),
       if (_photoUrl != null) 'photoUrl': _photoUrl,
     };
@@ -153,9 +157,8 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
     }
 
     setState(() => _isSaving = true);
-    final status = await _apiService.submitTaskProgressUpdateWithOfflineFallback(
-      payload,
-    );
+    final status = await _apiService
+        .submitTaskProgressUpdateWithOfflineFallback(payload);
     if (!mounted) return;
     setState(() => _isSaving = false);
 
@@ -191,7 +194,10 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
           task.title,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         centerTitle: true,
       ),
@@ -260,7 +266,10 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
                 color: _cardColor,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: _buildInputSection(task),
+              child: Material(
+                type: MaterialType.transparency,
+                child: _buildInputSection(task),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -299,7 +308,10 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
                       task.photoRequirement == 'required'
                           ? 'إرفاق صورة (إلزامي)'
                           : 'إرفاق صورة (اختياري)',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     if (_photoUrl != null)
@@ -416,9 +428,9 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
                           ),
                         if (update.createdAt != null)
                           Text(
-                            DateFormat('yyyy-MM-dd HH:mm').format(
-                              update.createdAt!,
-                            ),
+                            DateFormat(
+                              'yyyy-MM-dd HH:mm',
+                            ).format(update.createdAt!),
                             style: const TextStyle(
                               color: Colors.white38,
                               fontSize: 10,

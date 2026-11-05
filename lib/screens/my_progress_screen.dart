@@ -51,7 +51,7 @@ class _MyProgressScreenState extends State<MyProgressScreen> {
             });
           }
         } catch (e) {
-          print("تخطي التحديث اللحظي: $e");
+          debugPrint("تخطي التحديث اللحظي: $e");
         }
       }
     }
@@ -165,14 +165,12 @@ class _MyProgressScreenState extends State<MyProgressScreen> {
                   );
 
                   // 2. جلب أحدث بيانات وتصاريح للمتدرب من السيرفر مباشرة
-                  if (user != null) {
-                    final freshUser = await ApiService().fetchUser(
-                      user['uid'] ?? user['id'],
-                    );
-                    if (freshUser != null) {
-                      ApiService.currentUser =
-                          freshUser; // تحديث الذاكرة المحلية بالتصاريح الجديدة
-                    }
+                  final freshUser = await ApiService().fetchUser(
+                    user['uid'] ?? user['id'],
+                  );
+                  if (freshUser != null) {
+                    ApiService.currentUser =
+                        freshUser; // تحديث الذاكرة المحلية بالتصاريح الجديدة
                   }
 
                   // 3. إعادة تحميل الشاشة بالتصاريح المحدثة

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
@@ -43,25 +43,29 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
     setState(() {
       if (type == 'emergency') {
         _titleController.text = '🚨 استنفار عملياتي عام';
-        _bodyController.text = 'يرجى مراجعة التعليمات التكتيكية وتأكيد الجاهزية فوراً.';
+        _bodyController.text =
+            'يرجى مراجعة التعليمات التكتيكية وتأكيد الجاهزية فوراً.';
         _priority = 'urgent';
         _categoryType = 'urgent_tactical';
         _actionRoute = '/notifications';
       } else if (type == 'task') {
         _titleController.text = '📋 تكليف بمهمة تدريبية';
-        _bodyController.text = 'تم إسناد واجب ميداني جديد إلى جدولكم، يرجى البدء بالتنفيذ.';
+        _bodyController.text =
+            'تم إسناد واجب ميداني جديد إلى جدولكم، يرجى البدء بالتنفيذ.';
         _priority = 'high';
         _categoryType = 'task';
         _actionRoute = '/my_tasks';
       } else if (type == 'quiz') {
         _titleController.text = '⏱️ بدء جولة تحدي جديدة';
-        _bodyController.text = 'انطلقت جولة التحدي السريع في المصطلحات، شارك الآن وحقق الصدارة.';
+        _bodyController.text =
+            'انطلقت جولة التحدي السريع في المصطلحات، شارك الآن وحقق الصدارة.';
         _priority = 'normal';
         _categoryType = 'quiz';
         _actionRoute = '/terminology';
       } else if (type == 'schedule') {
         _titleController.text = '📅 تحديث الجدول الميداني';
-        _bodyController.text = 'تم تحديث مواعيد ونشاطات اليوم، يرجى مراجعة البرنامج الميداني.';
+        _bodyController.text =
+            'تم تحديث مواعيد ونشاطات اليوم، يرجى مراجعة البرنامج الميداني.';
         _priority = 'high';
         _categoryType = 'schedule';
         _actionRoute = '/daily-schedule';
@@ -70,8 +74,12 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
   }
 
   Future<void> _sendBroadcast() async {
-    if (_titleController.text.trim().isEmpty || _bodyController.text.trim().isEmpty) {
-      AppNotifications.showError(context, 'يرجى كتابة عنوان ونص الإشعار قبل الإرسال');
+    if (_titleController.text.trim().isEmpty ||
+        _bodyController.text.trim().isEmpty) {
+      AppNotifications.showError(
+        context,
+        'يرجى كتابة عنوان ونص الإشعار قبل الإرسال',
+      );
       return;
     }
 
@@ -102,7 +110,10 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
         _titleController.clear();
         _bodyController.clear();
       } else {
-        AppNotifications.showError(context, 'فشل إرسال الإشعار، يرجى التحقق من الاتصال بالسيرفر');
+        AppNotifications.showError(
+          context,
+          'فشل إرسال الإشعار، يرجى التحقق من الاتصال بالسيرفر',
+        );
       }
     }
   }
@@ -122,7 +133,11 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
             SizedBox(width: 8),
             Text(
               'مركز البث والتعميم الميداني',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: Colors.white,
+              ),
             ),
           ],
         ),
@@ -134,20 +149,39 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ⚡ 1. القوالب التكتيكية السريعة
-            _buildSectionHeader('⚡ قوالب جاهزة وسريعة', 'اختر قالباً لتعبئة المعاملات ونوع الإشعار مباشرة'),
+            _buildSectionHeader(
+              '⚡ قوالب جاهزة وسريعة',
+              'اختر قالباً لتعبئة المعاملات ونوع الإشعار مباشرة',
+            ),
             FadeInDown(
               duration: const Duration(milliseconds: 400),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildTemplateChip('🚨 طوارئ واستنفار', () => _applyTacticalTemplate('emergency'), Colors.redAccent),
+                    _buildTemplateChip(
+                      '🚨 طوارئ واستنفار',
+                      () => _applyTacticalTemplate('emergency'),
+                      Colors.redAccent,
+                    ),
                     const SizedBox(width: 8),
-                    _buildTemplateChip('📋 تكليف واجب', () => _applyTacticalTemplate('task'), Colors.blueAccent),
+                    _buildTemplateChip(
+                      '📋 تكليف واجب',
+                      () => _applyTacticalTemplate('task'),
+                      Colors.blueAccent,
+                    ),
                     const SizedBox(width: 8),
-                    _buildTemplateChip('⏱️ تحدي مصطلحات', () => _applyTacticalTemplate('quiz'), Colors.orangeAccent),
+                    _buildTemplateChip(
+                      '⏱️ تحدي مصطلحات',
+                      () => _applyTacticalTemplate('quiz'),
+                      Colors.orangeAccent,
+                    ),
                     const SizedBox(width: 8),
-                    _buildTemplateChip('📅 تعديل برنامج', () => _applyTacticalTemplate('schedule'), Colors.tealAccent),
+                    _buildTemplateChip(
+                      '📅 تعديل برنامج',
+                      () => _applyTacticalTemplate('schedule'),
+                      Colors.tealAccent,
+                    ),
                   ],
                 ),
               ),
@@ -155,7 +189,10 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
             const SizedBox(height: 24),
 
             // 🎯 2. الجمهور المستهدف
-            _buildSectionHeader('🎯 الفئة والوحدة المستهدفة', 'تحديد نطاق وصول التعميم إلى ألوية أو رتب مخصصة'),
+            _buildSectionHeader(
+              '🎯 الفئة والوحدة المستهدفة',
+              'تحديد نطاق وصول التعميم إلى ألوية أو رتب مخصصة',
+            ),
             FadeInUp(
               duration: const Duration(milliseconds: 450),
               child: Container(
@@ -163,35 +200,58 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
                 ),
                 child: Column(
                   children: [
                     DropdownButtonFormField<String>(
-                      value: _targetType,
+                      initialValue: _targetType,
                       isExpanded: true,
                       dropdownColor: const Color(0xFF1E293B),
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                       decoration: _fieldDeco(label: 'نطاق الإرسال الرئيسي'),
                       items: const [
-                        DropdownMenuItem(value: 'all', child: Text('🌐 كافة المستخدمين والمنتسبين')),
-                        DropdownMenuItem(value: 'role', child: Text('👤 فرز حسب الرتبة والصلاحية')),
-                        DropdownMenuItem(value: 'affiliation', child: Text('🚩 فرز حسب اللواء / التشكيل')),
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text('🌐 كافة المستخدمين والمنتسبين'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'role',
+                          child: Text('👤 فرز حسب الرتبة والصلاحية'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'affiliation',
+                          child: Text('🚩 فرز حسب اللواء / التشكيل'),
+                        ),
                       ],
                       onChanged: (v) => setState(() => _targetType = v!),
                     ),
                     if (_targetType == 'role') ...[
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        value: _selectedRole,
+                        initialValue: _selectedRole,
                         isExpanded: true,
                         dropdownColor: const Color(0xFF1E293B),
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: _fieldDeco(label: 'اختر الرتبة المستهدفة'),
                         items: const [
-                          DropdownMenuItem(value: 'trainee', child: Text('المتدربين فقط')),
-                          DropdownMenuItem(value: 'trainer', child: Text('المدربين فقط')),
-                          DropdownMenuItem(value: 'admin', child: Text('المسؤولين والمشرفين')),
+                          DropdownMenuItem(
+                            value: 'trainee',
+                            child: Text('المتدربين فقط'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'trainer',
+                            child: Text('المدربين فقط'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'admin',
+                            child: Text('المسؤولين والمشرفين'),
+                          ),
                         ],
                         onChanged: (v) => setState(() => _selectedRole = v!),
                       ),
@@ -199,20 +259,42 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                     if (_targetType == 'affiliation') ...[
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        value: _selectedAffiliation,
+                        initialValue: _selectedAffiliation,
                         isExpanded: true,
                         dropdownColor: const Color(0xFF1E293B),
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: _fieldDeco(label: 'اختر اللواء أو التشكيل'),
                         items: const [
-                          DropdownMenuItem(value: 'first', child: Text('اللواء الأول')),
-                          DropdownMenuItem(value: 'second', child: Text('اللواء الثاني')),
-                          DropdownMenuItem(value: 'third', child: Text('اللواء الثالث')),
-                          DropdownMenuItem(value: 'fourth', child: Text('اللواء الرابع')),
-                          DropdownMenuItem(value: 'artillery', child: Text('سلاح المدفعية')),
-                          DropdownMenuItem(value: 'central', child: Text('الكتيبة المركزية')),
+                          DropdownMenuItem(
+                            value: 'first',
+                            child: Text('اللواء الأول'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'second',
+                            child: Text('اللواء الثاني'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'third',
+                            child: Text('اللواء الثالث'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'fourth',
+                            child: Text('اللواء الرابع'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'artillery',
+                            child: Text('سلاح المدفعية'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'central',
+                            child: Text('الكتيبة المركزية'),
+                          ),
                         ],
-                        onChanged: (v) => setState(() => _selectedAffiliation = v!),
+                        onChanged: (v) =>
+                            setState(() => _selectedAffiliation = v!),
                       ),
                     ],
                   ],
@@ -222,7 +304,10 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
             const SizedBox(height: 24),
 
             // ⚠️ 3. الأولوية والتوجيه
-            _buildSectionHeader('⚙️ إعدادات القناة والتوجيه', 'تخصيص نغمة التنبيه والشاشة المفتوحة عند النقر'),
+            _buildSectionHeader(
+              '⚙️ إعدادات القناة والتوجيه',
+              'تخصيص نغمة التنبيه والشاشة المفتوحة عند النقر',
+            ),
             FadeInUp(
               duration: const Duration(milliseconds: 500),
               child: Container(
@@ -230,32 +315,50 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
                 ),
                 child: Column(
                   children: [
                     DropdownButtonFormField<String>(
-                      value: _priority,
+                      initialValue: _priority,
                       isExpanded: true,
                       dropdownColor: const Color(0xFF1E293B),
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                       decoration: _fieldDeco(label: 'درجة الخطورة والتنبيه'),
                       items: const [
-                        DropdownMenuItem(value: 'urgent', child: Text('🚨 قصوى (صفارة إنذار واهتزاز مكثف)')),
-                        DropdownMenuItem(value: 'high', child: Text('🔔 مرتفعة (رنين تكتيكي قياسي)')),
-                        DropdownMenuItem(value: 'normal', child: Text('ℹ️ عادية (إشعار هادئ)')),
+                        DropdownMenuItem(
+                          value: 'urgent',
+                          child: Text('🚨 قصوى (صفارة إنذار واهتزاز مكثف)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'high',
+                          child: Text('🔔 مرتفعة (رنين تكتيكي قياسي)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'normal',
+                          child: Text('ℹ️ عادية (إشعار هادئ)'),
+                        ),
                       ],
                       onChanged: (v) => setState(() => _priority = v!),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: _actionRoute,
+                      initialValue: _actionRoute,
                       isExpanded: true,
                       dropdownColor: const Color(0xFF1E293B),
                       style: const TextStyle(color: Colors.white, fontSize: 14),
-                      decoration: _fieldDeco(label: 'الوجهة المباشرة عند النقر'),
+                      decoration: _fieldDeco(
+                        label: 'الوجهة المباشرة عند النقر',
+                      ),
                       items: _routes.entries
-                          .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(e.value),
+                            ),
+                          )
                           .toList(),
                       onChanged: (v) => setState(() => _actionRoute = v!),
                     ),
@@ -266,7 +369,10 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
             const SizedBox(height: 24),
 
             // 📝 4. محتوى الرسالة والمعاينة المباشرة
-            _buildSectionHeader('📝 محتوى التعميم والمعاينة', 'صياغة عنوان وتفاصيل الرسالة الموجهة للهواتف'),
+            _buildSectionHeader(
+              '📝 محتوى التعميم والمعاينة',
+              'صياغة عنوان وتفاصيل الرسالة الموجهة للهواتف',
+            ),
             FadeInUp(
               duration: const Duration(milliseconds: 550),
               child: Container(
@@ -274,7 +380,9 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
                 ),
                 child: Column(
                   children: [
@@ -289,7 +397,9 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                       controller: _bodyController,
                       maxLines: 3,
                       style: const TextStyle(color: Colors.white),
-                      decoration: _fieldDeco(label: 'نص الرسالة والتعليمات التكتيكية'),
+                      decoration: _fieldDeco(
+                        label: 'نص الرسالة والتعليمات التكتيكية',
+                      ),
                       onChanged: (_) => setState(() {}),
                     ),
                   ],
@@ -299,7 +409,8 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
             const SizedBox(height: 20),
 
             // بطاقة المعاينة المباشرة
-            if (_titleController.text.isNotEmpty || _bodyController.text.isNotEmpty)
+            if (_titleController.text.isNotEmpty ||
+                _bodyController.text.isNotEmpty)
               FadeIn(
                 duration: const Duration(milliseconds: 300),
                 child: Container(
@@ -308,7 +419,9 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                     color: const Color(0xFF111827),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _priority == 'urgent' ? Colors.redAccent.withOpacity(0.5) : const Color(0xFFFF9800).withOpacity(0.4),
+                      color: _priority == 'urgent'
+                          ? Colors.redAccent.withValues(alpha: 0.5)
+                          : const Color(0xFFFF9800).withValues(alpha: 0.4),
                     ),
                   ),
                   child: Row(
@@ -317,12 +430,18 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: _priority == 'urgent' ? Colors.red.withOpacity(0.2) : Colors.orange.withOpacity(0.2),
+                          color: _priority == 'urgent'
+                              ? Colors.red.withValues(alpha: 0.2)
+                              : Colors.orange.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          _priority == 'urgent' ? Icons.warning_amber_rounded : Icons.notifications_active_rounded,
-                          color: _priority == 'urgent' ? Colors.redAccent : const Color(0xFFFF9800),
+                          _priority == 'urgent'
+                              ? Icons.warning_amber_rounded
+                              : Icons.notifications_active_rounded,
+                          color: _priority == 'urgent'
+                              ? Colors.redAccent
+                              : const Color(0xFFFF9800),
                           size: 20,
                         ),
                       ),
@@ -332,13 +451,25 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _titleController.text.isEmpty ? 'معاينة عنوان الإشعار' : _titleController.text,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              _titleController.text.isEmpty
+                                  ? 'معاينة عنوان الإشعار'
+                                  : _titleController.text,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              _bodyController.text.isEmpty ? 'معاينة نص وتفاصيل الإشعار كما ستظهر على جهاز المتدرب...' : _bodyController.text,
-                              style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+                              _bodyController.text.isEmpty
+                                  ? 'معاينة نص وتفاصيل الإشعار كما ستظهر على جهاز المتدرب...'
+                                  : _bodyController.text,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                                height: 1.3,
+                              ),
                             ),
                           ],
                         ),
@@ -357,20 +488,32 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
                 height: 52,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _priority == 'urgent' ? Colors.redAccent : const Color(0xFFFF9800),
+                    backgroundColor: _priority == 'urgent'
+                        ? Colors.redAccent
+                        : const Color(0xFFFF9800),
                     foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   icon: _isSending
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.black,
+                          ),
                         )
                       : const Icon(Icons.send_rounded, size: 20),
                   label: Text(
-                    _isSending ? 'جاري البث والتعميم...' : 'إرسال وتعميم فوري للهواتف',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    _isSending
+                        ? 'جاري البث والتعميم...'
+                        : 'إرسال وتعميم فوري للهواتف',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
                   ),
                   onPressed: _isSending ? null : _sendBroadcast,
                 ),
@@ -391,10 +534,17 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+          Text(
+            subtitle,
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
         ],
       ),
     );
@@ -402,9 +552,12 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
 
   Widget _buildTemplateChip(String label, VoidCallback onTap, Color color) {
     return ActionChip(
-      label: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-      backgroundColor: color.withOpacity(0.18),
-      side: BorderSide(color: color.withOpacity(0.4)),
+      label: Text(
+        label,
+        style: const TextStyle(color: Colors.white, fontSize: 12),
+      ),
+      backgroundColor: color.withValues(alpha: 0.18),
+      side: BorderSide(color: color.withValues(alpha: 0.4)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       onPressed: onTap,
     );
@@ -417,7 +570,10 @@ class _BroadcastControlScreenState extends State<BroadcastControlScreen> {
       filled: true,
       fillColor: const Color(0xFF0F172A),
       isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide.none,
+      ),
     );
   }
 }

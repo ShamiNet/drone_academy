@@ -88,7 +88,9 @@ class AppVersionScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: primaryColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: primaryColor.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: primaryColor.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: FutureBuilder<PackageInfo>(
                     future: PackageInfo.fromPlatform(),
@@ -119,7 +121,9 @@ class AppVersionScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.05),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

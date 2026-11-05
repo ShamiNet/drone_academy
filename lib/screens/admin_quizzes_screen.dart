@@ -1,4 +1,4 @@
-﻿import 'package:drone_academy/screens/quizzes/add_quiz_screen.dart';
+import 'package:drone_academy/screens/quizzes/add_quiz_screen.dart';
 import 'package:drone_academy/screens/quizzes/quiz_leaderboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -6,12 +6,14 @@ import 'package:drone_academy/services/api_service.dart';
 // ✅ إعداد Cloudinary بالتفاصيل الخاصة بك
 
 class AdminQuizzesScreen extends StatefulWidget {
-  const AdminQuizzesScreen({super.key});
+  const AdminQuizzesScreen({super.key, this.apiService});
+  final ApiService? apiService;
   @override
-  _AdminQuizzesScreenState createState() => _AdminQuizzesScreenState();
+  State<AdminQuizzesScreen> createState() => _AdminQuizzesScreenState();
 }
 
 class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
+  ApiService get _apiService => widget.apiService ?? ApiService();
   bool _isLoading = true;
   List<dynamic> _quizzes = [];
 
@@ -27,14 +29,17 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
   }
 
   Future<void> _loadQuizzes() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      final quizzes = await ApiService().fetchQuizzes();
+      final quizzes = await _apiService.fetchQuizzes();
+      if (!mounted) return;
       setState(() {
         _quizzes = quizzes;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
@@ -60,8 +65,9 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
                 backgroundColor: Colors.redAccent,
               ),
               onPressed: () async {
-                await ApiService().deleteQuiz(id);
-                Navigator.pop(context);
+                await _apiService.deleteQuiz(id);
+                if (context.mounted) Navigator.pop(context);
+                if (!mounted) return;
                 _loadQuizzes();
               },
               child: const Text('تأكيد الحذف'),
@@ -116,7 +122,9 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
                     decoration: BoxDecoration(
                       color: cardDark,
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.05),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,5 +343,3 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
     );
   }
 }
-
-

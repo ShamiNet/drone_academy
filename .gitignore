@@ -44,3 +44,24 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 lib/services/secrets.dart
+
+security/*.snapshot.json
+functions/validation-results.json
+
+functions/eslint-results.json
+
+# Private operational data and credentials (never release to GitHub)
+/security/*
+!/security/firestore.bootstrap.rules
+/functions/scripts/*
+!/functions/scripts/academy-membership-plan.cjs
+/dist/
+**/.env
+**/.env.*
+!**/.env.example
+**/.secret.*
+**/key.properties
+*.jks
+*.keystore
+**/*firebase-adminsdk*.json
+**/service-account*.json

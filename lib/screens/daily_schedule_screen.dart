@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/models/daily_schedule_model.dart';
@@ -42,23 +42,36 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
     final results = await Future.wait([
-      ApiService().fetchDailySchedule(date: dateStr, forceRefresh: forceRefresh),
+      ApiService().fetchDailySchedule(
+        date: dateStr,
+        forceRefresh: forceRefresh,
+      ),
       ApiService().fetchDutiesSchedule(date: dateStr),
       ApiService().fetchGuardsSchedule(date: dateStr),
     ]);
 
     if (mounted) {
-      final rawSchedule = results[0] as List;
-      final parsedItems = rawSchedule.map((e) => DailyScheduleItem.fromJson(e)).toList();
-      parsedItems.sort((a, b) => DailyScheduleItem.parseTimeToMinutes(a.startTime).compareTo(DailyScheduleItem.parseTimeToMinutes(b.startTime)));
+      final rawSchedule = results[0];
+      final parsedItems = rawSchedule
+          .map((e) => DailyScheduleItem.fromJson(e))
+          .toList();
+      parsedItems.sort(
+        (a, b) => DailyScheduleItem.parseTimeToMinutes(
+          a.startTime,
+        ).compareTo(DailyScheduleItem.parseTimeToMinutes(b.startTime)),
+      );
 
       final dutyList = results[1] as List<Map<String, dynamic>>;
       final guardList = results[2] as List<Map<String, dynamic>>;
 
       setState(() {
         _scheduleItems = parsedItems;
-        _currentDuty = dutyList.isNotEmpty ? DutyScheduleDay.fromJson(dutyList.first) : null;
-        _currentGuard = guardList.isNotEmpty ? GuardScheduleDay.fromJson(guardList.first) : null;
+        _currentDuty = dutyList.isNotEmpty
+            ? DutyScheduleDay.fromJson(dutyList.first)
+            : null;
+        _currentGuard = guardList.isNotEmpty
+            ? GuardScheduleDay.fromJson(guardList.first)
+            : null;
         _isLoading = false;
       });
     }
@@ -66,21 +79,30 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
 
   String _getDayNameArabic(DateTime d) {
     switch (d.weekday) {
-      case DateTime.saturday: return "السبت";
-      case DateTime.sunday: return "الأحد";
-      case DateTime.monday: return "الاثنين";
-      case DateTime.tuesday: return "الثلاثاء";
-      case DateTime.wednesday: return "الأربعاء";
-      case DateTime.thursday: return "الخميس";
-      case DateTime.friday: return "الجمعة";
-      default: return "";
+      case DateTime.saturday:
+        return "السبت";
+      case DateTime.sunday:
+        return "الأحد";
+      case DateTime.monday:
+        return "الاثنين";
+      case DateTime.tuesday:
+        return "الثلاثاء";
+      case DateTime.wednesday:
+        return "الأربعاء";
+      case DateTime.thursday:
+        return "الخميس";
+      case DateTime.friday:
+        return "الجمعة";
+      default:
+        return "";
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = ApiService.currentUser;
-    final String myName = (user?['displayName'] ?? user?['email'] ?? '').toString();
+    final String myName = (user?['displayName'] ?? user?['email'] ?? '')
+        .toString();
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -114,7 +136,9 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
           _buildDateSelector(),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Colors.tealAccent))
+                ? const Center(
+                    child: CircularProgressIndicator(color: Colors.tealAccent),
+                  )
                 : TabBarView(
                     controller: _tabController,
                     children: [
@@ -139,7 +163,11 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
           IconButton(
             icon: const Icon(Icons.chevron_right, color: Colors.white),
             onPressed: () {
-              setState(() => _selectedDate = _selectedDate.subtract(const Duration(days: 1)));
+              setState(
+                () => _selectedDate = _selectedDate.subtract(
+                  const Duration(days: 1),
+                ),
+              );
               _loadData(forceRefresh: true);
             },
           ),
@@ -158,11 +186,19 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
             },
             child: Row(
               children: [
-                const Icon(Icons.calendar_month, color: Colors.tealAccent, size: 18),
+                const Icon(
+                  Icons.calendar_month,
+                  color: Colors.tealAccent,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   "${_getDayNameArabic(_selectedDate)} | ${DateFormat('yyyy/MM/dd').format(_selectedDate)}",
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
                 ),
               ],
             ),
@@ -170,7 +206,10 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
           IconButton(
             icon: const Icon(Icons.chevron_left, color: Colors.white),
             onPressed: () {
-              setState(() => _selectedDate = _selectedDate.add(const Duration(days: 1)));
+              setState(
+                () =>
+                    _selectedDate = _selectedDate.add(const Duration(days: 1)),
+              );
               _loadData(forceRefresh: true);
             },
           ),
@@ -181,7 +220,12 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
 
   Widget _buildScheduleTab() {
     return _scheduleItems.isEmpty
-        ? const Center(child: Text("لا توجد مواعيد مبرمجة لهذا اليوم", style: TextStyle(color: Colors.white54)))
+        ? const Center(
+            child: Text(
+              "لا توجد مواعيد مبرمجة لهذا اليوم",
+              style: TextStyle(color: Colors.white54),
+            ),
+          )
         : ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: _scheduleItems.length,
@@ -192,9 +236,16 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isNow ? Colors.teal.withValues(alpha: 0.15) : _cardColor,
+                  color: isNow
+                      ? Colors.teal.withValues(alpha: 0.15)
+                      : _cardColor,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: isNow ? Colors.tealAccent : Colors.teal.withValues(alpha: 0.25), width: isNow ? 1.8 : 1),
+                  border: Border.all(
+                    color: isNow
+                        ? Colors.tealAccent
+                        : Colors.teal.withValues(alpha: 0.25),
+                    width: isNow ? 1.8 : 1,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,36 +253,86 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: Colors.teal, borderRadius: BorderRadius.circular(6)),
-                          child: Text("${item.startTime} - ${item.endTime}", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.teal,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            "${item.startTime} - ${item.endTime}",
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(item.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                          child: Text(
+                            item.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
                         if (isNow)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(4)),
-                            child: const Text("جارٍ الآن", style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              "جارٍ الآن",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.location_on, size: 14, color: Colors.tealAccent),
+                        const Icon(
+                          Icons.location_on,
+                          size: 14,
+                          color: Colors.tealAccent,
+                        ),
                         const SizedBox(width: 4),
-                        Text(item.location, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text(
+                          item.location,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
                         if (item.instructorName.isNotEmpty) ...[
                           const SizedBox(width: 16),
-                          const Icon(Icons.people, size: 14, color: Colors.tealAccent),
+                          const Icon(
+                            Icons.people,
+                            size: 14,
+                            color: Colors.tealAccent,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               item.instructorName,
-                              style: const TextStyle(color: Colors.white70, fontSize: 12),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -241,7 +342,13 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
                     ),
                     if (item.traineeNotes.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Text("📌 ملاحظة: ${item.traineeNotes}", style: const TextStyle(color: Colors.amberAccent, fontSize: 12)),
+                      Text(
+                        "📌 ملاحظة: ${item.traineeNotes}",
+                        style: const TextStyle(
+                          color: Colors.amberAccent,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -252,15 +359,32 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
 
   Widget _buildDutiesTab(String myName) {
     if (_currentDuty == null) {
-      return const Center(child: Text("لم يتم نشر جدول خدمات لهذا اليوم", style: TextStyle(color: Colors.white54)));
+      return const Center(
+        child: Text(
+          "لم يتم نشر جدول خدمات لهذا اليوم",
+          style: TextStyle(color: Colors.white54),
+        ),
+      );
     }
 
     final duty = _currentDuty!;
     final myDuties = <String>[];
-    if (duty.dishwashing.any((n) => n.contains(myName) || myName.contains(n))) myDuties.add("🍽️ قطاع الجلاء");
-    if (duty.bathrooms.any((n) => n.contains(myName) || myName.contains(n))) myDuties.add("🚿 قطاع الحمامات");
-    if (duty.kitchenFridge.any((n) => n.contains(myName) || myName.contains(n))) myDuties.add("🍳 مطبخ + براد");
-    if (duty.hallwayPrayer.any((n) => n.contains(myName) || myName.contains(n))) myDuties.add("🕌 ممر + مصلى");
+    if (duty.dishwashing.any((n) => n.contains(myName) || myName.contains(n))) {
+      myDuties.add("🍽️ قطاع الجلاء");
+    }
+    if (duty.bathrooms.any((n) => n.contains(myName) || myName.contains(n))) {
+      myDuties.add("🚿 قطاع الحمامات");
+    }
+    if (duty.kitchenFridge.any(
+      (n) => n.contains(myName) || myName.contains(n),
+    )) {
+      myDuties.add("🍳 مطبخ + براد");
+    }
+    if (duty.hallwayPrayer.any(
+      (n) => n.contains(myName) || myName.contains(n),
+    )) {
+      myDuties.add("🕌 ممر + مصلى");
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -276,12 +400,19 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
             ),
             child: Row(
               children: [
-                const Icon(Icons.assignment_turned_in, color: Colors.tealAccent),
+                const Icon(
+                  Icons.assignment_turned_in,
+                  color: Colors.tealAccent,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     "مهمتك اليوم: ${myDuties.join(' و ')}",
-                    style: const TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                      color: Colors.tealAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
               ],
@@ -291,18 +422,37 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
         const SizedBox(height: 12),
         _buildDutyCard("🚿 قطاع الحمامات", duty.bathrooms, Colors.orangeAccent),
         const SizedBox(height: 12),
-        _buildDutyCard("🍳 مطبخ + براد", duty.kitchenFridge, Colors.greenAccent),
+        _buildDutyCard(
+          "🍳 مطبخ + براد",
+          duty.kitchenFridge,
+          Colors.greenAccent,
+        ),
         const SizedBox(height: 12),
-        _buildDutyCard("🕌 ممر + مصلى", duty.hallwayPrayer, Colors.purpleAccent),
+        _buildDutyCard(
+          "🕌 ممر + مصلى",
+          duty.hallwayPrayer,
+          Colors.purpleAccent,
+        ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: _cardColor, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: _cardColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Row(
             children: [
               const Icon(Icons.info_outline, color: Colors.amberAccent),
               const SizedBox(width: 8),
-              Expanded(child: Text("توجيه: ${duty.generalNotes}", style: const TextStyle(color: Colors.amberAccent, fontSize: 12))),
+              Expanded(
+                child: Text(
+                  "توجيه: ${duty.generalNotes}",
+                  style: const TextStyle(
+                    color: Colors.amberAccent,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -321,19 +471,39 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 14)),
+          Text(
+            title,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
           const SizedBox(height: 8),
           if (names.isEmpty)
-            const Text("لا يوجد مكلفين", style: TextStyle(color: Colors.white38, fontSize: 12))
+            const Text(
+              "لا يوجد مكلفين",
+              style: TextStyle(color: Colors.white38, fontSize: 12),
+            )
           else
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: names.map((n) => Chip(
-                backgroundColor: color.withValues(alpha: 0.15),
-                side: BorderSide(color: color),
-                label: Text(n, style: const TextStyle(color: Colors.white, fontSize: 12)),
-              )).toList(),
+              children: names
+                  .map(
+                    (n) => Chip(
+                      backgroundColor: color.withValues(alpha: 0.15),
+                      side: BorderSide(color: color),
+                      label: Text(
+                        n,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
         ],
       ),
@@ -343,10 +513,19 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
   Widget _buildGuardsTab(String myName) {
     final shifts = _currentGuard?.shifts ?? [];
     if (shifts.isEmpty) {
-      return const Center(child: Text("لا توجد نوبات رباط مسجلة لهذا اليوم", style: TextStyle(color: Colors.white54)));
+      return const Center(
+        child: Text(
+          "لا توجد نوبات رباط مسجلة لهذا اليوم",
+          style: TextStyle(color: Colors.white54),
+        ),
+      );
     }
 
-    final myShifts = shifts.where((s) => s.guards.any((g) => g.contains(myName) || myName.contains(g))).toList();
+    final myShifts = shifts
+        .where(
+          (s) => s.guards.any((g) => g.contains(myName) || myName.contains(g)),
+        )
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -367,44 +546,80 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
                 Expanded(
                   child: Text(
                     "أنت مكلّف بالرباط في الوردية: ${myShifts.map((s) => '(${s.startTime} 🠄 ${s.endTime})').join(' و ')}",
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ...shifts.map((s) => Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: _cardColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(8)),
-                child: Text("الوردية ${s.shiftIndex} (${s.startTime} 🠄 ${s.endTime})", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+        ...shifts.map(
+          (s) => Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _cardColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Colors.redAccent.withValues(alpha: 0.35),
               ),
-              const SizedBox(height: 8),
-              if (s.guards.isEmpty)
-                const Text("لا يوجد مرابطين", style: TextStyle(color: Colors.white38, fontSize: 12))
-              else
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: s.guards.map((g) => Chip(
-                    backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
-                    side: const BorderSide(color: Colors.redAccent),
-                    label: Text(g, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                  )).toList(),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    "الوردية ${s.shiftIndex} (${s.startTime} 🠄 ${s.endTime})",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
-            ],
+                const SizedBox(height: 8),
+                if (s.guards.isEmpty)
+                  const Text(
+                    "لا يوجد مرابطين",
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: s.guards
+                        .map(
+                          (g) => Chip(
+                            backgroundColor: Colors.redAccent.withValues(
+                              alpha: 0.2,
+                            ),
+                            side: const BorderSide(color: Colors.redAccent),
+                            label: Text(
+                              g,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+              ],
+            ),
           ),
-        )),
+        ),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(12),
@@ -420,7 +635,11 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
               Expanded(
                 child: Text(
                   "تنبيه: ${_currentGuard?.generalNotes ?? 'الرباط بالسلاح الكامل، وعدم الجلوس أثناء الرباط.'}",
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: Colors.redAccent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -430,4 +649,3 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
     );
   }
 }
-

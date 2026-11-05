@@ -1,3 +1,4 @@
+import 'admin_access.dart';
 // lib/utils/app_permissions.dart
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -158,8 +159,7 @@ class AppPermissions {
   static bool hasForUser(Map<String, dynamic>? user, String permissionKey) {
     if (user == null) return false;
 
-    final String role = (user['role'] ?? '').toString().toLowerCase();
-    if (role == 'owner') return true;
+    if (AdminAccess.isOwner(user)) return true;
 
     final permissions = user['permissions'];
     if (permissions is Map) {

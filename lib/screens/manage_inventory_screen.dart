@@ -432,7 +432,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
               int qty = int.tryParse(qtyController.text) ?? 0;
               if (qty > 0 && qty <= (item['availableQuantity'] ?? 0)) {
                 await _updateInventory(item, qty, 0, 'checkout');
-                Navigator.pop(ctx);
+                if (ctx.mounted) Navigator.pop(ctx);
                 if (mounted) {
                   showCustomSnackBar(
                     context,
@@ -501,7 +501,7 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
               int ret = int.tryParse(returnController.text) ?? 0;
               int lost = int.tryParse(lostController.text) ?? 0;
               await _updateInventory(item, -ret, lost, 'checkin');
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
               if (mounted) {
                 showCustomSnackBar(context, l10n.returnSuccess, isError: false);
               }
@@ -565,7 +565,8 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
           TextButton(
             onPressed: () async {
               await _apiService.deleteInventoryItem(itemId);
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!mounted) return;
               _refreshInventory();
             },
             child: Text(l10n.delete, style: const TextStyle(color: Colors.red)),

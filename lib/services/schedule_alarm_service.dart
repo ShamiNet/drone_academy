@@ -1,20 +1,25 @@
-﻿import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:drone_academy/models/daily_schedule_model.dart';
 
 class ScheduleAlarmService {
-  static final ScheduleAlarmService _instance = ScheduleAlarmService._internal();
+  static final ScheduleAlarmService _instance =
+      ScheduleAlarmService._internal();
   factory ScheduleAlarmService() => _instance;
   ScheduleAlarmService._internal();
 
-  final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
 
   Future<void> init() async {
     tz.initializeTimeZones();
     const initSettings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/launcher_icon'),
-      iOS: DarwinInitializationSettings(requestAlertPermission: true, requestSoundPermission: true),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestSoundPermission: true,
+      ),
     );
     await _notifications.initialize(settings: initSettings);
   }
@@ -24,7 +29,9 @@ class ScheduleAlarmService {
     for (final item in items) {
       final eventStart = item.startDateTime;
       if (eventStart == null) continue;
-      final reminderTime = eventStart.subtract(Duration(minutes: item.remindMinutesBefore));
+      final reminderTime = eventStart.subtract(
+        Duration(minutes: item.remindMinutesBefore),
+      );
 
       if (reminderTime.isAfter(DateTime.now())) {
         final tzTime = tz.TZDateTime.from(reminderTime, tz.local);
@@ -41,11 +48,12 @@ class ScheduleAlarmService {
           title: "⏰ اقتراب موعد: ${item.title}",
           body: "يبدأ في [${item.location}].",
           scheduledDate: tzTime,
-          notificationDetails: const NotificationDetails(android: androidDetails),
+          notificationDetails: const NotificationDetails(
+            android: androidDetails,
+          ),
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         );
       }
     }
   }
 }
-

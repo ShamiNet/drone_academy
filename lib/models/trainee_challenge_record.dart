@@ -1,4 +1,4 @@
-﻿class TraineeChallengeRecord {
+class TraineeChallengeRecord {
   final String id;
   final String traineeUid;
   final String traineeName;
@@ -26,12 +26,21 @@
       id: json['id']?.toString() ?? json['_id']?.toString() ?? '',
       traineeUid: json['traineeUid']?.toString() ?? '',
       traineeName: json['traineeName']?.toString() ?? 'متدرب مجهول',
-      totalQuestions: int.tryParse(json['totalQuestions']?.toString() ?? '0') ?? 0,
-      correctAnswers: int.tryParse(json['correctAnswers']?.toString() ?? '0') ?? 0,
+      totalQuestions:
+          int.tryParse(json['totalQuestions']?.toString() ?? '0') ?? 0,
+      correctAnswers:
+          int.tryParse(json['correctAnswers']?.toString() ?? '0') ?? 0,
       score: int.tryParse(json['score']?.toString() ?? '0') ?? 0,
-      timeSpentSeconds: num.tryParse((json['totalTimeSeconds'] ?? json['timeSpentSeconds'] ?? '0').toString())?.round() ?? 0,
+      timeSpentSeconds:
+          num.tryParse(
+            (json['totalTimeSeconds'] ?? json['timeSpentSeconds'] ?? '0')
+                .toString(),
+          )?.round() ??
+          0,
       category: json['category']?.toString() ?? 'all',
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 

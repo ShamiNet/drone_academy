@@ -8,7 +8,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // ألوان التصميم
     const bgColor = Color(0xFF111318);
-    const cardColor = Color(0xFF1E2230);
     const primaryColor = Color(0xFFFF9800); // برتقالي
 
     return Scaffold(

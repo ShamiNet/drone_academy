@@ -1,8 +1,8 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'api_client_base.dart';
 
 mixin TerminologyApiMixin on ApiClientBase {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore => firestore;
 
   // جلب المصطلحات التكتيكية
   Future<List<dynamic>> getTerminology({
@@ -26,7 +26,7 @@ mixin TerminologyApiMixin on ApiClientBase {
           }).toList();
         } catch (e) {
           logApiError("GET_TERMINOLOGY_FIRESTORE", e.toString());
-          return [];
+          rethrow;
         }
       },
     );
@@ -57,7 +57,9 @@ mixin TerminologyApiMixin on ApiClientBase {
 
       // 2. تحديث أفضل نتيجة وإجمالي الجولات في الملف الشخصي للمستخدم
       if (uid != null && uid.toString().isNotEmpty) {
-        final userRef = _firestore.collection('users').doc(uid.toString());
+        final userRef = _firestore
+            .collection('academy_users')
+            .doc(uid.toString());
         await _firestore.runTransaction((transaction) async {
           final userDoc = await transaction.get(userRef);
           if (userDoc.exists) {
@@ -79,7 +81,7 @@ mixin TerminologyApiMixin on ApiClientBase {
             transaction.update(userRef, updates);
           }
         });
-        await invalidateCacheKey('CACHE_USERS');
+        await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
       }
 
       await invalidateCacheKey('CACHE_TERMINOLOGY_LEADERBOARD');
@@ -97,7 +99,7 @@ mixin TerminologyApiMixin on ApiClientBase {
       fetcher: () async {
         try {
           final snapshot = await _firestore
-              .collection('users')
+              .collection('academy_users')
               .where('bestChallengeScore', isGreaterThan: 0)
               .orderBy('bestChallengeScore', descending: true)
               .limit(50)
@@ -111,7 +113,7 @@ mixin TerminologyApiMixin on ApiClientBase {
           }).toList();
         } catch (e) {
           logApiError("FETCH_CHALLENGE_LEADERBOARD_FIRESTORE", e.toString());
-          return [];
+          rethrow;
         }
       },
     );
@@ -181,7 +183,7 @@ mixin TerminologyApiMixin on ApiClientBase {
   Future<bool> resetChallengeLeaderboard() async {
     try {
       final usersSnap = await _firestore
-          .collection('users')
+          .collection('academy_users')
           .where('bestChallengeScore', isGreaterThan: 0)
           .get();
 
@@ -194,7 +196,7 @@ mixin TerminologyApiMixin on ApiClientBase {
       }
       await batch.commit();
       await invalidateCacheKey('CACHE_TERMINOLOGY_LEADERBOARD');
-      await invalidateCacheKey('CACHE_USERS');
+      await invalidateCacheKey('CACHE_ACADEMY_USERS_V1');
       return true;
     } catch (e) {
       logApiError("RESET_LEADERBOARD_FIRESTORE", e.toString());

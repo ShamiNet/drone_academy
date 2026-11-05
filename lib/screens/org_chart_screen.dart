@@ -1,15 +1,14 @@
+import '../widgets/organization_cluster_canvas.dart';
+import '../models/organization_tree.dart';
+import '../services/organization_repository.dart';
+import '../widgets/organization_move_dialog.dart';
+import '../utils/organization_capture.dart';
 import 'dart:io';
-import 'dart:math';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-import 'package:animate_do/animate_do.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
-import 'package:graphview/GraphView.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -28,16 +27,13 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
       TransformationController();
   late AppLocalizations l10n;
   final GlobalKey _chartKey = GlobalKey();
+  final GlobalKey _viewportKey = GlobalKey();
   final GlobalKey _graphViewKey = GlobalKey();
 
   late Future<List<dynamic>> _nodesFuture;
   String? _highlightedNodeId;
 
-  final Graph graph = Graph();
-  final SugiyamaConfiguration builder = SugiyamaConfiguration()
-    ..orientation = SugiyamaConfiguration.ORIENTATION_TOP_BOTTOM
-    ..nodeSeparation = 40
-    ..levelSeparation = 80;
+  final _canvasKey = GlobalKey<OrganizationClusterCanvasState>();
 
   // الألوان
   final Color _defaultColor = const Color(0xFF2196F3);
@@ -67,38 +63,35 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
   }
 
   @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     l10n = AppLocalizations.of(context)!;
   }
 
   void _fitToScreen({double? customScale}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final RenderBox? graphBox =
-          _graphViewKey.currentContext?.findRenderObject() as RenderBox?;
-      final RenderBox? containerBox =
-          _chartKey.currentContext?.findRenderObject() as RenderBox?;
-
-      if (graphBox != null && containerBox != null) {
-        final graphSize = graphBox.size;
-        final containerSize = containerBox.size;
-        if (graphSize.width == 0 || graphSize.height == 0) return;
-
-        double scale =
-            customScale ??
-            min(
-                  containerSize.width / graphSize.width,
-                  containerSize.height / graphSize.height,
-                ) *
-                0.9;
-        final double dx = (containerSize.width - graphSize.width * scale) / 2;
-        final double dy = (containerSize.height - graphSize.height * scale) / 2;
-
-        _transformationController.value = Matrix4.identity()
-          ..translate(dx, dy)
-          ..scale(scale);
-      }
-    });
+    if (customScale == null) {
+      _canvasKey.currentState?.fit();
+      return;
+    }
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox) return;
+    final center = _transformationController.toScene(
+      viewport.size.center(Offset.zero),
+    );
+    _transformationController.value = Matrix4.identity()
+      ..translateByDouble(
+        viewport.size.width / 2 - center.dx * customScale,
+        viewport.size.height / 2 - center.dy * customScale,
+        0,
+        1,
+      )
+      ..scaleByDouble(customScale, customScale, 1, 1);
   }
 
   Future<void> _captureAndSaveImage() async {
@@ -106,16 +99,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
       ScaffoldMessenger.of(
         context,
       ).hideCurrentSnackBar(); // إخفاء أي رسالة سابقة
-      RenderRepaintBoundary? boundary =
-          _chartKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (byteData == null) return;
-      final pngBytes = byteData.buffer.asUint8List();
+      final pngBytes = await captureOrganizationChart(_chartKey);
       final tempDir = await getTemporaryDirectory();
       final file = await File(
         '${tempDir.path}/org_chart_${DateTime.now().millisecondsSinceEpoch}.png',
@@ -133,16 +117,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
   Future<void> _captureAndSharePdf() async {
     try {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      RenderRepaintBoundary? boundary =
-          _chartKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (byteData == null) return;
-      final pngBytes = byteData.buffer.asUint8List();
+      final pngBytes = await captureOrganizationChart(_chartKey);
       final doc = pw.Document();
       final pdfImage = pw.MemoryImage(pngBytes);
       doc.addPage(
@@ -159,82 +134,8 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
     }
   }
 
-  void _showSearchDialog(List<dynamic> nodes) {
-    TextEditingController searchCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          final filtered = nodes
-              .where(
-                (n) => (n['name'] ?? '').toString().toLowerCase().contains(
-                  searchCtrl.text.toLowerCase(),
-                ),
-              )
-              .toList();
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1E2230),
-            title: const Text(
-              "بحث عن قسم",
-              style: TextStyle(color: Colors.white),
-            ),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 300,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: searchCtrl,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      hintText: "اسم القسم...",
-                      hintStyle: TextStyle(color: Colors.grey),
-                      prefixIcon: Icon(Icons.search, color: Colors.grey),
-                    ),
-                    onChanged: (v) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final node = filtered[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: node['nodeColor'] != null
-                                ? Color(node['nodeColor'])
-                                : _defaultColor,
-                            child: const Icon(
-                              Icons.apartment,
-                              color: Colors.white,
-                            ),
-                          ),
-                          title: Text(
-                            node['name'] ?? '',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          onTap: () {
-                            this.setState(() {
-                              _highlightedNodeId = node['id'];
-                            });
-                            Navigator.pop(context);
-                            showCustomSnackBar(
-                              context,
-                              "تم تحديد: ${node['name']}",
-                              isError: false,
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+  void _showSearchDialog(List<dynamic> records) {
+    _canvasKey.currentState?.openSearch();
   }
 
   @override
@@ -246,42 +147,29 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
         backgroundColor: const Color(0xFF111318),
         elevation: 0,
         actions: [
-          PopupMenuButton<double>(
-            icon: const Icon(Icons.zoom_in_map),
-            tooltip: "تغيير حجم العرض",
-            color: const Color(0xFF1E2230),
-            onSelected: (value) => _fitToScreen(customScale: value),
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: null,
-                child: Text(
-                  "احتواء تلقائي",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 1.0,
-                child: Text("100%", style: TextStyle(color: Colors.white)),
-              ),
-              const PopupMenuItem(
-                value: 0.5,
-                child: Text("50%", style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
           IconButton(
-            icon: const Icon(Icons.search),
+            tooltip: 'قائمة الهيكل ومراجعته',
+            icon: const Icon(Icons.view_list_outlined),
             onPressed: () =>
-                _nodesFuture.then((nodes) => _showSearchDialog(nodes)),
+                Navigator.pushNamed(context, '/organization_workspace'),
           ),
           IconButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: _captureAndSharePdf,
+            tooltip: 'بحث في الخريطة',
+            icon: const Icon(Icons.search),
+            onPressed: () => _showSearchDialog(const []),
           ),
-          IconButton(
-            icon: const Icon(Icons.camera_alt_outlined),
-            onPressed: _captureAndSaveImage,
+          PopupMenuButton<String>(
+            tooltip: 'التصدير والتحديث',
+            onSelected: (value) {
+              if (value == 'pdf') _captureAndSharePdf();
+              if (value == 'image') _captureAndSaveImage();
+              if (value == 'refresh') _refreshNodes();
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'pdf', child: Text('تصدير PDF')),
+              PopupMenuItem(value: 'image', child: Text('حفظ صورة')),
+              PopupMenuItem(value: 'refresh', child: Text('تحديث البيانات')),
+            ],
           ),
         ],
       ),
@@ -291,8 +179,17 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
             child: FutureBuilder<List<dynamic>>(
               future: _nodesFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: _refreshNodes,
+                      child: const Text('تعذر تحميل الهيكل • إعادة المحاولة'),
+                    ),
+                  );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return Center(
@@ -305,62 +202,32 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                 }
 
                 final nodes = snapshot.data!;
-                graph.nodes.clear();
-                graph.edges.clear();
-                final Map<String, Node> nodesMap = {};
-                final Map<String, Map<String, dynamic>> dataMap = {};
-
-                for (var nodeData in nodes) {
-                  final id = nodeData['id'];
-                  final node = Node.Id(id);
-                  nodesMap[id] = node;
-                  graph.addNode(node);
-                  dataMap[id] = nodeData as Map<String, dynamic>;
-                }
-
-                for (var nodeData in nodes) {
-                  final parentId = nodeData['parentId'];
-                  if (parentId != null &&
-                      parentId.isNotEmpty &&
-                      nodesMap.containsKey(parentId) &&
-                      nodesMap.containsKey(nodeData['id'])) {
-                    graph.addEdge(
-                      nodesMap[parentId]!,
-                      nodesMap[nodeData['id']]!,
+                return OrganizationClusterCanvas(
+                  key: _canvasKey,
+                  records: nodes
+                      .map((r) => Map<String, dynamic>.from(r))
+                      .toList(),
+                  people: false,
+                  controller: _transformationController,
+                  captureKey: _chartKey,
+                  contentKey: _graphViewKey,
+                  viewportKey: _viewportKey,
+                  highlightedId: _highlightedNodeId,
+                  layoutKey:
+                      'ORG_CANVAS_V1_${ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'] ?? 'session'}_units',
+                  onNodeTap: (entry) => _showNodeOptionsDialog(entry.data),
+                  onReparent: (tree, entry, parent) async {
+                    final changed = await showOrganizationMove(
+                      context,
+                      tree: tree,
+                      entry: entry,
+                      repository: OrganizationRepository(),
+                      proposedParentId: parent,
+                      startAtPreview: true,
                     );
-                  }
-                }
-
-                if (_chartKey.currentContext == null) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => _fitToScreen(),
-                  );
-                }
-
-                return InteractiveViewer(
-                  transformationController: _transformationController,
-                  constrained: false,
-                  boundaryMargin: const EdgeInsets.all(500),
-                  minScale: 0.001,
-                  maxScale: 5.0,
-                  child: RepaintBoundary(
-                    key: _chartKey,
-                    child: Center(
-                      child: GraphView(
-                        key: _graphViewKey,
-                        graph: graph,
-                        algorithm: SugiyamaAlgorithm(builder),
-                        paint: Paint()
-                          ..color = Colors.grey.withValues(alpha: 0.3)
-                          ..strokeWidth = 1.5
-                          ..style = PaintingStyle.stroke,
-                        builder: (Node node) {
-                          final id = node.key!.value as String;
-                          return _buildNodeWidget(dataMap[id]!);
-                        },
-                      ),
-                    ),
-                  ),
+                    if (changed && mounted) _refreshNodes();
+                    return changed;
+                  },
                 );
               },
             ),
@@ -408,77 +275,6 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
             onPressed: () => _showEditOrAddNodeDialog(parentNodeId: ''),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildNodeWidget(Map<String, dynamic> nodeData) {
-    final bool isHighlighted = nodeData['id'] == _highlightedNodeId;
-    Color nodeColor = _defaultColor;
-    if (nodeData['nodeColor'] != null) {
-      nodeColor = Color(nodeData['nodeColor']);
-    }
-
-    return InkWell(
-      onTap: () => _showNodeOptionsDialog(nodeData),
-      child: FadeInUp(
-        duration: const Duration(milliseconds: 500),
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          width: 160,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: isHighlighted
-                ? Border.all(color: Colors.white, width: 3)
-                : null,
-            gradient: LinearGradient(
-              colors: [const Color(0xFF1E2230), const Color(0xFF111318)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: nodeColor.withValues(alpha: 0.4),
-                spreadRadius: 1,
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Container(
-                height: 4,
-                width: 60,
-                decoration: BoxDecoration(
-                  color: nodeColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Icon(Icons.apartment, color: nodeColor, size: 30),
-              const SizedBox(height: 6),
-              Text(
-                nodeData['name'] ?? 'Unkown',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-                maxLines: 2,
-              ),
-              if (nodeData['role'] != null)
-                Text(
-                  nodeData['role'],
-                  style: TextStyle(
-                    color: nodeColor.withValues(alpha: 0.8),
-                    fontSize: 10,
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -664,7 +460,8 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                     data['parentId'] = parentNodeId;
                     await _apiService.addOrgNode(data);
                   }
-                  Navigator.pop(ctx);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (!mounted) return;
                   _refreshNodes();
                 }
               },
@@ -698,7 +495,8 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
               await _apiService.deleteOrgNode(node['id']);
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!mounted) return;
               _refreshNodes();
             },
             child: Text(l10n.delete),
@@ -709,40 +507,22 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
   }
 
   void _showChangeParentDialog(Map<String, dynamic> nodeToMove) async {
-    final allNodes = await _apiService.fetchOrgNodes();
-    final potentialParents = allNodes
-        .where((n) => n['id'] != nodeToMove['id'])
-        .toList();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E2230),
-        title: Text(
-          l10n.selectNewParent,
-          style: const TextStyle(color: Colors.white),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 300,
-          child: ListView.builder(
-            itemCount: potentialParents.length,
-            itemBuilder: (c, i) => ListTile(
-              title: Text(
-                potentialParents[i]['name'],
-                style: const TextStyle(color: Colors.white),
-              ),
-              onTap: () async {
-                await _apiService.updateOrgNode(nodeToMove['id'], {
-                  'parentId': potentialParents[i]['id'],
-                });
-                Navigator.pop(ctx);
-                _refreshNodes();
-              },
-            ),
-          ),
-        ),
-      ),
+    final nodes = await _apiService.fetchOrgNodes();
+    if (!mounted) return;
+    final tree = OrganizationTree(
+      nodes.map((u) => Map<String, dynamic>.from(u)),
+      people: false,
     );
+    final entry = tree.entries[nodeToMove['id'].toString()];
+    if (entry != null &&
+        await showOrganizationMove(
+          context,
+          tree: tree,
+          entry: entry,
+          repository: OrganizationRepository(),
+        ) &&
+        mounted) {
+      _refreshNodes();
+    }
   }
 }

@@ -83,8 +83,9 @@ class TaskModel {
       unit: map['unit']?.toString() ?? '',
       checklistItems: (map['checklistItems'] as List<dynamic>? ?? [])
           .map(
-            (item) =>
-                TaskChecklistItem.fromMap(Map<String, dynamic>.from(item as Map)),
+            (item) => TaskChecklistItem.fromMap(
+              Map<String, dynamic>.from(item as Map),
+            ),
           )
           .toList(),
       assignMode: map['assignMode']?.toString() ?? 'all',

@@ -1,4 +1,8 @@
-﻿import 'package:drone_academy/services/ai_report_pdf_service.dart';
+import '../widgets/ai_rich_response.dart';
+import '../utils/ai_markdown_text.dart';
+import 'dart:async';
+import '../utils/admin_access.dart';
+import 'package:drone_academy/services/ai_report_pdf_service.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 class AiAdminScreen extends StatefulWidget {
-  const AiAdminScreen({super.key});
+  const AiAdminScreen({super.key, this.api});
+  final ApiService? api;
 
   @override
   State<AiAdminScreen> createState() => _AiAdminScreenState();
@@ -14,12 +19,12 @@ class AiAdminScreen extends StatefulWidget {
 
 class _AiAdminScreenState extends State<AiAdminScreen> {
   final _questionController = TextEditingController();
-  final ApiService _apiService = ApiService();
+  late final ApiService _apiService = widget.api ?? ApiService();
 
-  bool _includeUsers = true;
-  bool _includeTrainings = true;
-  bool _includeResults = true;
-  bool _includeNotes = true;
+  bool _includeUsers = false;
+  bool _includeTrainings = false;
+  bool _includeResults = false;
+  bool _includeNotes = false;
   bool _includeEquipment = false;
   bool _includeCompetitions = false;
   bool _includeSchedule = false;
@@ -28,6 +33,9 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
 
   bool _isLoading = false;
   String? _answer;
+  String _answeredQuestion = '';
+  String _coverage = '';
+  String _model = '';
   String? _error;
   String _mode = 'general';
   int _limit = 50; // ⚡ حد افتراضي للبيانات المجلوبة
@@ -50,7 +58,7 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
   // فحص ما إذا كان المستخدم له صلاحية استخدام الذكاء الاصطناعي
   void _checkAIAccess() {
     final user = ApiService.currentUser;
-    final hasAccess = user?['email'] == 'kloklop8@gmail.com';
+    final hasAccess = AdminAccess.isOwner(user);
     setState(() {
       _canUseAI = hasAccess;
     });
@@ -62,6 +70,7 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
       final trainings = await _apiService.getTrainings();
       final competitions = await _apiService.getCompetitions();
       final equipment = await _apiService.getEquipment();
+      if (!mounted) return;
       setState(() {
         _trainings = trainings.cast<Map<String, dynamic>>();
         _competitions = competitions.cast<Map<String, dynamic>>();
@@ -69,7 +78,7 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
       });
     } catch (e) {
       // في حالة الخطأ، يمكن ترك القوائم فارغة
-      print('Failed to load trainings/competitions/equipment: $e');
+      debugPrint('Failed to load trainings/competitions/equipment: $e');
     }
   }
 
@@ -80,6 +89,7 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
   }
 
   Future<void> _sendQuery() async {
+    if (_isLoading || !_canUseAI) return;
     final question = _questionController.text.trim();
     if (question.isEmpty) {
       showCustomSnackBar(context, 'الرجاء كتابة السؤال أو الطلب.');
@@ -105,33 +115,59 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
       'appControlPanel': _includeAppControlPanel,
     };
 
-    final response = await _apiService.aiAdminQuery(
-      question: question,
-      scope: scope,
-      mode: _mode,
-      limit: _limit, // ⚡ تمرير الحد للـ API
-      editId: _editId, // إرسال ID للتعديل
-      trainingId: _trainingId, // إرسال ID للتدريب
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      _isLoading = false;
-      if (response['success'] == true) {
+    try {
+      final response = await _apiService.aiAdminQuery(
+        question: question,
+        scope: scope,
+        mode: _mode,
+        limit: _limit,
+        editId: _editId,
+        trainingId: _trainingId,
+      );
+      if (!mounted) return;
+      setState(() {
         _answer = response['answer']?.toString().trim();
-        _isCached =
-            response['cached'] == true; // ⚡ كشف إذا كانت من الذاكرة المؤقتة
-      } else {
-        _error = response['error']?.toString() ?? 'حدث خطأ غير معروف.';
+        _answeredQuestion = question;
+        _model = response['model']?.toString() ?? '';
+        final sources = response['sources'] as List? ?? [];
+        _coverage = sources.isEmpty
+            ? 'طلب عام دون إرفاق سجلات من الأكاديمية'
+            : sources
+                  .map(
+                    (s) =>
+                        '${_scopeName(s['scope'].toString())}: ${s['returned']} من ${s['total']}${s['truncated'] == true ? ' (عينة)' : ''}',
+                  )
+                  .join(' • ');
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error.toString().replaceFirst('Bad state: ', ''),
+        );
       }
-    });
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
+
+  String _scopeName(String key) =>
+      const {
+        'users': 'المستخدمون',
+        'trainings': 'التدريبات',
+        'results': 'النتائج',
+        'dailyNotes': 'الملاحظات',
+        'equipment': 'المعدات',
+        'competitions': 'المسابقات',
+        'schedule': 'الجدول',
+        'appReleaseLog': 'سجل الإصدار',
+        'appControlPanel': 'الإعدادات',
+      }[key] ??
+      key;
 
   /// نسخ النتيجة إلى الحافظة
   void _copyToClipboard() {
     if (_answer != null) {
-      Clipboard.setData(ClipboardData(text: _answer!));
+      Clipboard.setData(ClipboardData(text: AiMarkdownText.plain(_answer!)));
       showCustomSnackBar(context, '✅ تم نسخ النتيجة بنجاح');
     }
   }
@@ -139,27 +175,32 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
   /// مشاركة النتيجة
   void _shareResult() {
     if (_answer != null) {
-      final question = _questionController.text.trim();
+      final question = _answeredQuestion;
       final shareText =
           '''
 السؤال: $question
 
 الإجابة:
-$_answer
+${AiMarkdownText.plain(_answer!)}
 
 ___________
 تم إنشاؤها بواسطة مساعد الذكاء الاصطناعي - Drone Academy
 ''';
-      Share.share(shareText, subject: 'نتيجة استعلام الذكاء الاصطناعي');
+      SharePlus.instance.share(
+        ShareParams(text: shareText, subject: 'نتيجة استعلام الذكاء الاصطناعي'),
+      );
     }
   }
 
   /// تصدير النتيجة إلى PDF
-    Future<void> _exportToPdf() async {
+  Future<void> _exportToPdf() async {
     if (_answer == null) return;
     try {
-      final question = _questionController.text.trim();
-      await AiReportPdfService.exportQueryToPdf(question: question, answer: _answer!);
+      final question = _answeredQuestion;
+      await AiReportPdfService.exportQueryToPdf(
+        question: question,
+        answer: _answer!,
+      );
       if (mounted) {
         showCustomSnackBar(context, '✅ تم تصدير التقرير بنجاح');
       }
@@ -177,7 +218,7 @@ ___________
   }) {
     return SwitchListTile(
       value: value,
-      onChanged: onChanged,
+      onChanged: _isLoading ? null : onChanged,
       title: Text(label),
     );
   }
@@ -191,38 +232,50 @@ ___________
     int questionsCount,
     int timeLimit,
   ) async {
+    if (_isLoading || !_canUseAI) return;
+    setState(() => _isLoading = true);
     // صياغة السؤال مع المتغيرات الجديدة بشكل صارم
     final String question =
         "قم بإنشاء اختبار نظري للمستوى $level يتكون بالضبط من $questionsCount أسئلة، والوقت المخصص للإجابة عليه هو $timeLimit دقيقة. ركز في الأسئلة على: $notes. تأكد من تنويع أنواع الأسئلة (صح وخطأ، خيارات متعددة، وأسئلة كتابية مقالية) وعدم وضع الإجابة الصحيحة في الخيار الأول دائماً.";
 
-    showDialog(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final loadingRoute = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => const Center(
+      builder: (_) => const Center(
         child: CircularProgressIndicator(color: Colors.purpleAccent),
       ),
     );
+    unawaited(navigator.push(loadingRoute));
+    void closeLoading() {
+      if (navigator.mounted && loadingRoute.isActive) {
+        navigator.removeRoute(loadingRoute);
+      }
+    }
 
     try {
-      final response = await ApiService().sendAiAdminQuery(
+      final response = await _apiService.sendAiAdminQuery(
         question: question,
         mode: 'add_quiz',
-        scope: {'trainings': true},
+        scope: {'trainings': _includeTrainings},
       );
 
-      Navigator.pop(context); // إغلاق التحميل
+      closeLoading();
+      if (!mounted) return;
 
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: const Color(0xFF1E293B),
           title: const Text(
-            'نجاح العملية 🚀',
+            'مسودة اختبار للمراجعة',
             style: TextStyle(color: Colors.greenAccent),
           ),
-          content: Text(
-            response['answer'] ?? 'تم إنشاء الاختبار بنجاح.',
-            style: const TextStyle(color: Colors.white, height: 1.5),
+          content: SingleChildScrollView(
+            child: AiRichResponse(
+              response['answer']?.toString() ?? 'لم تصل مسودة صالحة.',
+              darkBackground: true,
+            ),
           ),
           actions: [
             ElevatedButton(
@@ -233,10 +286,14 @@ ___________
         ),
       );
     } catch (e) {
-      Navigator.pop(context); // إغلاق التحميل
+      closeLoading();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("حدث خطأ: $e"), backgroundColor: Colors.red),
       );
+    } finally {
+      closeLoading();
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -482,11 +539,11 @@ ___________
       appBar: AppBar(title: const Text('مساعد الذكاء الاصطناعي')),
       // ✅ أضف الزر العائم هنا
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showQuizGeneratorWizard,
+        onPressed: _isLoading || !_canUseAI ? null : _showQuizGeneratorWizard,
         backgroundColor: Colors.purpleAccent.shade700,
         icon: const Icon(Icons.quiz_outlined, color: Colors.white),
         label: const Text(
-          'صنع اختبار (AI)',
+          'مسودة اختبار (AI)',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
@@ -518,12 +575,13 @@ ___________
               padding: const EdgeInsets.all(16),
               children: [
                 const Text(
-                  'اكتب طلبك وسيقوم النظام بتحليل البيانات المطلوبة والرد عليك.',
+                  'اسأل المساعد أو اطلب مسودة للمراجعة. تُرسل الأقسام المحددة إلى Google دون كلمات مرور أو رموز دخول. المساعد لا يحفظ تعديلات أو يعتمد درجات تلقائيًا.',
                   style: TextStyle(fontSize: 14),
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _questionController,
+                  enabled: !_isLoading,
                   maxLines: 4,
                   decoration: InputDecoration(
                     labelText: 'السؤال أو الطلب',
@@ -559,7 +617,7 @@ ___________
                     ),
                     DropdownMenuItem(
                       value: 'add_training',
-                      child: Text('إضافة تدريب جديد'),
+                      child: Text('اقتراح تدريب جديد'),
                     ),
                     DropdownMenuItem(
                       value: 'edit_training',
@@ -583,15 +641,15 @@ ___________
                     ),
                     DropdownMenuItem(
                       value: 'add_training_steps',
-                      child: Text('إضافة خطوات تدريب'),
+                      child: Text('اقتراح خطوات تدريب'),
                     ),
                     DropdownMenuItem(
                       value: 'edit_training_steps',
-                      child: Text('تعديل خطوات تدريب'),
+                      child: Text('اقتراح تعديل خطوات'),
                     ),
                   ],
                   onChanged: (value) {
-                    if (value == null) return;
+                    if (value == null || _isLoading) return;
                     setState(() => _mode = value);
                   },
                 ),
@@ -744,7 +802,7 @@ ___________
                       child: Slider(
                         value: _limit.toDouble(),
                         min: 10,
-                        max: 200,
+                        max: 100,
                         divisions: 19,
                         label: '$_limit سجل',
                         onChanged: (value) {
@@ -769,16 +827,30 @@ ___________
                 // ⚡ زر لمسح الذاكرة المؤقتة
                 TextButton.icon(
                   onPressed: () {
-                    _apiService.clearAllCache();
-                    showCustomSnackBar(
-                      context,
-                      '✅ تم مسح الذاكرة المؤقتة بنجاح',
-                    );
+                    if (_isLoading) return;
+                    setState(() {
+                      _answer = null;
+                      _error = null;
+                      _coverage = '';
+                      _model = '';
+                    });
+                    showCustomSnackBar(context, 'تم مسح النتيجة الحالية');
                   },
                   icon: const Icon(Icons.delete_sweep, size: 18),
-                  label: const Text('مسح الذاكرة المؤقتة (توفير المساحة)'),
+                  label: const Text('مسح النتيجة الحالية'),
                 ),
                 const SizedBox(height: 16),
+                if (_answer != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Google Gemini • $_model\n$_coverage',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.tealAccent,
+                      ),
+                    ),
+                  ),
                 if (_error != null)
                   Text(
                     _error!,
@@ -880,12 +952,7 @@ ___________
                         // محتوى النتيجة (قابل للتحديد والنسخ)
                         Padding(
                           padding: const EdgeInsets.all(16.0),
-                          child: SelectableText(
-                            _answer!,
-                            style: const TextStyle(height: 1.6, fontSize: 15),
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.start,
-                          ),
+                          child: AiRichResponse(_answer!),
                         ),
                       ],
                     ),

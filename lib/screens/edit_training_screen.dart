@@ -1,4 +1,4 @@
-﻿import 'dart:typed_data';
+import 'dart:typed_data';
 import 'package:animate_do/animate_do.dart'; // مكتبة الحركات
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -66,13 +66,14 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
         builder: (context) => Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(
-            title: Text(l10n.cropImage ?? 'Crop'),
+            title: Text(l10n.cropImage),
             backgroundColor: Colors.black,
             actions: [
               IconButton(
                 icon: const Icon(Icons.check, color: Colors.white),
                 onPressed: () async {
                   final c = await Cropper.crop(cropperKey: _cropKey);
+                  if (!context.mounted) return;
                   Navigator.pop(context, c);
                 },
               ),
@@ -123,14 +124,16 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
         await _apiService.updateTraining(_currentTrainingId!, data);
         if (mounted && _isEditing) {
           Navigator.of(context).pop();
-        } else if (mounted)
+        } else if (mounted) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('تم حفظ التعديلات!')));
+        }
       } else {
         data['order'] = 999;
         data['createdAt'] = DateTime.now().toIso8601String();
         final newId = await _apiService.addTraining(data);
+        if (!mounted) return;
         if (newId != null) {
           setState(() => _currentTrainingId = newId);
           if (mounted) {
@@ -188,10 +191,6 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
 
     final originalSteps = _copySteps(currentSteps);
     final reorderedSteps = _copySteps(currentSteps);
-
-    if (newIndex > oldIndex) {
-      newIndex -= 1;
-    }
 
     final movedStep = reorderedSteps.removeAt(oldIndex);
     reorderedSteps.insert(newIndex, movedStep);
@@ -364,7 +363,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
 
               if (mounted) {
                 setState(_clearStepDraft);
-                Navigator.pop(context);
+                if (context.mounted) Navigator.pop(context);
                 _refreshStepsList();
               }
             }
@@ -405,7 +404,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
 
               if (mounted) {
                 setState(_clearStepDraft);
-                Navigator.pop(context);
+                if (context.mounted) Navigator.pop(context);
                 _refreshStepsList();
               }
             }
@@ -792,7 +791,7 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
                         buildDefaultDragHandles: false,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: steps.length,
-                        onReorder: (oldIndex, newIndex) =>
+                        onReorderItem: (oldIndex, newIndex) =>
                             _reorderSteps(steps, oldIndex, newIndex),
                         itemBuilder: (context, index) {
                           final step = steps[index];

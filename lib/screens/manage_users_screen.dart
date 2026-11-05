@@ -1,3 +1,5 @@
+import '../widgets/block_confirmation_dialog.dart';
+import '../utils/admin_access.dart';
 // lib/screens/manage_users_screen.dart
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -23,6 +25,7 @@ class ManageUsersScreen extends StatefulWidget {
 class _ManageUsersScreenState extends State<ManageUsersScreen> {
   final ApiService _apiService = ApiService();
 
+  final Set<String> _blockingUsers = {};
   String _searchQuery = '';
   String _selectedRoleFilter = 'All';
   String _selectedManagerFilter = 'All';
@@ -930,55 +933,58 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                                     const SizedBox(height: 6),
 
                                     // 2. زر الصلاحيات أسفل شارة الرتبة مباشرة
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(6),
-                                      onTap: () {
-                                        UserPermissionsManagerDialog.show(
-                                          context,
-                                          user,
-                                          onSaved: _onRefresh,
-                                        );
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(
-                                            0xFFFF9800,
-                                          ).withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(
-                                            6,
+                                    if (AdminAccess.isOwner(
+                                      ApiService.currentUser,
+                                    ))
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(6),
+                                        onTap: () {
+                                          UserPermissionsManagerDialog.show(
+                                            context,
+                                            user,
+                                            onSaved: _onRefresh,
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
                                           ),
-                                          border: Border.all(
+                                          decoration: BoxDecoration(
                                             color: const Color(
                                               0xFFFF9800,
-                                            ).withValues(alpha: 0.4),
+                                            ).withValues(alpha: 0.15),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(
+                                                0xFFFF9800,
+                                              ).withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons
+                                                    .admin_panel_settings_rounded,
+                                                color: Color(0xFFFF9800),
+                                                size: 12,
+                                              ),
+                                              SizedBox(width: 4),
+                                              Text(
+                                                'الصلاحيات',
+                                                style: TextStyle(
+                                                  color: Color(0xFFFF9800),
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons
-                                                  .admin_panel_settings_rounded,
-                                              color: Color(0xFFFF9800),
-                                              size: 12,
-                                            ),
-                                            SizedBox(width: 4),
-                                            Text(
-                                              'الصلاحيات',
-                                              style: TextStyle(
-                                                color: Color(0xFFFF9800),
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                                 onTap: () => _navigateToUserProfile(user),
@@ -995,10 +1001,14 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AddUserScreen()),
-        ),
+        tooltip: 'إضافة حساب إلى الأكاديمية',
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AddUserScreen()),
+          );
+          if (mounted) await _onRefresh();
+        },
         backgroundColor: _orangeColor,
         child: const Icon(Icons.add, color: Colors.black),
       ),
@@ -1057,18 +1067,20 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                   },
                 ),
 
-              ListTile(
-                leading: const Icon(Icons.edit, color: Colors.blue),
-                title: Text(
-                  l10n.edit,
-                  style: const TextStyle(color: Colors.white),
+              if (AdminAccess.canManageAccount(ApiService.currentUser, user))
+                ListTile(
+                  leading: const Icon(Icons.edit, color: Colors.blue),
+                  title: Text(
+                    l10n.edit,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showEditUserDialog(user, allUsers);
+                  },
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showEditUserDialog(user, allUsers);
-                },
-              ),
-              if (user['role'] != 'owner')
+              if (AdminAccess.isOwner(ApiService.currentUser) &&
+                  !AdminAccess.isOwner(user))
                 ListTile(
                   leading: Icon(
                     isBlocked ? Icons.check_circle : Icons.block,
@@ -1083,7 +1095,8 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     _toggleBlockStatus(user, !isBlocked);
                   },
                 ),
-              if (user['role'] != 'owner')
+              if (AdminAccess.canManageAccount(ApiService.currentUser, user) &&
+                  !AdminAccess.isOwner(user))
                 ListTile(
                   leading: const Icon(Icons.delete, color: Colors.red),
                   title: Text(
@@ -1109,23 +1122,24 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   void _showEditUserDialog(Map<String, dynamic> user, List<dynamic> allUsers) {
     final l10n = AppLocalizations.of(context)!;
     final currentUser = ApiService.currentUser;
-    final currentUserRole =
-        currentUser?['role']?.toString().toLowerCase() ?? 'trainee';
-    final canEditOwner = currentUserRole == 'owner';
+    final canEditOwner = AdminAccess.isOwner(currentUser);
+    if (!AdminAccess.canManageAccount(currentUser, user)) {
+      showCustomSnackBar(context, 'تعديل حساب المالك متاح للمالك فقط.');
+      return;
+    }
 
     String currentRole = (user['role']?.toString() ?? '').isEmpty
         ? 'trainee'
-        : user['role'];
-    if (!['owner', 'admin', 'trainer', 'trainee'].contains(currentRole)) {
-      currentRole = 'trainee';
-    }
+        : user['role'].toString();
     String? currentParentId = user['parentId'];
     String? currentUnitType = (user['unitType'] ?? '').toString().trim();
     if (currentUnitType.isEmpty) {
       currentUnitType = null;
     }
     final normalizedDivision = (divisionLabelFromUser(user)).trim();
-    String? currentDivision = normalizedDivision.isEmpty ? null : normalizedDivision;
+    String? currentDivision = normalizedDivision.isEmpty
+        ? null
+        : normalizedDivision;
 
     int currentLevel = int.tryParse((user['level'] ?? '1').toString()) ?? 1;
     if (currentLevel < 1 || currentLevel > 3) {
@@ -1150,7 +1164,8 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         orElse: () => <String, dynamic>{},
       );
       if (parent.isNotEmpty) {
-        currentParentName = (parent['displayName'] ?? l10n.noTrainer).toString();
+        currentParentName = (parent['displayName'] ?? l10n.noTrainer)
+            .toString();
       } else {
         currentParentId = null;
       }
@@ -1183,15 +1198,26 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                       style: const TextStyle(color: Colors.white),
                       underline: Container(height: 1, color: Colors.grey),
                       items: [
+                        if (![
+                          'owner',
+                          'admin',
+                          'trainer',
+                          'trainee',
+                        ].contains(currentRole))
+                          DropdownMenuItem(
+                            value: currentRole,
+                            child: Text('الدور الحالي: $currentRole'),
+                          ),
                         if (canEditOwner || currentRole == 'owner')
                           DropdownMenuItem(
                             value: 'owner',
                             child: Text(l10n.generalSupervisor),
                           ),
-                        DropdownMenuItem(
-                          value: 'admin',
-                          child: Text(l10n.admin),
-                        ),
+                        if (canEditOwner)
+                          DropdownMenuItem(
+                            value: 'admin',
+                            child: Text(l10n.admin),
+                          ),
                         DropdownMenuItem(
                           value: 'trainer',
                           child: Text(l10n.trainers),
@@ -1364,7 +1390,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    if (currentRole == 'trainee') ...[
+                    if (currentRole == 'trainee' && canEditOwner) ...[
                       Row(
                         children: [
                           Checkbox(
@@ -1401,7 +1427,10 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                 ElevatedButton(
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.maybeOf(context);
-                    final dialogNavigator = Navigator.of(context, rootNavigator: true);
+                    final dialogNavigator = Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    );
 
                     if (userId.isEmpty) {
                       if (messenger != null) {
@@ -1415,8 +1444,9 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                       return;
                     }
 
-                    final updatedPermissions =
-                        Map<String, dynamic>.from(permissions);
+                    final updatedPermissions = Map<String, dynamic>.from(
+                      permissions,
+                    );
                     updatedPermissions[AppPermissions.viewInventory] =
                         currentHasInventoryAccess;
 
@@ -1429,7 +1459,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                       'division': safeDivision,
                       'affiliation': affiliationFromDivision(safeDivision),
                       'level': currentLevel.clamp(1, 3),
-                      'permissions': updatedPermissions,
+                      if (canEditOwner) 'permissions': updatedPermissions,
                     });
 
                     if (!mounted) return;
@@ -1570,19 +1600,31 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   }
 
   void _toggleBlockStatus(Map<String, dynamic> user, bool shouldBlock) async {
-    final l10n = AppLocalizations.of(context)!;
-    final success = await _apiService.updateUser({
-      'uid': user['id'] ?? user['uid'],
-      'isBlocked': shouldBlock,
-    });
-    if (mounted) {
-      showCustomSnackBar(
+    final uid = (user['uid'] ?? user['id'] ?? '').toString();
+    if (_blockingUsers.contains(uid) || AdminAccess.isOwner(user)) return;
+    _blockingUsers.add(uid);
+    try {
+      final reason = await confirmBlockAction(
         context,
-        success
-            ? (shouldBlock ? l10n.userBlocked : l10n.userUnblocked)
-            : l10n.failed,
-        isError: !success || shouldBlock,
+        name: user['displayName']?.toString() ?? 'الحساب',
+        block: shouldBlock,
       );
+      if (reason == null || !mounted) return;
+      await _apiService.setUserBlocked(uid, shouldBlock, reason: reason);
+      if (!mounted) return;
+      await _onRefresh();
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          shouldBlock ? 'تم حظر الحساب' : 'تم فك حظر الحساب',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        showCustomSnackBar(context, 'تعذر تحديث حالة الحظر', isError: true);
+      }
+    } finally {
+      _blockingUsers.remove(uid);
     }
   }
 
@@ -1600,7 +1642,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
           style: const TextStyle(color: Colors.white),
         ),
         content: Text(
-          "${l10n.areYouSureDelete} ($userName)؟",
+          'إزالة عضوية ($userName) من الأكاديمية؟ تبقى بياناته وحساب تسجيل دخوله في التطبيقات الأخرى محفوظة. استخدم الحظر إذا أردت منع الدخول إلى الأكاديمية.',
           style: const TextStyle(color: Colors.white70),
         ),
         actions: [
@@ -1614,11 +1656,19 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
           ElevatedButton(
             onPressed: () async {
               final dialogNavigator = Navigator.of(ctx, rootNavigator: true);
-              await _apiService.deleteUser(userId);
-              if (!ctx.mounted) return;
+              final deleted = await _apiService.deleteUser(userId);
+              if (!ctx.mounted || !mounted) return;
+              if (!deleted) {
+                showCustomSnackBar(
+                  context,
+                  'تعذرت إزالة العضوية. تحقق من الصلاحية والاتصال.',
+                );
+                return;
+              }
               if (dialogNavigator.canPop()) {
                 dialogNavigator.pop();
               }
+              await _onRefresh();
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: Text(l10n.delete),

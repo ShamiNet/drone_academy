@@ -1,14 +1,49 @@
-﻿import 'package:drone_academy/services/api_service.dart';
+import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
+
+import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/services/offline_outbox_service.dart';
 import 'package:flutter/foundation.dart';
 
 class OfflineSyncService {
-  OfflineSyncService._();
+  OfflineSyncService._() : _apiService = ApiService();
+
+  @visibleForTesting
+  OfflineSyncService.forTesting({
+    required ApiService apiService,
+    required Stream<List<ConnectivityResult>> connectivityChanges,
+  }) : _apiService = apiService,
+       _testConnectivityChanges = connectivityChanges;
 
   static final OfflineSyncService instance = OfflineSyncService._();
 
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService;
+  Stream<List<ConnectivityResult>>? _testConnectivityChanges;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   bool _isSyncing = false;
+
+  void startListening() {
+    _connectivitySubscription ??=
+        (_testConnectivityChanges ?? Connectivity().onConnectivityChanged)
+            .listen(
+              (results) {
+                if (results.any(
+                  (result) => result != ConnectivityResult.none,
+                )) {
+                  unawaited(syncPendingMutations());
+                }
+              },
+              onError: (Object error) {
+                debugPrint('Offline connectivity listener failed: $error');
+              },
+            );
+  }
+
+  Future<void> stopListening() async {
+    final subscription = _connectivitySubscription;
+    _connectivitySubscription = null;
+    await subscription?.cancel();
+  }
 
   Future<void> syncPendingMutations() async {
     if (_isSyncing) return;
@@ -25,7 +60,9 @@ class OfflineSyncService {
         return;
       }
 
-      debugPrint('🔄 [OfflineSync] Syncing ${pending.length} pending mutations...');
+      debugPrint(
+        '🔄 [OfflineSync] Syncing ${pending.length} pending mutations...',
+      );
 
       for (final mutation in pending) {
         bool synced = false;
@@ -41,11 +78,15 @@ class OfflineSyncService {
               synced = await _apiService.addCompetitionEntry(mutation.payload);
               break;
             case OfflineMutationType.addTaskProgressUpdate:
-              synced = await _apiService.submitTaskProgressUpdate(mutation.payload);
+              synced = await _apiService.submitTaskProgressUpdate(
+                mutation.payload,
+              );
               break;
           }
         } catch (e) {
-          debugPrint('❌ [OfflineSync] Mutation sync error (${mutation.id}): $e');
+          debugPrint(
+            '❌ [OfflineSync] Mutation sync error (${mutation.id}): $e',
+          );
         }
 
         if (synced) {

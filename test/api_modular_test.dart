@@ -1,6 +1,5 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:drone_academy/services/api_service.dart';
-import 'package:drone_academy/services/api/api_client_base.dart';
 import 'package:drone_academy/services/api/terminology_api_mixin.dart';
 import 'package:drone_academy/services/api/auth_users_api_mixin.dart';
 import 'package:drone_academy/services/api/trainings_api_mixin.dart';
@@ -26,7 +25,10 @@ void main() {
     expect(api, isA<SystemScheduleAiApiMixin>());
 
     // 3. فحص استجابة الدوال الأساسية من كل Mixin
-    expect(api.baseUrl, isNotEmpty);
+    expect(
+      api.baseUrl,
+      isEmpty,
+    ); // Direct Firestore backend has no HTTP base URL.
     expect(api.getDefaultAppConfig(), isNotNull);
     expect(api.buildUri('/ping').toString(), contains('/ping'));
     expect(api.createClientMutationId('test'), startsWith('test_'));

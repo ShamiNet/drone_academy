@@ -29,53 +29,105 @@ class OfflineEvaluationSyncService {
     });
   }
 
-  Future<void> _applyFirestoreSync(String endpoint, Map<String, dynamic> payload) async {
-    final normalizedEndpoint = endpoint.startsWith('/') ? endpoint : '/$endpoint';
+  Future<void> _applyFirestoreSync(
+    String endpoint,
+    Map<String, dynamic> payload,
+  ) async {
+    final normalizedEndpoint = endpoint.startsWith('/')
+        ? endpoint
+        : '/$endpoint';
     final firestore = FirebaseFirestore.instance;
 
     if (normalizedEndpoint.startsWith('/equipment/')) {
-      final equipmentId = normalizedEndpoint.split('/equipment/').last.split('/').first;
-      await firestore.collection('equipment').doc(equipmentId).set(payload, SetOptions(merge: true));
+      final equipmentId = normalizedEndpoint
+          .split('/equipment/')
+          .last
+          .split('/')
+          .first;
+      await firestore
+          .collection('equipment')
+          .doc(equipmentId)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
     if (normalizedEndpoint.startsWith('/inventory/')) {
-      final inventoryId = normalizedEndpoint.split('/inventory/').last.split('/').first;
-      await firestore.collection('inventory').doc(inventoryId).set(payload, SetOptions(merge: true));
+      final inventoryId = normalizedEndpoint
+          .split('/inventory/')
+          .last
+          .split('/')
+          .first;
+      await firestore
+          .collection('inventory')
+          .doc(inventoryId)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
     if (normalizedEndpoint.startsWith('/tasks/')) {
       final taskId = normalizedEndpoint.split('/tasks/').last.split('/').first;
-      await firestore.collection('tasks').doc(taskId).set(payload, SetOptions(merge: true));
+      await firestore
+          .collection('tasks')
+          .doc(taskId)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
     if (normalizedEndpoint.startsWith('/competitions/')) {
-      final competitionId = normalizedEndpoint.split('/competitions/').last.split('/').first;
-      await firestore.collection('competitions').doc(competitionId).set(payload, SetOptions(merge: true));
+      final competitionId = normalizedEndpoint
+          .split('/competitions/')
+          .last
+          .split('/')
+          .first;
+      await firestore
+          .collection('competitions')
+          .doc(competitionId)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
     if (normalizedEndpoint.startsWith('/trainings/')) {
-      final trainingId = normalizedEndpoint.split('/trainings/').last.split('/').first;
-      await firestore.collection('trainings').doc(trainingId).set(payload, SetOptions(merge: true));
+      final trainingId = normalizedEndpoint
+          .split('/trainings/')
+          .last
+          .split('/')
+          .first;
+      await firestore
+          .collection('trainings')
+          .doc(trainingId)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
     if (normalizedEndpoint.startsWith('/results/')) {
-      final resultId = normalizedEndpoint.split('/results/').last.split('/').first;
-      await firestore.collection('results').doc(resultId).set(payload, SetOptions(merge: true));
+      final resultId = normalizedEndpoint
+          .split('/results/')
+          .last
+          .split('/')
+          .first;
+      await firestore
+          .collection('results')
+          .doc(resultId)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
     if (normalizedEndpoint.startsWith('/quiz_results/')) {
-      final id = normalizedEndpoint.split('/quiz_results/').last.split('/').first;
-      await firestore.collection('quiz_results').doc(id).set(payload, SetOptions(merge: true));
+      final id = normalizedEndpoint
+          .split('/quiz_results/')
+          .last
+          .split('/')
+          .first;
+      await firestore
+          .collection('quiz_results')
+          .doc(id)
+          .set(payload, SetOptions(merge: true));
       return;
     }
 
-    throw UnsupportedError('Unsupported offline sync endpoint: $normalizedEndpoint');
+    throw UnsupportedError(
+      'Unsupported offline sync endpoint: $normalizedEndpoint',
+    );
   }
 
   Future<void> syncPendingEvaluations() async {
@@ -106,9 +158,13 @@ class OfflineEvaluationSyncService {
           await isar.writeTxn(() async {
             await isar.offlineRequests.delete(request.id);
           });
-          debugPrint('✅ [مزامنة Firestore] تم رفع الطلب بنجاح: ${request.endpoint}');
+          debugPrint(
+            '✅ [مزامنة Firestore] تم رفع الطلب بنجاح: ${request.endpoint}',
+          );
         } catch (e) {
-          debugPrint('❌ [مزامنة Firestore] فشل إرسال الطلب ${request.endpoint}: $e');
+          debugPrint(
+            '❌ [مزامنة Firestore] فشل إرسال الطلب ${request.endpoint}: $e',
+          );
           break;
         }
       }

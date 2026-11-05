@@ -28,18 +28,6 @@ class _EquipmentCheckoutScreenState extends State<EquipmentCheckoutScreen> {
   }
 
   // ... (دوال الألوان والترجمة نفسها - يمكنك نسخها من الملف القديم أو تركها هنا)
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'available':
-        return Colors.green;
-      case 'inUse':
-        return Colors.amber;
-      case 'inMaintenance':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
 
   String _translateKey(String key) {
     // ... (نفس منطق الترجمة السابق) ...
@@ -161,7 +149,7 @@ class _EquipmentCheckoutScreenState extends State<EquipmentCheckoutScreen> {
                       notesController.text,
                       needsMaintenance,
                     );
-                    if (mounted && done) Navigator.pop(context);
+                    if (context.mounted && done) Navigator.pop(context);
                   },
                   child: Text(l10n.checkIn),
                 ),

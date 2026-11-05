@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 
 class AiGradingCard extends StatefulWidget {

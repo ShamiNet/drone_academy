@@ -16,7 +16,7 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   void _log(String message) {
-    print("DEBUG_TEST: $message");
+    debugPrint("DEBUG_TEST: $message");
     setState(() {
       _logs += "$message\n\n";
     });
@@ -31,7 +31,10 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
 
     try {
       _log('1. محاولة الاتصال بـ Firestore (collection: users)');
-      final snapshot = await _firestore.collection('users').limit(1).get();
+      final snapshot = await _firestore
+          .collection('academy_users')
+          .limit(1)
+          .get();
       _log('2. تم استلام الرد. عدد المستندات: ${snapshot.docs.length}');
       _log('3. نجاح!البيانات تأتي من Firestore مباشرة.');
       setState(() => _status = '✅ الاتصال ناجح بـ Firestore!');

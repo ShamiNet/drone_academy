@@ -1,4 +1,4 @@
-﻿import 'package:intl/intl.dart';
+import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -103,10 +103,7 @@ class QuizReportPdfService {
             // جدول مصفوفة النتائج
             pw.TableHelper.fromTextArray(
               context: context,
-              border: pw.TableBorder.all(
-                color: PdfColors.grey300,
-                width: 0.5,
-              ),
+              border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
               headerStyle: pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
@@ -171,7 +168,11 @@ class QuizReportPdfService {
     );
   }
 
-  static pw.Widget _buildPdfStatBox(String title, String value, PdfColor color) {
+  static pw.Widget _buildPdfStatBox(
+    String title,
+    String value,
+    PdfColor color,
+  ) {
     return pw.Column(
       children: [
         pw.Text(

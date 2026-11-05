@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'package:drone_academy/utils/admin_access.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
@@ -12,11 +12,11 @@ import 'package:drone_academy/screens/trainee_competitions_screen.dart';
 import 'package:drone_academy/screens/trainee_dashboard.dart';
 import 'package:drone_academy/screens/trainer_dashboard.dart';
 import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/services/notification_service.dart';
 import 'package:drone_academy/utils/app_permissions.dart';
 import 'package:drone_academy/widgets/loading_view.dart';
 import 'package:drone_academy/widgets/permission_gate.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeService {
   static Future<void> saveThemeMode(ThemeMode mode) async {
@@ -43,17 +43,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final Map<int, Widget> _traineeScreenCache = {};
   Stream<QuerySnapshot>? _notificationsStream;
+  Animation<double>? _entryAnimation;
+  AnimationStatusListener? _entryListener;
 
   @override
   void initState() {
     super.initState();
     _initNotificationsStream();
     _loadUserData();
-
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) {
-        ApiService().startUserStatusMonitoring(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final animation = ModalRoute.of(context)?.animation;
+      if (animation == null || animation.status == AnimationStatus.completed) {
+        NotificationService().markNavigationReady();
+        return;
       }
+      _entryAnimation = animation;
+      _entryListener = (status) {
+        if (status == AnimationStatus.completed && mounted) {
+          animation.removeStatusListener(_entryListener!);
+          NotificationService().markNavigationReady();
+        }
+      };
+      animation.addStatusListener(_entryListener!);
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ApiService().startUserStatusMonitoring(context);
     });
   }
 
@@ -70,6 +86,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (_entryListener != null) {
+      _entryAnimation?.removeStatusListener(_entryListener!);
+    }
     ApiService().stopMonitoring();
     super.dispose();
   }
@@ -93,18 +112,24 @@ class _HomeScreenState extends State<HomeScreen> {
           _userName = user!['displayName'];
           _userRole = user['role'];
           _photoUrl = user['photoUrl'];
-          _hasInventoryAccess = AppPermissions.has(AppPermissions.viewInventory);
+          _hasInventoryAccess = AppPermissions.has(
+            AppPermissions.viewInventory,
+          );
           _isLoading = false;
         });
       }
 
       try {
         final freshData = await _apiService.fetchUser(uid);
-        if (freshData != null && mounted) {
+        if (freshData != null &&
+            mounted &&
+            ApiService.currentUser?['uid'] == uid) {
           ApiService.currentUser = freshData;
-          final hasFreshInventoryAccess =
-              AppPermissions.has(AppPermissions.viewInventory);
-          final isChanged = _userName != freshData['displayName'] ||
+          final hasFreshInventoryAccess = AppPermissions.has(
+            AppPermissions.viewInventory,
+          );
+          final isChanged =
+              _userName != freshData['displayName'] ||
               _userRole != freshData['role'] ||
               _photoUrl != freshData['photoUrl'] ||
               _hasInventoryAccess != hasFreshInventoryAccess;
@@ -117,8 +142,9 @@ class _HomeScreenState extends State<HomeScreen> {
               _hasInventoryAccess = hasFreshInventoryAccess;
             });
           }
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('cached_user_data', json.encode(freshData));
+          if (ApiService.currentUser?['uid'] == uid) {
+            await _apiService.saveUserToPrefs(freshData);
+          }
         }
       } catch (e) {
         debugPrint("Failed to refresh user data: $e");
@@ -186,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBody(AppLocalizations l10n) {
-    if (_userRole == 'owner' || _userRole == 'admin') {
+    if (AdminAccess.isAdmin(ApiService.currentUser)) {
       return AdminDashboard(
         setThemeMode: widget.setThemeMode ?? (ThemeMode m) {},
       );
@@ -196,19 +222,14 @@ class _HomeScreenState extends State<HomeScreen> {
       List<Tab> tabs = [
         Tab(text: l10n.trainings, icon: const Icon(Icons.model_training)),
       ];
-      List<Widget> tabViews = [
-        _getCachedScreen(0),
-      ];
+      List<Widget> tabViews = [_getCachedScreen(0)];
 
       if (_hasInventoryAccess) {
         tabs.addAll([
           Tab(text: l10n.equipment, icon: const Icon(Icons.construction)),
           Tab(text: l10n.inventory, icon: const Icon(Icons.all_inbox)),
         ]);
-        tabViews.addAll([
-          _getCachedScreen(2),
-          _getCachedScreen(3),
-        ]);
+        tabViews.addAll([_getCachedScreen(2), _getCachedScreen(3)]);
       }
 
       return DefaultTabController(
@@ -222,22 +243,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.3)),
+                  side: BorderSide(
+                    color: Colors.tealAccent.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: Colors.teal,
-                    child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+                    child: Icon(
+                      Icons.calendar_month_rounded,
+                      color: Colors.white,
+                    ),
                   ),
                   title: const Text(
                     "البرنامج اليومي الميداني",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                   subtitle: const Text(
                     "استعراض مواعيد المحاضرات والتدريب العملي",
                     style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.tealAccent),
+                  trailing: const Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: Colors.tealAccent,
+                  ),
                   onTap: () => Navigator.pushNamed(context, '/daily-schedule'),
                 ),
               ),
@@ -262,22 +295,34 @@ class _HomeScreenState extends State<HomeScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.3)),
+                side: BorderSide(
+                  color: Colors.tealAccent.withValues(alpha: 0.3),
+                ),
               ),
               child: ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: Colors.teal,
-                  child: Icon(Icons.calendar_month_rounded, color: Colors.white),
+                  child: Icon(
+                    Icons.calendar_month_rounded,
+                    color: Colors.white,
+                  ),
                 ),
                 title: const Text(
                   "البرنامج اليومي الميداني",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
                 subtitle: const Text(
                   "استعراض مواعيد المحاضرات والتدريب العملي",
                   style: TextStyle(color: Colors.white60, fontSize: 12),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.tealAccent),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios,
+                  size: 16,
+                  color: Colors.tealAccent,
+                ),
                 onTap: () => Navigator.pushNamed(context, '/daily-schedule'),
               ),
             ),

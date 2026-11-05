@@ -1,9 +1,9 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../offline_outbox_service.dart';
 import 'api_client_base.dart';
 
 mixin TrainingsApiMixin on ApiClientBase {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore => firestore;
 
   // جلب خطوات مسار تدريبي محدد
   Future<List<dynamic>> fetchSteps(String trainingId) async {
@@ -263,7 +263,7 @@ mixin TrainingsApiMixin on ApiClientBase {
           }).toList();
         } catch (e) {
           logApiError("GET_TRAININGS_FIRESTORE", e.toString());
-          return [];
+          rethrow;
         }
       },
     );

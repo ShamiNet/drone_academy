@@ -180,7 +180,10 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
       return;
     }
     if (_type == 'checklist' && _checklistItems.isEmpty) {
-      AppNotifications.showError(context, 'أضف عنصراً واحداً على الأقل للقائمة');
+      AppNotifications.showError(
+        context,
+        'أضف عنصراً واحداً على الأقل للقائمة',
+      );
       return;
     }
     if (_assignMode == 'users' && _selectedUserIds.isEmpty) {
@@ -188,7 +191,10 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
       return;
     }
     if (_recurrence == 'weekly' && _daysOfWeek.isEmpty) {
-      AppNotifications.showError(context, 'اختر يوماً واحداً على الأقل للتكرار');
+      AppNotifications.showError(
+        context,
+        'اختر يوماً واحداً على الأقل للتكرار',
+      );
       return;
     }
 
@@ -328,8 +334,9 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                               labelStyle: TextStyle(color: Colors.grey),
                               border: OutlineInputBorder(),
                             ),
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'مطلوب' : null,
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'مطلوب'
+                                : null,
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
@@ -510,8 +517,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                             selected: _recurrence,
                             labelBuilder: (v) =>
                                 v == 'once' ? 'مرة واحدة' : 'أسبوعي',
-                            onSelected: (v) =>
-                                setState(() => _recurrence = v),
+                            onSelected: (v) => setState(() => _recurrence = v),
                           ),
                           const SizedBox(height: 12),
                           if (_recurrence == 'weekly')
@@ -566,10 +572,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                               Expanded(
                                 child: OutlinedButton.icon(
                                   onPressed: () => _pickDate(isStart: false),
-                                  icon: const Icon(
-                                    Icons.event_busy,
-                                    size: 16,
-                                  ),
+                                  icon: const Icon(Icons.event_busy, size: 16),
                                   label: Text(
                                     _endDate == null
                                         ? 'تاريخ الانتهاء'
@@ -601,7 +604,10 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                         children: [
                           const Text(
                             'الأولوية',
-                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           _choiceChipsRow<String>(
@@ -617,7 +623,10 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                           const SizedBox(height: 16),
                           const Text(
                             'سياسة إرفاق الصورة',
-                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           _choiceChipsRow<String>(
@@ -638,7 +647,10 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                             activeThumbColor: _primaryColor,
                             title: const Text(
                               'تفعيل تذكير المستخدم عند التأخر',
-                              style: TextStyle(color: Colors.white, fontSize: 13),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                              ),
                             ),
                             onChanged: (v) =>
                                 setState(() => _reminderEnabled = v),

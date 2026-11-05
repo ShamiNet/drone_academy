@@ -1,11 +1,9 @@
 // lib/services/app_update_service.dart
 
-import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 
 class AppUpdateService {
   static Future<void> checkAppUpdate(
@@ -16,8 +14,10 @@ class AppUpdateService {
       final packageInfo = await PackageInfo.fromPlatform();
       final String currentVersion = packageInfo.version;
 
-      final configDoc =
-          await FirebaseFirestore.instance.collection('app_status').doc('config').get();
+      final configDoc = await FirebaseFirestore.instance
+          .collection('app_status')
+          .doc('config')
+          .get();
       if (!configDoc.exists) {
         if (!silent && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -31,7 +31,8 @@ class AppUpdateService {
       }
 
       final data = configDoc.data() ?? {};
-      final String latestVersion = (data['latestVersion'] ?? currentVersion).toString();
+      final String latestVersion = (data['latestVersion'] ?? currentVersion)
+          .toString();
       final String apkUrl = (data['updateUrl'] ?? '').toString();
       final bool forceUpdate = data['updateRequired'] == true;
       final bool hasNewVersion =
@@ -254,7 +255,8 @@ class AppUpdateService {
                             } catch (e) {
                               setDialogState(() {
                                 isDownloading = false;
-                                statusText = 'تمت الإشارة إلى رابط التحديث، ولكن فتحه فشل.';
+                                statusText =
+                                    'تمت الإشارة إلى رابط التحديث، ولكن فتحه فشل.';
                               });
                               debugPrint("Update URL open error: $e");
                             }

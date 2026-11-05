@@ -143,10 +143,10 @@ Future<pw.Document> _buildDocument(
 }) async {
   final doc = pw.Document();
 
-  print('📑 جاري بناء وثيقة PDF...');
-  print('   📋 عدد صفحات التقرير: ${dataList.length}');
-  print('   🎨 الخط: ${languageCode == 'ar' ? 'Cairo' : 'Roboto'}');
-  print(
+  debugPrint('📑 جاري بناء وثيقة PDF...');
+  debugPrint('   📋 عدد صفحات التقرير: ${dataList.length}');
+  debugPrint('   🎨 الخط: ${languageCode == 'ar' ? 'Cairo' : 'Roboto'}');
+  debugPrint(
     '   ↔️ اتجاه النص: ${languageCode == 'ar' ? 'RTL (اليمين واليسار)' : 'LTR (اليسار واليمين)'}',
   );
 
@@ -158,11 +158,11 @@ Future<pw.Document> _buildDocument(
   final textDirection = isRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr;
 
   final now = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
-  print('⏰ التاريخ والوقت: $now');
+  debugPrint('⏰ التاريخ والوقت: $now');
 
   for (var i = 0; i < dataList.length; i++) {
     var data = dataList[i];
-    print('   ├─ إضافة صفحة ${i + 1}: ${data.traineeName}');
+    debugPrint('   ├─ إضافة صفحة ${i + 1}: ${data.traineeName}');
 
     // ترجمة البيانات مسبقاً
     final translatedName = await _translateText(data.traineeName, languageCode);
@@ -306,7 +306,7 @@ Future<pw.Document> _buildDocument(
     );
   }
 
-  print('✅ تم بناء وثيقة PDF بـ ${dataList.length} صفحة');
+  debugPrint('✅ تم بناء وثيقة PDF بـ ${dataList.length} صفحة');
   return doc;
 }
 
@@ -322,16 +322,18 @@ Future<_Assets> _loadAssets(String languageCode) async {
   ByteData mainFontData;
   ByteData fallbackFontData;
 
-  print('🔤 جاري تحميل الخط للغة: $languageCode');
+  debugPrint('🔤 جاري تحميل الخط للغة: $languageCode');
 
   if (languageCode == 'ar') {
     // للعربية: Cairo رئيسي و Roboto كبديل
-    print('   └─ تم اختيار خط Cairo للعربية (مع Roboto كبديل)');
+    debugPrint('   └─ تم اختيار خط Cairo للعربية (مع Roboto كبديل)');
     mainFontData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
     fallbackFontData = await rootBundle.load('assets/fonts/Roboto-Regular.ttf');
   } else {
     // للإنجليزية والروسية: Roboto رئيسي و Cairo كبديل للنصوص العربية
-    print('   └─ تم اختيار خط Roboto للغة: $languageCode (مع Cairo كبديل)');
+    debugPrint(
+      '   └─ تم اختيار خط Roboto للغة: $languageCode (مع Cairo كبديل)',
+    );
     mainFontData = await rootBundle.load('assets/fonts/Roboto-Regular.ttf');
     fallbackFontData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
   }
@@ -340,7 +342,7 @@ Future<_Assets> _loadAssets(String languageCode) async {
   final fallbackFont = pw.Font.ttf(fallbackFontData.buffer.asByteData());
   final logoData = await rootBundle.load('assets/images/logo.png');
   final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
-  print('✅ تم تحميل الخط والشعار بنجاح');
+  debugPrint('✅ تم تحميل الخط والشعار بنجاح');
   return _Assets(mainFont, fallbackFont, logoImage);
 }
 

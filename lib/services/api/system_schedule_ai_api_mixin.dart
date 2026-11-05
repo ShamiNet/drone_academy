@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/models/ai_query_history.dart';
@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api_client_base.dart';
 
 mixin SystemScheduleAiApiMixin on ApiClientBase {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore => firestore;
 
   // ===========================================================================
   // App Config (إعدادات التطبيق العامة)
@@ -145,7 +145,7 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
           }).toList();
         } catch (e) {
           logApiError("FETCH_DAILY_SCHEDULE_FIRESTORE", e.toString());
-          return [];
+          rethrow;
         }
       },
     );
@@ -343,46 +343,91 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
   // AI Query & Analysis (الذكاء الاصطناعي ومساعد الأكاديمية)
   // ===========================================================================
 
+  Future<Map<String, dynamic>> _executeAi({
+    required String question,
+    required String mode,
+    Map<String, bool> scope = const {},
+    int limit = 50,
+    String editId = '',
+    String trainingId = '',
+    int? maxPoints,
+  }) async {
+    if (question.trim().isEmpty) throw StateError('اكتب السؤال أولًا.');
+    final response = await invokeAcademyAi({
+      'question': question.trim(),
+      'mode': mode,
+      'scope': scope,
+      'limit': limit,
+      'editId': editId,
+      'trainingId': trainingId,
+      'maxPoints': ?maxPoints,
+    });
+    final uid = response['sessionUid']?.toString();
+    if (uid != null && uid.isNotEmpty) {
+      final key = 'ACADEMY_AI_HISTORY_V2_$uid';
+      final history = await _readAiHistory(key);
+      history.insert(
+        0,
+        AiQueryHistory(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          question: question,
+          answer: response['answer'].toString(),
+          mode: mode,
+          scope: Map.of(scope),
+          timestamp: DateTime.now(),
+          userName: currentSessionUser?['displayName']?.toString() ?? 'المالك',
+          dataLimit: limit,
+        ),
+      );
+      try {
+        await (await SharedPreferences.getInstance()).setString(
+          key,
+          jsonEncode(
+            history.take(_maxHistoryItems).map((e) => e.toJson()).toList(),
+          ),
+        );
+      } catch (_) {
+        /* A local history failure must not discard a valid response. */
+      }
+    }
+    return response;
+  }
+
   Future<String> analyzeNotes(List<String> notes) async {
-    if (notes.isEmpty) return "لا توجد ملاحظات لتحليلها.";
-    return "ملخص تحليلي: أظهر المتدرب التزاماً ملحوظاً بقواعد الفحص قبل الطيران، مع الحاجة للتركيز على استقرار الهبوط ومقاومة التيارات الهوائية.";
+    if (notes.isEmpty) return 'لا توجد ملاحظات لتحليلها.';
+    final result = await _executeAi(
+      question:
+          'لخص الملاحظات التعليمية التالية، وحدد التقدم ونقاط التحسين دون اختلاق معلومات:\n${jsonEncode(notes)}',
+      mode: 'notes',
+    );
+    return result['answer'] as String;
   }
 
   Future<Map<String, dynamic>> analyzeBulkNotes(
-    Map<String, List<String>> traineesNotes,
+    Map<String, List<String>> notes,
   ) async {
-    final Map<String, dynamic> summaries = {};
-    traineesNotes.forEach((traineeId, notes) {
-      summaries[traineeId] =
-          "تم إنجاز الملاحظات المقررة مع تقدم تدريجي في المناورات التكتيكية.";
-    });
-    return summaries;
+    if (notes.isEmpty) return {};
+    return _executeAi(
+      question:
+          'حلل هذه الملاحظات حسب المتدرب مع توضيح حدود البيانات:\n${jsonEncode(notes)}',
+      mode: 'bulk_notes',
+    );
   }
 
   Future<Map<String, dynamic>> sendAiAdminQuery({
     required String question,
     required String mode,
     required Map<String, bool> scope,
-  }) async {
-    final answer = "تمت معالجة الاستفسار بنجاح ضمن النطاق الميداني المعتمد.";
-    return {'answer': answer, 'success': true};
-  }
-
+  }) => _executeAi(question: question, mode: mode, scope: scope);
   Future<Map<String, dynamic>> getAiGradingForText({
     required String questionText,
     required String traineeAnswer,
     required int maxPoints,
-  }) async {
-    if (traineeAnswer.trim().isEmpty) {
-      throw Exception("لا يمكن تقييم إجابة فارغة!");
-    }
-    return {
-      'suggestedScore': maxPoints,
-      'aiJustification':
-          'الإجابة صحيحة وتغطي المعايير التكتيكية المطلوبة بدقة.',
-    };
-  }
-
+  }) => _executeAi(
+    question: jsonEncode({'question': questionText, 'answer': traineeAnswer}),
+    mode: 'grade',
+    maxPoints: maxPoints,
+  );
   Future<Map<String, dynamic>> aiAdminQuery({
     required String question,
     required Map<String, bool> scope,
@@ -390,21 +435,14 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
     int limit = 50,
     String editId = '',
     String trainingId = '',
-  }) async {
-    final answer = "تم تسجيل الاستفسار التكتيكي ومعالجته.";
-    final historyItem = AiQueryHistory(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      question: question,
-      answer: answer,
-      mode: mode,
-      scope: scope,
-      timestamp: DateTime.now(),
-      userName: currentSessionUser?['displayName'] ?? 'Admin',
-      dataLimit: limit,
-    );
-    await saveAiQueryToHistory(historyItem);
-    return {'success': true, 'answer': answer};
-  }
+  }) => _executeAi(
+    question: question,
+    mode: mode,
+    scope: scope,
+    limit: limit,
+    editId: editId,
+    trainingId: trainingId,
+  );
 
   Future<Map<String, dynamic>> getAiHistoryStats() async {
     try {
@@ -433,37 +471,49 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
   // AI History (سجل الاستعلامات المحلي)
   // ===========================================================================
 
-  static const String _aiHistoryKey = 'AI_QUERY_HISTORY';
-  static const int _maxHistoryItems = 100;
+  String? get _aiHistoryKey {
+    final uid = currentSessionUser?['uid'] ?? currentSessionUser?['id'];
+    return uid is String && uid.isNotEmpty
+        ? 'ACADEMY_AI_HISTORY_V2_$uid'
+        : null;
+  }
+
+  static const int _maxHistoryItems = 50;
+
+  Future<List<AiQueryHistory>> _readAiHistory(String key) async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(key);
+      if (raw == null) return [];
+      final data = jsonDecode(raw) as List;
+      return data
+          .take(_maxHistoryItems)
+          .map((e) => AiQueryHistory.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
 
   Future<bool> saveAiQueryToHistory(AiQueryHistory query) async {
+    final key = _aiHistoryKey;
+    if (key == null) return false;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final List<AiQueryHistory> history = await getAiQueryHistory();
+      final history = await _readAiHistory(key);
       history.insert(0, query);
-      if (history.length > _maxHistoryItems) {
-        history.removeRange(_maxHistoryItems, history.length);
-      }
-      final jsonList = history.map((q) => q.toJson()).toList();
-      await prefs.setString(_aiHistoryKey, json.encode(jsonList));
-      return true;
-    } catch (e) {
-      logApiError("AI_HISTORY_SAVE", e.toString());
+      return await (await SharedPreferences.getInstance()).setString(
+        key,
+        jsonEncode(
+          history.take(_maxHistoryItems).map((e) => e.toJson()).toList(),
+        ),
+      );
+    } catch (_) {
       return false;
     }
   }
 
   Future<List<AiQueryHistory>> getAiQueryHistory() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final String? data = prefs.getString(_aiHistoryKey);
-      if (data == null || data.isEmpty) return [];
-      final List<dynamic> jsonList = json.decode(data);
-      return jsonList.map((j) => AiQueryHistory.fromJson(j)).toList();
-    } catch (e) {
-      logApiError("AI_HISTORY_GET", e.toString());
-      return [];
-    }
+    final key = _aiHistoryKey;
+    return key == null ? [] : _readAiHistory(key);
   }
 
   Future<List<AiQueryHistory>> searchAiQueryHistory(String keyword) async {
@@ -485,11 +535,13 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
 
   Future<bool> deleteAiQueryFromHistory(String queryId) async {
     try {
+      final key = _aiHistoryKey;
+      if (key == null) return false;
       final prefs = await SharedPreferences.getInstance();
-      final List<AiQueryHistory> history = await getAiQueryHistory();
+      final List<AiQueryHistory> history = await _readAiHistory(key);
       history.removeWhere((q) => q.id == queryId);
       final jsonList = history.map((q) => q.toJson()).toList();
-      await prefs.setString(_aiHistoryKey, json.encode(jsonList));
+      await prefs.setString(key, json.encode(jsonList));
       return true;
     } catch (e) {
       return false;
@@ -499,7 +551,9 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
   Future<bool> clearAiQueryHistory() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_aiHistoryKey);
+      final key = _aiHistoryKey;
+      if (key == null) return false;
+      await prefs.remove(key);
       return true;
     } catch (e) {
       return false;
@@ -539,14 +593,12 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
       }).toList();
     } catch (e) {
       logApiError("FETCH_SYSTEM_ERRORS_FIRESTORE", e.toString());
-      return [];
+      rethrow;
     }
   }
 
   Future<void> deleteErrorLog(String id) async {
-    try {
-      await _firestore.collection('system_errors').doc(id).delete();
-    } catch (_) {}
+    await _firestore.collection('system_errors').doc(id).delete();
   }
 
   Future<void> deleteAllErrorLogs() async {

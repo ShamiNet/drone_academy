@@ -285,7 +285,9 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.red.withValues(alpha: 0.15),
+                                        color: Colors.red.withValues(
+                                          alpha: 0.15,
+                                        ),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: const Text(

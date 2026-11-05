@@ -1,4 +1,4 @@
-﻿import 'package:drone_academy/models/daily_schedule_model.dart';
+import 'package:drone_academy/models/daily_schedule_model.dart';
 
 class DutyScheduleDay {
   final String id;
@@ -33,7 +33,9 @@ class DutyScheduleDay {
       bathrooms: List<String>.from(json['bathrooms'] ?? []),
       kitchenFridge: List<String>.from(json['kitchenFridge'] ?? []),
       hallwayPrayer: List<String>.from(json['hallwayPrayer'] ?? []),
-      generalNotes: json['generalNotes']?.toString() ?? 'المحافظة على نظافة المكان بشكل عام',
+      generalNotes:
+          json['generalNotes']?.toString() ??
+          'المحافظة على نظافة المكان بشكل عام',
     );
   }
 
@@ -66,8 +68,12 @@ class GuardShift {
   factory GuardShift.fromJson(Map<String, dynamic> json) {
     return GuardShift(
       shiftIndex: int.tryParse(json['shiftIndex']?.toString() ?? '1') ?? 1,
-      startTime: DailyScheduleItem.formatTo12Hour(json['startTime']?.toString() ?? '12:00 ص'),
-      endTime: DailyScheduleItem.formatTo12Hour(json['endTime']?.toString() ?? '01:30 ص'),
+      startTime: DailyScheduleItem.formatTo12Hour(
+        json['startTime']?.toString() ?? '12:00 ص',
+      ),
+      endTime: DailyScheduleItem.formatTo12Hour(
+        json['endTime']?.toString() ?? '01:30 ص',
+      ),
       guards: List<String>.from(json['guards'] ?? []),
     );
   }
@@ -100,11 +106,16 @@ class GuardScheduleDay {
       id: json['id']?.toString() ?? '',
       date: json['date']?.toString() ?? '',
       dayName: json['dayName']?.toString() ?? '',
-      shifts: (json['shifts'] as List<dynamic>?)
-              ?.map((s) => GuardShift.fromJson(Map<String, dynamic>.from(s as Map)))
+      shifts:
+          (json['shifts'] as List<dynamic>?)
+              ?.map(
+                (s) => GuardShift.fromJson(Map<String, dynamic>.from(s as Map)),
+              )
               .toList() ??
           [],
-      generalNotes: json['generalNotes']?.toString() ?? 'الرباط بالسلاح الكامل، وعدم الجلوس أثناء الرباط.',
+      generalNotes:
+          json['generalNotes']?.toString() ??
+          'الرباط بالسلاح الكامل، وعدم الجلوس أثناء الرباط.',
     );
   }
 

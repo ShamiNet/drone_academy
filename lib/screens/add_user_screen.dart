@@ -3,9 +3,9 @@ import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
-import 'package:firebase_core/firebase_core.dart';
+import '../utils/admin_access.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class AddUserScreen extends StatefulWidget {
   const AddUserScreen({super.key});
@@ -24,6 +24,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
   final ApiService _apiService = ApiService();
 
   String _selectedRole = 'trainee';
+  late final String _requestId = _apiService.createClientMutationId('new_user');
   String? _selectedParentId;
   String? _selectedUnitType;
   String? _selectedDivision;
@@ -48,51 +49,30 @@ class _AddUserScreenState extends State<AddUserScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
-    FirebaseApp? tempApp;
     try {
-      tempApp = await Firebase.initializeApp(
-        name: 'temporaryRegister',
-        options: Firebase.app().options,
-      );
-      final UserCredential userCredential =
-          await FirebaseAuth.instanceFor(
-            app: tempApp,
-          ).createUserWithEmailAndPassword(
-            email: _emailController.text.trim(),
-            password: _passwordController.text.trim(),
-          );
-
-      final newUserUid = userCredential.user?.uid;
-      if (newUserUid != null) {
-        final success = await _apiService.updateUser({
-          'uid': newUserUid,
-          'displayName': _displayNameController.text,
-          'email': _emailController.text,
-          'role': _selectedRole,
-          'parentId': _selectedParentId ?? '',
-          'unitType': _selectedUnitType ?? '',
-          'division': _selectedDivision ?? '',
-          'affiliation': affiliationFromDivision(_selectedDivision),
-          'maritalStatus': _selectedMaritalStatus ?? '',
-          'recommendation': _recommendationController.text,
-          'photoUrl': '',
-          'fcmToken': '',
-          'createdAt': DateTime.now().toIso8601String(),
-        });
-
-        if (success && mounted) {
-          showCustomSnackBar(context, 'تم إنشاء الحساب بنجاح!', isError: false);
-          Navigator.of(context).pop();
-        } else if (mounted) {
-          showCustomSnackBar(context, 'تم إنشاء الحساب ولكن فشل حفظ البيانات.');
-        }
+      await _apiService.createManagedUser({
+        'requestId': _requestId,
+        'displayName': _displayNameController.text.trim(),
+        'email': _emailController.text.trim(),
+        'password': _passwordController.text,
+        'role': _selectedRole,
+        'parentId': _selectedParentId ?? '',
+        'unitType': _selectedUnitType ?? '',
+        'division': _selectedDivision ?? '',
+        'affiliation': affiliationFromDivision(_selectedDivision),
+        'maritalStatus': _selectedMaritalStatus ?? '',
+        'recommendation': _recommendationController.text,
+      });
+      if (!mounted) return;
+      showCustomSnackBar(context, 'تم إنشاء الحساب بنجاح!', isError: false);
+      Navigator.of(context).pop();
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) {
+        showCustomSnackBar(context, error.message ?? 'تعذر إنشاء الحساب.');
       }
-    } on FirebaseAuthException catch (e) {
-      if (mounted) showCustomSnackBar(context, e.message ?? 'خطأ في المصادقة');
-    } catch (e) {
-      if (mounted) showCustomSnackBar(context, 'حدث خطأ: $e');
+    } catch (error) {
+      if (mounted) showCustomSnackBar(context, 'تعذر إنشاء الحساب: $error');
     } finally {
-      if (tempApp != null) await tempApp.delete();
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -217,7 +197,8 @@ class _AddUserScreenState extends State<AddUserScreen> {
                           hintText: "******",
                           hintStyle: TextStyle(color: Colors.grey),
                         ),
-                        validator: (v) => v!.length < 6 ? 'قصيرة جداً' : null,
+                        validator: (v) =>
+                            v!.length < 8 ? 'ثمانية أحرف على الأقل' : null,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -237,18 +218,24 @@ class _AddUserScreenState extends State<AddUserScreen> {
                                   Icons.keyboard_arrow_down,
                                   color: Colors.grey,
                                 ),
-                                items: ['trainee', 'trainer', 'admin'].map((
-                                  role,
-                                ) {
-                                  String label = role;
-                                  if (role == 'trainee') label = l10n.trainees;
-                                  if (role == 'trainer') label = l10n.trainer;
-                                  if (role == 'admin') label = l10n.admin;
-                                  return DropdownMenuItem(
-                                    value: role,
-                                    child: Text(label),
-                                  );
-                                }).toList(),
+                                items:
+                                    AdminAccess.assignableRoles(
+                                      ApiService.currentUser,
+                                    ).map((role) {
+                                      String label = role;
+                                      if (role == 'trainee') {
+                                        label = l10n.trainees;
+                                      }
+                                      if (role == 'trainer') {
+                                        label = l10n.trainer;
+                                      }
+                                      if (role == 'admin') label = l10n.admin;
+                                      if (role == 'owner') label = 'مالك';
+                                      return DropdownMenuItem(
+                                        value: role,
+                                        child: Text(label),
+                                      );
+                                    }).toList(),
                                 onChanged: (val) =>
                                     setState(() => _selectedRole = val!),
                               ),

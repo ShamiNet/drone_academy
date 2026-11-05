@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class QuizGeneratorWizardDialog extends StatefulWidget {
   final Future<void> Function(
@@ -6,12 +6,10 @@ class QuizGeneratorWizardDialog extends StatefulWidget {
     String notes,
     int questionsCount,
     int timeLimit,
-  ) onGenerate;
+  )
+  onGenerate;
 
-  const QuizGeneratorWizardDialog({
-    super.key,
-    required this.onGenerate,
-  });
+  const QuizGeneratorWizardDialog({super.key, required this.onGenerate});
 
   static Future<void> show(
     BuildContext context, {
@@ -20,7 +18,8 @@ class QuizGeneratorWizardDialog extends StatefulWidget {
       String notes,
       int questionsCount,
       int timeLimit,
-    ) onGenerate,
+    )
+    onGenerate,
   }) {
     return showDialog(
       context: context,
@@ -49,9 +48,7 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: const Color(0xFF1E293B),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       title: const Row(
         children: [
           Icon(Icons.auto_awesome, color: Colors.purpleAccent),
@@ -95,8 +92,7 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
                         ),
                       )
                       .toList(),
-                  onChanged: (val) =>
-                      setState(() => _selectedLevel = val!),
+                  onChanged: (val) => setState(() => _selectedLevel = val!),
                 ),
               ),
             ),
@@ -109,16 +105,11 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
                     children: [
                       const Text(
                         'عدد الأسئلة:',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0F172A),
                           borderRadius: BorderRadius.circular(10),
@@ -140,9 +131,8 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
                                   ),
                                 )
                                 .toList(),
-                            onChanged: (val) => setState(
-                              () => _selectedQuestionsCount = val!,
-                            ),
+                            onChanged: (val) =>
+                                setState(() => _selectedQuestionsCount = val!),
                           ),
                         ),
                       ),
@@ -156,16 +146,11 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
                     children: [
                       const Text(
                         'الوقت المخصص:',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0F172A),
                           borderRadius: BorderRadius.circular(10),
@@ -187,9 +172,8 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
                                   ),
                                 )
                                 .toList(),
-                            onChanged: (val) => setState(
-                              () => _selectedTimeLimit = val!,
-                            ),
+                            onChanged: (val) =>
+                                setState(() => _selectedTimeLimit = val!),
                           ),
                         ),
                       ),
@@ -210,10 +194,7 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
               maxLines: 2,
               decoration: InputDecoration(
                 hintText: 'مثال: ركز على الهبوط الاضطراري...',
-                hintStyle: const TextStyle(
-                  color: Colors.white38,
-                  fontSize: 12,
-                ),
+                hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
                 filled: true,
                 fillColor: const Color(0xFF0F172A),
                 border: OutlineInputBorder(
@@ -228,10 +209,7 @@ class _QuizGeneratorWizardDialogState extends State<QuizGeneratorWizardDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text(
-            'إلغاء',
-            style: TextStyle(color: Colors.white54),
-          ),
+          child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(

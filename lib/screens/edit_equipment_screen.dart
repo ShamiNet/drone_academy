@@ -1,4 +1,4 @@
-﻿import 'dart:typed_data';
+import 'dart:typed_data';
 import 'package:animate_do/animate_do.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -108,6 +108,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
                 icon: const Icon(Icons.check, color: Colors.white),
                 onPressed: () async {
                   final c = await Cropper.crop(cropperKey: _cropKey);
+                  if (!context.mounted) return;
                   Navigator.pop(context, c);
                 },
               ),

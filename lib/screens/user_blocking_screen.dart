@@ -1,318 +1,345 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:drone_academy/services/api_service.dart'; // استخدام الخدمة الجديدة
-import 'package:drone_academy/utils/snackbar_helper.dart';
+import '../utils/admin_access.dart';
+import '../services/api_service.dart';
+import '../services/device_identity.dart';
+import '../widgets/block_confirmation_dialog.dart';
 import 'package:flutter/material.dart';
 
 class UserBlockingScreen extends StatefulWidget {
-  const UserBlockingScreen({super.key});
-
+  const UserBlockingScreen({super.key, this.apiService});
+  final ApiService? apiService;
   @override
   State<UserBlockingScreen> createState() => _UserBlockingScreenState();
 }
 
+typedef _BlockData = ({List<dynamic> users, Set<String> devices});
+
 class _UserBlockingScreenState extends State<UserBlockingScreen> {
-  final ApiService _apiService = ApiService();
-  // 0: الكل، 1: محظورون، 2: نشطون
-  int _selectedIndex = 0;
-  late Future<List<dynamic>> _usersFuture;
+  late final ApiService _api = widget.apiService ?? ApiService();
+  late Future<_BlockData> _data;
+  final Set<String> _pending = {};
+  final Set<String> _executing = {};
+  int _filter = 0;
+  String _search = '';
 
   @override
   void initState() {
     super.initState();
-    _usersFuture = _apiService.getUsers();
+    _data = _load();
   }
 
-  Future<void> _onRefresh() async {
-    setState(() {
-      _usersFuture = _apiService.getUsers(forceRefresh: true);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const bgColor = Color(0xFF111318);
-    const cardColor = Color(0xFF1E2230);
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        title: const Text('إدارة حظر المستخدمين'),
-        backgroundColor: bgColor,
-        elevation: 0,
-        actions: [
-          // --- العداد الديناميكي (تم تفعيله) ---
-          FutureBuilder<List<dynamic>>(
-            future: _usersFuture,
-            builder: (context, snapshot) {
-              final users = snapshot.data ?? [];
-              final blockedCount = users
-                  .where((u) => u['isBlocked'] == true)
-                  .length;
-
-              return Container(
-                margin: const EdgeInsets.only(left: 16),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2C2C2C),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.5)),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      '$blockedCount',
-                      style: const TextStyle(
-                        color: Colors.red,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.block, color: Colors.red, size: 16),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // --- التبويبات العلوية ---
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              children: [
-                _buildFilterChip('الكل', Icons.group, 0),
-                const SizedBox(width: 8),
-                _buildFilterChip('محظورون', Icons.block, 1),
-                const SizedBox(width: 8),
-                _buildFilterChip('نشطون', Icons.check_circle, 2),
-              ],
-            ),
-          ),
-
-          // --- القائمة ---
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _onRefresh,
-              child: FutureBuilder<List<dynamic>>(
-                future: _usersFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'خطأ: ${snapshot.error}',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    );
-                  }
-
-                  final allUsers = snapshot.data ?? [];
-
-                  // التصفية حسب التبويب المختار
-                  final filteredUsers = allUsers.where((user) {
-                    final bool isBlocked = user['isBlocked'] == true;
-
-                    if (_selectedIndex == 1) return isBlocked; // محظورون فقط
-                    if (_selectedIndex == 2) return !isBlocked; // نشطون فقط
-                    return true; // الكل
-                  }).toList();
-
-                  if (filteredUsers.isEmpty) {
-                    return const Center(
-                      child: Text(
-                        "لا يوجد مستخدمين",
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    );
-                  }
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: filteredUsers.length,
-                    itemBuilder: (context, index) {
-                      final user = filteredUsers[index];
-                      final bool isBlocked = user['isBlocked'] == true;
-                      final String photoUrl = user['photoUrl'] ?? '';
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cardColor,
-                          borderRadius: BorderRadius.circular(10),
-                          border: isBlocked
-                              ? Border.all(color: Colors.red.withValues(alpha: 0.3))
-                              : null,
-                        ),
-                        child: Row(
-                          children: [
-                            // مفتاح التبديل (Switch)
-                            Switch(
-                              value: !isBlocked, // On = نشط، Off = محظور
-                              activeThumbColor: const Color(0xFFFF9800),
-                              inactiveThumbColor: Colors.grey,
-                              inactiveTrackColor: Colors.grey.shade800,
-                              onChanged: (val) {
-                                // عكس الحالة (إذا كان val=true يعني نريد التفعيل، إذن isBlocked يجب أن يصبح false)
-                                _toggleBlockStatus(user, !val);
-                              },
-                            ),
-                            const Spacer(),
-
-                            // المعلومات
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  user['displayName'] ?? 'User',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                Text(
-                                  user['email'] ?? '',
-                                  style: const TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                // شارة الحالة
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isBlocked
-                                        ? Colors.red.withValues(alpha: 0.2)
-                                        : Colors.green.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                      color: isBlocked
-                                          ? Colors.red
-                                          : Colors.green,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    isBlocked ? 'محظور' : 'نشط',
-                                    style: TextStyle(
-                                      color: isBlocked
-                                          ? Colors.red
-                                          : Colors.green,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(width: 12),
-
-                            // الصورة أو أيقونة الحظر
-                            isBlocked
-                                ? const CircleAvatar(
-                                    backgroundColor: Colors.red,
-                                    child: Icon(
-                                      Icons.block,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : CircleAvatar(
-                                    backgroundColor: Colors.grey.shade800,
-                                    backgroundImage: (photoUrl.isNotEmpty)
-                                        ? CachedNetworkImageProvider(photoUrl)
-                                        : null,
-                                    child: (photoUrl.isEmpty)
-                                        ? const Icon(
-                                            Icons.person,
-                                            color: Colors.white,
-                                          )
-                                        : null,
-                                  ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
+  Future<_BlockData> _load() async {
+    final result = await Future.wait<dynamic>([
+      _api.getUsers(forceRefresh: true),
+      _api.blockedAcademyDeviceIds(),
+    ]);
+    return (
+      users: result[0] as List<dynamic>,
+      devices: result[1] as Set<String>,
     );
   }
 
-  Widget _buildFilterChip(String label, IconData icon, int index) {
-    final bool isSelected = _selectedIndex == index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedIndex = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF3F455A) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSelected ? Colors.transparent : Colors.grey.shade800,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                icon,
-                size: 16,
-                color: isSelected ? Colors.white : Colors.grey,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _refresh() async {
+    final future = _load();
+    setState(() => _data = future);
+    await future;
   }
 
-  void _toggleBlockStatus(Map<String, dynamic> user, bool shouldBlock) async {
-    final uid = user['id'] ?? user['uid'];
-
-    final success = await _apiService.updateUser({
-      'uid': uid,
-      'isBlocked': shouldBlock,
-    });
-
-    if (mounted) {
-      if (success) {
-        showCustomSnackBar(
-          context,
-          shouldBlock ? 'تم حظر المستخدم' : 'تم تفعيل المستخدم',
-          isError: shouldBlock,
-        );
+  Future<void> _change(
+    Map<String, dynamic> user,
+    bool block, {
+    bool device = false,
+  }) async {
+    if (AdminAccess.isOwner(user)) return;
+    final uid = (user['uid'] ?? user['id'] ?? '').toString();
+    final id = device ? user['lastDeviceId']?.toString() ?? '' : uid;
+    final key = '${device ? 'device' : 'user'}:$id';
+    if (id.isEmpty || _pending.contains(key)) return;
+    setState(() => _pending.add(key));
+    try {
+      final reason = await confirmBlockAction(
+        context,
+        name: user['displayName']?.toString() ?? 'الحساب',
+        block: block,
+        device: device,
+      );
+      if (reason == null || !mounted) return;
+      setState(() => _executing.add(key));
+      if (device) {
+        await _api.setDeviceBlocked(id, block, reason: reason);
       } else {
-        showCustomSnackBar(context, 'فشل تحديث الحالة');
+        await _api.setUserBlocked(uid, block, reason: reason);
+      }
+      if (!mounted) return;
+      await _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              block ? 'تم الحظر وتحديث القائمة' : 'تم فك الحظر وتحديث القائمة',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تعذر إتمام العملية: ${error.toString().replaceFirst('Bad state: ', '')}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _pending.remove(key);
+          _executing.remove(key);
+        });
       }
     }
   }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF111318),
+    appBar: AppBar(
+      title: const Text('إدارة حظر المستخدمين'),
+      actions: [
+        IconButton(
+          tooltip: 'تحديث القائمة',
+          onPressed: _pending.isEmpty
+              ? () async {
+                  try {
+                    await _refresh();
+                  } catch (_) {}
+                }
+              : null,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: FutureBuilder<_BlockData>(
+      future: _data,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'تعذر تحميل الحسابات. تحقق من الاتصال وصلاحية المالك.',
+                ),
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      await _refresh();
+                    } catch (_) {}
+                  },
+                  child: const Text('إعادة المحاولة'),
+                ),
+              ],
+            ),
+          );
+        }
+        final data = snapshot.data!;
+        final blocked = data.users
+            .where(
+              (u) =>
+                  u['isBlocked'] == true &&
+                  !AdminAccess.isOwner(Map<String, dynamic>.from(u)),
+            )
+            .length;
+        final users = data.users.map((u) => Map<String, dynamic>.from(u)).where(
+          (u) {
+            final isBlocked = u['isBlocked'] == true && !AdminAccess.isOwner(u);
+            final matchesFilter =
+                _filter == 0 || (_filter == 1 ? isBlocked : !isBlocked);
+            final name = '${u['displayName'] ?? ''} ${u['email'] ?? ''}'
+                .toLowerCase();
+            return matchesFilter && name.contains(_search.toLowerCase());
+          },
+        ).toList();
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Text(
+                    'حسابات محظورة: $blocked • أجهزة محظورة: ${data.devices.length}',
+                    key: const Key('blocking-counts'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('blocking-search'),
+                    onChanged: (v) => setState(() => _search = v.trim()),
+                    decoration: const InputDecoration(
+                      labelText: 'البحث بالاسم أو البريد',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (index, label) in [
+                        'الكل',
+                        'محظورون',
+                        'نشطون',
+                      ].indexed)
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _filter == index,
+                          onSelected: (_) => setState(() => _filter = index),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: users.isEmpty ? 1 : users.length,
+                  itemBuilder: (context, index) {
+                    if (users.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: Text('لا توجد حسابات مطابقة')),
+                      );
+                    }
+                    final user = users[index];
+                    final uid = (user['uid'] ?? user['id']).toString();
+                    final device = user['lastDeviceId']?.toString() ?? '';
+                    final protected = AdminAccess.isOwner(user);
+                    final isBlocked = user['isBlocked'] == true && !protected;
+                    final deviceBlocked = data.devices.contains(device);
+                    final busy = _executing.contains('user:$uid');
+                    final deviceBusy = _executing.contains('device:$device');
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              protected
+                                  ? Icons.verified_user
+                                  : isBlocked
+                                  ? Icons.block
+                                  : Icons.person,
+                              color: protected
+                                  ? Colors.amber
+                                  : isBlocked
+                                  ? Colors.redAccent
+                                  : Colors.green,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user['displayName']?.toString() ??
+                                        'حساب بلا اسم',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    user['email']?.toString() ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    protected
+                                        ? 'مالك • محمي من الحظر'
+                                        : isBlocked
+                                        ? 'الحساب محظور'
+                                        : 'الحساب نشط',
+                                    style: TextStyle(
+                                      color: isBlocked
+                                          ? Colors.redAccent
+                                          : Colors.green,
+                                    ),
+                                  ),
+                                  if (deviceBlocked)
+                                    const Text(
+                                      'الجهاز محظور',
+                                      style: TextStyle(color: Colors.orange),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (busy)
+                              const SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            else
+                              Switch(
+                                key: Key('block-user-$uid'),
+                                value: !isBlocked,
+                                onChanged:
+                                    protected || _pending.contains('user:$uid')
+                                    ? null
+                                    : (enabled) => _change(user, !enabled),
+                              ),
+                            if (deviceBusy)
+                              const SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            else
+                              IconButton(
+                                key: Key('block-device-$uid'),
+                                tooltip: !DeviceIdentity.isScoped(device)
+                                    ? 'يظهر الجهاز بعد دخول الحساب بالنسخة المحدثة'
+                                    : deviceBlocked
+                                    ? 'فك حظر الجهاز'
+                                    : 'حظر الجهاز',
+                                onPressed:
+                                    protected ||
+                                        !DeviceIdentity.isScoped(device)
+                                    ? null
+                                    : () => _change(
+                                        user,
+                                        !deviceBlocked,
+                                        device: true,
+                                      ),
+                                icon: Icon(
+                                  deviceBlocked
+                                      ? Icons.phonelink_erase
+                                      : Icons.phonelink_lock,
+                                  color: deviceBlocked ? Colors.orange : null,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

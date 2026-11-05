@@ -1,3 +1,5 @@
+import '../widgets/ai_rich_response.dart';
+import '../utils/ai_markdown_text.dart';
 import 'package:drone_academy/models/ai_query_history.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
@@ -42,6 +44,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     try {
       final history = await _apiService.getAiQueryHistory();
       final stats = await _apiService.getAiHistoryStats();
+      if (!mounted) return;
       setState(() {
         _allHistory = history;
         _filteredHistory = history;
@@ -49,6 +52,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
       if (mounted) {
         showCustomSnackBar(context, 'خطأ في تحميل السجل: $e');
@@ -199,7 +203,11 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                       ),
                       tooltip: 'نسخ النتيجة',
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: query.answer));
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: AiMarkdownText.plain(query.answer),
+                          ),
+                        );
                         showCustomSnackBar(context, '✅ تم النسخ');
                       },
                     ),
@@ -216,7 +224,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
 السؤال: ${query.question}
 
 الإجابة:
-${query.answer}
+${AiMarkdownText.plain(query.answer)}
 
 النوع: ${query.getModeLabel()}
 التاريخ: ${DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(query.timestamp)}
@@ -224,9 +232,11 @@ ${query.answer}
 ___________
 سجل الذكاء الاصطناعي - Drone Academy
 ''';
-                        Share.share(
-                          shareText,
-                          subject: 'استعلام الذكاء الاصطناعي',
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text: shareText,
+                            subject: 'استعلام الذكاء الاصطناعي',
+                          ),
                         );
                       },
                     ),
@@ -338,14 +348,7 @@ ___________
                       color: Colors.green.withValues(alpha: 0.35),
                     ),
                   ),
-                  child: SelectableText(
-                    query.answer,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      height: 1.5,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: AiRichResponse(query.answer, darkBackground: true),
                 ),
                 const SizedBox(height: 20),
               ],
@@ -624,9 +627,7 @@ ___________
 
               // الإجابة (مختصرة)
               Text(
-                query.answer.length > 120
-                    ? '${query.answer.substring(0, 120)}...'
-                    : query.answer,
+                AiMarkdownText.plain(query.answer),
                 style: TextStyle(
                   fontSize: 13,
                   color: Colors.white70,
@@ -660,7 +661,9 @@ ___________
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onPressed: () {
-                      Clipboard.setData(ClipboardData(text: query.answer));
+                      Clipboard.setData(
+                        ClipboardData(text: AiMarkdownText.plain(query.answer)),
+                      );
                       showCustomSnackBar(context, '✅ تم النسخ');
                     },
                   ),
@@ -680,11 +683,11 @@ ___________
 السؤال: ${query.question}
 
 الإجابة:
-${query.answer}
+${AiMarkdownText.plain(query.answer)}
 ___________
 Drone Academy - AI
 ''';
-                      Share.share(shareText);
+                      SharePlus.instance.share(ShareParams(text: shareText));
                     },
                   ),
                   const SizedBox(width: 8),

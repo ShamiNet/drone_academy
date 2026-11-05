@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:drone_academy/models/trainee_challenge_record.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -39,8 +39,11 @@ class _TraineeChallengeHistoryScreenState
     if (mounted) {
       setState(() {
         _records = rawData
-            .map((item) => TraineeChallengeRecord.fromJson(
-                Map<String, dynamic>.from(item as Map)))
+            .map(
+              (item) => TraineeChallengeRecord.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
             .toList();
         _isLoading = false;
       });
@@ -53,7 +56,7 @@ class _TraineeChallengeHistoryScreenState
     final double overallAccuracy = _records.isEmpty
         ? 0.0
         : _records.fold(0.0, (acc, curr) => acc + curr.accuracyRate) /
-            _records.length;
+              _records.length;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
@@ -82,7 +85,10 @@ class _TraineeChallengeHistoryScreenState
                       ? const Center(
                           child: Text(
                             'لا يوجد سجل مشاركات سابقة في التحديات لهذا المتدرب.',
-                            style: TextStyle(color: Colors.white54, fontSize: 14),
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 14,
+                            ),
                           ),
                         )
                       : RefreshIndicator(
@@ -91,7 +97,7 @@ class _TraineeChallengeHistoryScreenState
                           child: ListView.separated(
                             padding: const EdgeInsets.all(16),
                             itemCount: _records.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (_, _) =>
                                 const SizedBox(height: 10),
                             itemBuilder: (context, index) {
                               final record = _records[index];
@@ -210,7 +216,10 @@ class _TraineeChallengeHistoryScreenState
                     ),
                     Text(
                       DateFormat('yyyy-MM-dd HH:mm').format(record.createdAt),
-                      style: const TextStyle(color: Colors.white38, fontSize: 11),
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),

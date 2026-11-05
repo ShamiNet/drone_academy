@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/home_screen.dart';
 import 'package:drone_academy/screens/signup_screen.dart';
@@ -9,10 +10,16 @@ import 'package:drone_academy/widgets/loading_view.dart';
 import 'package:flutter/material.dart';
 
 class LoginScreen extends StatefulWidget {
+  final Future<Map<String, dynamic>> Function(String, String)? authenticate;
   final void Function(Locale)? setLocale;
   final void Function(ThemeMode)? setThemeMode;
 
-  const LoginScreen({super.key, this.setLocale, this.setThemeMode});
+  const LoginScreen({
+    super.key,
+    this.setLocale,
+    this.setThemeMode,
+    this.authenticate,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -24,9 +31,41 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _isPasswordVisible = false;
   final ApiService _apiService = ApiService();
+  Timer? _automaticLoginTimer;
+  int? _lastAutomaticAttempt;
+  String? _automaticLoginMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(_scheduleAutomaticLogin);
+    _passwordController.addListener(_scheduleAutomaticLogin);
+  }
+
+  void _scheduleAutomaticLogin() {
+    _automaticLoginTimer?.cancel();
+    if (_isLoading) return;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (!_isValidEmail(email) ||
+        !_isValidPassword(password) ||
+        !_passwordController.value.composing.isCollapsed) {
+      return;
+    }
+    final attempt = Object.hash(email, password);
+    if (_lastAutomaticAttempt == attempt) return;
+    _automaticLoginTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted || _isLoading || ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      _lastAutomaticAttempt = attempt;
+      _login(automatic: true);
+    });
+  }
 
   @override
   void dispose() {
+    _automaticLoginTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -46,10 +85,12 @@ class _LoginScreenState extends State<LoginScreen> {
     return password.length >= 6;
   }
 
-  Future<void> _login() async {
+  Future<void> _login({bool automatic = false}) async {
+    if (_isLoading) return;
+    _automaticLoginTimer?.cancel();
     final l10n = AppLocalizations.of(context)!;
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
 
     // التحقق من عدم ترك الحقول فارغة
     if (email.isEmpty || password.isEmpty) {
@@ -80,7 +121,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
 
-    final result = await _apiService.login(email, password);
+    Map<String, dynamic> result;
+    try {
+      result = await (widget.authenticate ?? _apiService.login)(
+        email,
+        password,
+      );
+    } catch (_) {
+      result = {'success': false};
+    }
 
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -96,6 +145,16 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } else {
+      if (automatic) {
+        setState(
+          () => _automaticLoginMessage = result['error'] == 'DEVICE_BANNED'
+              ? 'هذا الجهاز محظور من الأكاديمية. تواصل مع المالك لفك الحظر.'
+              : result['reason'] == 'blocked'
+              ? 'هذا الحساب محظور من الأكاديمية. تواصل مع المالك لفك الحظر.'
+              : 'تعذر الدخول التلقائي. راجع البيانات أو استخدم زر تسجيل الدخول.',
+        );
+        return;
+      }
       // معالجة الأخطاء مع التعريب
       String errorCode = result['error']?.toString() ?? 'Unknown Error';
       String userMessage = l10n.loginFailed;
@@ -234,6 +293,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 30),
+              if (_automaticLoginMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    _automaticLoginMessage!,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
 
               // زر تسجيل الدخول
               ElevatedButton(

@@ -1,5 +1,6 @@
 import 'package:drone_academy/services/api_service.dart';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart'; // للنسخ
 import 'package:intl/intl.dart';
 
@@ -100,7 +101,7 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                 await _onRefresh();
 
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(this.context).showSnackBar(
                     const SnackBar(
                       content: Text("تم حذف جميع السجلات بنجاح"),
                       backgroundColor: Colors.green,
@@ -110,7 +111,7 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                 }
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(this.context).showSnackBar(
                     SnackBar(
                       content: Text("فشل الحذف: $e"),
                       backgroundColor: Colors.red,
@@ -202,7 +203,10 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                 DateTime date;
                 try {
                   if (errorLog['timestamp'] != null) {
-                    date = DateTime.parse(errorLog['timestamp'].toString());
+                    final value = errorLog['timestamp'];
+                    date = value is Timestamp
+                        ? value.toDate().toLocal()
+                        : DateTime.parse(value.toString()).toLocal();
                   } else {
                     date = DateTime.now();
                   }
@@ -239,14 +243,28 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                       ],
                     ),
                   ),
-                  onDismissed: (direction) {
-                    apiService.deleteErrorLog(logId);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("تم حذف السجل من السيرفر"),
-                        duration: Duration(seconds: 1),
+                  onDismissed: (direction) async {
+                    setState(
+                      () => _errorsFuture = Future.value(
+                        errors.where((e) => e['id'] != logId).toList(),
                       ),
                     );
+                    try {
+                      await apiService.deleteErrorLog(logId);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text('تم حذف السجل من السيرفر'),
+                        ),
+                      );
+                    } catch (error) {
+                      if (!mounted) return;
+                      await _onRefresh();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(content: Text('تعذر حذف السجل: $error')),
+                      );
+                    }
                   },
                   child: Card(
                     color: const Color(0xFF1E2230),
@@ -361,7 +379,9 @@ class _ErrorLogsScreenState extends State<ErrorLogsScreen> {
                                   Clipboard.setData(
                                     ClipboardData(text: textToCopy),
                                   );
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  ScaffoldMessenger.of(
+                                    this.context,
+                                  ).showSnackBar(
                                     const SnackBar(
                                       content: Text(
                                         "تم النسخ! ألصقه في الشات.",

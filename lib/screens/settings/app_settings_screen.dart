@@ -1,11 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:drone_academy/utils/admin_access.dart';
+import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/services/offline_evaluation_sync_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:drone_academy/widgets/language_selector.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:drone_academy/services/app_data_exporter.dart';
 
 class AppSettingsScreen extends StatefulWidget {
   final Function(Locale) setLocale;
@@ -59,8 +59,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     final String displayName =
         user['displayName'] ?? user['email'] ?? 'مشغل جوي';
     final String affiliation = user['affiliation'] ?? 'غير محدد';
-    final bool isOwner = role == 'owner';
-    final bool isAdmin = role == 'admin' || isOwner;
+    final bool isOwner = AdminAccess.isOwner(user);
+    final bool isAdmin = AdminAccess.isAdmin(user);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
@@ -92,7 +92,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: const Color(0xFF38BDF8).withOpacity(0.3),
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -126,35 +126,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          ListTile(
-                            leading: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withOpacity(0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.cloud_download_rounded,
-                                color: Colors.orange,
-                              ),
-                            ),
-                            title: const Text(
-                              'سحب نسخة احتياطية شاملة',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: const Text(
-                              'تصدير جميع بيانات السيرفر والمستخدمين إلى ملف JSON في الهاتف',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: 12,
-                              ),
-                            ),
-                            onTap: () =>
-                                AppDataExporter.exportAllApiData(context),
-                          ),
                           const SizedBox(height: 4),
                           Row(
                             children: [
@@ -165,8 +136,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isOwner
-                                      ? Colors.amber.withOpacity(0.2)
-                                      : Colors.blue.withOpacity(0.2),
+                                      ? Colors.amber.withValues(alpha: 0.2)
+                                      : Colors.blue.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -204,9 +175,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               FadeInDown(
                 duration: const Duration(milliseconds: 450),
                 child: _buildSpecialAccessCard(
-                  title: 'مركز السيطرة العليا (Owner Hub)',
+                  title: 'إدارة المالك',
                   desc:
-                      'لوحة القيادة المركزية، التحكم البرمجي، الحظر، والذكاء الاصطناعي',
+                      'الأمان والأدوار والصلاحيات وإعدادات النظام والنسخ الكاملة',
                   icon: Icons.shield_rounded,
                   color: const Color(0xFFFF9800),
                   onTap: () => Navigator.pushNamed(context, '/owner_hub'),
@@ -219,9 +190,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               FadeInDown(
                 duration: const Duration(milliseconds: 500),
                 child: _buildSpecialAccessCard(
-                  title: 'غرفة العمليات الإدارية (Admin Hub)',
+                  title: 'الإدارة التشغيلية',
                   desc:
-                      'إدارة الجدول اليومي، بنك الاختبارات، الواجبات، ومراجعة النتائج',
+                      'التدريب والواجبات والموارد وحسابات المدربين والمتدربين',
                   icon: Icons.military_tech_rounded,
                   color: const Color(0xFF38BDF8),
                   onTap: () => Navigator.pushNamed(context, '/admin_hub'),
@@ -242,7 +213,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
                 ),
                 child: Column(
                   children: [
@@ -260,7 +233,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                         ),
                         Switch(
                           value: true,
-                          activeColor: const Color(0xFFFF9800),
+                          activeThumbColor: const Color(0xFFFF9800),
                           onChanged: (v) {
                             widget.setThemeMode(
                               v ? ThemeMode.dark : ThemeMode.light,
@@ -287,7 +260,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E2230),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
                 ),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -345,7 +320,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E2230),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withOpacity(0.06)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.06),
+                      ),
                     ),
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(
@@ -375,7 +352,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       color: const Color(0xFF1E2230),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: Colors.redAccent.withOpacity(0.3),
+                        color: Colors.redAccent.withValues(alpha: 0.3),
                       ),
                     ),
                     child: ListTile(
@@ -453,10 +430,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1E2230),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.4), width: 1.2),
+        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.12),
+            color: color.withValues(alpha: 0.12),
             blurRadius: 14,
             offset: const Offset(0, 3),
           ),
@@ -467,7 +444,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         leading: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: color, size: 26),

@@ -108,7 +108,7 @@ class _ManageEquipmentScreenState extends State<ManageEquipmentScreen> {
             child: Text(l10n.delete, style: const TextStyle(color: Colors.red)),
             onPressed: () async {
               final deleted = await _apiService.deleteEquipment(id);
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
               if (!mounted) return;
 
               if (deleted) {

@@ -1,4 +1,6 @@
-﻿
+import '../widgets/ai_rich_response.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:intl/intl.dart';
@@ -10,7 +12,7 @@ class AdminReviewResultsScreen extends StatefulWidget {
   const AdminReviewResultsScreen({super.key});
 
   @override
-  _AdminReviewResultsScreenState createState() =>
+  State<AdminReviewResultsScreen> createState() =>
       _AdminReviewResultsScreenState();
 }
 
@@ -335,7 +337,9 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.03),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.05),
+                      ),
                     ),
                     child: ListView(
                       shrinkWrap: true,
@@ -439,12 +443,19 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
     bool includeStats,
     Set<String> selectedTrainees,
   ) async {
-    showDialog(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final loadingRoute = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) =>
+      builder: (_) =>
           Center(child: CircularProgressIndicator(color: accentColor)),
     );
+    unawaited(navigator.push(loadingRoute));
+    void closeLoading() {
+      if (navigator.mounted && loadingRoute.isActive) {
+        navigator.removeRoute(loadingRoute);
+      }
+    }
 
     try {
       // 1. معالجة وتصفية البيانات بناءً على اختيارك
@@ -645,7 +656,8 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
         ),
       );
 
-      Navigator.pop(context); // إغلاق التحميل
+      closeLoading();
+      if (!mounted) return;
 
       // فتح نافذة الطباعة التفاعلية
       await Printing.layoutPdf(
@@ -653,8 +665,11 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
         name: 'Strategic_Report_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
     } catch (e) {
-      Navigator.pop(context);
+      closeLoading();
+      if (!mounted) return;
       _showSnackBar('حدث خطأ أثناء معالجة التقرير المتقدم: $e', isError: true);
+    } finally {
+      closeLoading();
     }
   }
 
@@ -1155,7 +1170,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                 border: Border.all(color: Colors.white10),
               ),
               child: Text(
-                uAns.toString() ?? 'لم يكتب إجابة',
+                uAns.isEmpty ? 'لم يكتب إجابة' : uAns,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -1166,7 +1181,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
             // 🤖 [المكان الثاني]: هنا يتم دمج كارت المساعد الذكي تحت إجابة الطالب مباشرة
             AiGradingCard(
               questionText: questionText,
-              traineeAnswer: uAns.toString() ?? '',
+              traineeAnswer: uAns,
               maxPoints: points,
               onGradeAccepted: (score, feedback) {
                 // ميكنة إدخال البيانات تلقائياً في التكست فيلد وصندوق التعليقات العام
@@ -1323,6 +1338,7 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
                             manualScoresToSave, // إرسال التفاصيل للسيرفر
                       );
 
+                      if (!mounted || !context.mounted) return;
                       setModalState(() => isSavingModal = false);
 
                       if (success) {
@@ -1381,7 +1397,7 @@ class AiGradingCard extends StatefulWidget {
   });
 
   @override
-  _AiGradingCardState createState() => _AiGradingCardState();
+  State<AiGradingCard> createState() => _AiGradingCardState();
 }
 
 class _AiGradingCardState extends State<AiGradingCard> {
@@ -1426,12 +1442,14 @@ class _AiGradingCardState extends State<AiGradingCard> {
         maxPoints: widget.maxPoints,
       );
 
+      if (!mounted) return;
       setState(() {
         _suggestedScore = result['suggestedScore'];
         _aiJustification = result['aiJustification'];
         _isAnalyzing = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isAnalyzing = false);
       // 2️⃣ إظهار الخطأ في نافذة تنبيه أمامية (Dialog) بدلاً من السناك بار المخفي
       showDialog(
@@ -1555,13 +1573,9 @@ class _AiGradingCardState extends State<AiGradingCard> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    "تبرير الـ AI: $_aiJustification",
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
+                  AiRichResponse(
+                    '**تبرير المساعد:**\n\n$_aiJustification',
+                    darkBackground: true,
                   ),
                   const SizedBox(height: 12),
                   SizedBox(

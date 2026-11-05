@@ -1,3 +1,4 @@
+import '../utils/admin_access.dart';
 // lib/screens/profile_screen.dart
 
 import 'dart:typed_data';
@@ -59,12 +60,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final Color _cardColor = const Color(0xFF1E2230);
   final Color _primaryColor = const Color(0xFFFF9800);
 
-  bool get _isSupervisor {
-    final role = (ApiService.currentUser?['role'] ?? '')
-        .toString()
-        .toLowerCase();
-    return role == 'owner' || role == 'admin';
-  }
+  bool get _isSupervisor =>
+      AdminAccess.canManageAccount(ApiService.currentUser, _user ?? {});
 
   @override
   void initState() {
@@ -165,6 +162,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.check, color: Colors.white),
                 onPressed: () async {
                   final c = await Cropper.crop(cropperKey: _cropKey);
+                  if (!context.mounted) return;
                   Navigator.pop(context, c);
                 },
               ),
@@ -280,16 +278,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'telegram': _telegramController.text,
         'recommendation': _recommendationController.text,
         'maritalStatus': _selectedMaritalStatus ?? '',
-        'unitType': _selectedUnitType ?? '',
-        'affiliation': _selectedAffiliation ?? '',
-        'division': divisionFromAffiliation(_selectedAffiliation),
+        if (_isSupervisor) ...{
+          'unitType': _selectedUnitType ?? '',
+          'affiliation': _selectedAffiliation ?? '',
+          'division': divisionFromAffiliation(_selectedAffiliation),
+        },
       };
 
       if (_isSupervisor) {
         updatedData['level'] = _selectedLevel;
       }
 
-      await _apiService.updateUser(updatedData);
+      final saved = await _apiService.updateUser(updatedData);
+      if (!saved) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('تعذر حفظ الملف. تحقق من الصلاحية والاتصال.'),
+            ),
+          );
+        }
+        return;
+      }
 
       if (ApiService.currentUser != null &&
           uid == ApiService.currentUser!['uid']) {
@@ -424,7 +434,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 DropdownMenuItem(value: 'artillery', child: Text('المدفعية')),
                 DropdownMenuItem(value: 'central', child: Text('المركزية')),
               ],
-              onChanged: (val) => setState(() => _selectedAffiliation = val),
+              onChanged: _isSupervisor
+                  ? (val) => setState(() => _selectedAffiliation = val)
+                  : null,
             ),
 
             _buildDropdownField(
@@ -435,7 +447,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 DropdownMenuItem(value: 'liwa', child: Text(l10n.liwa)),
                 DropdownMenuItem(value: 'markazia', child: Text(l10n.markazia)),
               ],
-              onChanged: (val) => setState(() => _selectedUnitType = val),
+              onChanged: _isSupervisor
+                  ? (val) => setState(() => _selectedUnitType = val)
+                  : null,
             ),
 
             if (_isSupervisor)
@@ -659,7 +673,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String label,
     required String? value,
     required List<DropdownMenuItem<String>> items,
-    required ValueChanged<String?> onChanged,
+    required ValueChanged<String?>? onChanged,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

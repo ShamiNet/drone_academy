@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/models/daily_schedule_model.dart';

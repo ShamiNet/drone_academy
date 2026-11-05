@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/competition_timer_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/organization_mapping.dart';
@@ -168,8 +167,6 @@ class _SelectTraineeForTestScreenState
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(

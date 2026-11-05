@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/screens/home_screen.dart';
 import 'package:drone_academy/screens/login_screen.dart';
@@ -9,11 +9,7 @@ class AuthGate extends StatefulWidget {
   final void Function(Locale)? setLocale;
   final void Function(ThemeMode)? setThemeMode;
 
-  const AuthGate({
-    super.key,
-    this.setLocale,
-    this.setThemeMode,
-  });
+  const AuthGate({super.key, this.setLocale, this.setThemeMode});
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -40,11 +36,13 @@ class _AuthGateState extends State<AuthGate> {
         if (snapshot.hasData && snapshot.data == true) {
           final myAppState = context.findAncestorStateOfType<MyAppState>();
           return HomeScreen(
-            setLocale: widget.setLocale ??
+            setLocale:
+                widget.setLocale ??
                 (myAppState != null
                     ? (Locale locale) => myAppState.setLocale(locale)
                     : (Locale locale) {}),
-            setThemeMode: widget.setThemeMode ??
+            setThemeMode:
+                widget.setThemeMode ??
                 (myAppState != null
                     ? (ThemeMode mode) => myAppState.setThemeMode(mode)
                     : (ThemeMode mode) {}),

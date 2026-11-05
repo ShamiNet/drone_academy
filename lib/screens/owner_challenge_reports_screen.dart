@@ -1,13 +1,13 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 
 enum ChallengeSortType {
-  leaderboard,    // الصدارة الشاملة (نقاط + دقة + أقصر وقت)
-  highestScore,   // النقاط الأعلى
-  fastestTime,    // الأسرع (أقصر وقت إنجاز)
-  longestTime,    // الأطول وقتاً في الجولة
-  highestAccuracy // الأعلى دقة
+  leaderboard, // الصدارة الشاملة (نقاط + دقة + أقصر وقت)
+  highestScore, // النقاط الأعلى
+  fastestTime, // الأسرع (أقصر وقت إنجاز)
+  longestTime, // الأطول وقتاً في الجولة
+  highestAccuracy, // الأعلى دقة
 }
 
 class OwnerChallengeReportsScreen extends StatefulWidget {
@@ -60,10 +60,12 @@ class _OwnerChallengeReportsScreenState
       final scoreB = (b['score'] as num?)?.toDouble() ?? 0.0;
       final accA = (a['accuracy'] as num?)?.toDouble() ?? 0.0;
       final accB = (b['accuracy'] as num?)?.toDouble() ?? 0.0;
-      
-      final timeA = (a['totalTimeSeconds'] as num?)?.toDouble() ??
+
+      final timeA =
+          (a['totalTimeSeconds'] as num?)?.toDouble() ??
           ((a['avgTimePerQuestionSeconds'] as num?)?.toDouble() ?? 9999.0);
-      final timeB = (b['totalTimeSeconds'] as num?)?.toDouble() ??
+      final timeB =
+          (b['totalTimeSeconds'] as num?)?.toDouble() ??
           ((b['avgTimePerQuestionSeconds'] as num?)?.toDouble() ?? 9999.0);
 
       switch (_currentSort) {
@@ -113,8 +115,11 @@ class _OwnerChallengeReportsScreenState
       final curSessId = _currentSession?['sessionId'];
       final sessId = r['sessionId'];
 
-      if (isArchived || (curSessId != null && sessId != null && sessId != curSessId)) {
-        final sessionTitle = (r['sessionName'] ?? r['sessionId'] ?? 'الجولات المؤرشفة السابقة').toString();
+      if (isArchived ||
+          (curSessId != null && sessId != null && sessId != curSessId)) {
+        final sessionTitle =
+            (r['sessionName'] ?? r['sessionId'] ?? 'الجولات المؤرشفة السابقة')
+                .toString();
         grouped.putIfAbsent(sessionTitle, () => []).add(r);
       }
     }
@@ -125,7 +130,9 @@ class _OwnerChallengeReportsScreenState
   }
 
   Future<void> _startNewSessionDialog() async {
-    final controller = TextEditingController(text: 'الجولة ${DateTime.now().month}/${DateTime.now().day}');
+    final controller = TextEditingController(
+      text: 'الجولة ${DateTime.now().month}/${DateTime.now().day}',
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -135,7 +142,10 @@ class _OwnerChallengeReportsScreenState
           children: [
             Icon(Icons.add_circle_outline, color: Color(0xFFFF9800)),
             SizedBox(width: 8),
-            Text('بدء اختبار جديد', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text(
+              'بدء اختبار جديد',
+              style: TextStyle(color: Colors.white, fontSize: 16),
+            ),
           ],
         ),
         content: Column(
@@ -155,7 +165,9 @@ class _OwnerChallengeReportsScreenState
                 labelStyle: const TextStyle(color: Colors.white54),
                 filled: true,
                 fillColor: const Color(0xFF0F172A),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ],
@@ -166,9 +178,17 @@ class _OwnerChallengeReportsScreenState
             child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF9800),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('بدء الجولة الآن', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'بدء الجولة الآن',
+              style: TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -176,10 +196,15 @@ class _OwnerChallengeReportsScreenState
 
     if (confirmed == true) {
       setState(() => _isLoading = true);
-      final ok = await _apiService.startNewChallengeSession(controller.text.trim());
+      final ok = await _apiService.startNewChallengeSession(
+        controller.text.trim(),
+      );
       if (!mounted) return;
       if (ok) {
-        AppNotifications.showSuccess(context, 'تمت أرشفة الجولة وبدء الاختبار الجديد بنجاح');
+        AppNotifications.showSuccess(
+          context,
+          'تمت أرشفة الجولة وبدء الاختبار الجديد بنجاح',
+        );
         await _loadData();
       } else {
         setState(() => _isLoading = false);
@@ -207,9 +232,15 @@ class _OwnerChallengeReportsScreenState
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E2230),
         title: const Text('تأكيد الحذف', style: TextStyle(color: Colors.white)),
-        content: const Text('هل أنت متأكد من حذف هذه النتيجة نهائياً؟', style: TextStyle(color: Colors.white70)),
+        content: const Text(
+          'هل أنت متأكد من حذف هذه النتيجة نهائياً؟',
+          style: TextStyle(color: Colors.white70),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(ctx, true),
@@ -236,10 +267,19 @@ class _OwnerChallengeReportsScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E2230),
-        title: const Text('تفريغ الأرشيف كاملاً', style: TextStyle(color: Colors.white)),
-        content: const Text('تحذير: سيتم حذف كافة السجلات القديمة المؤرشفة نهائياً من قاعدة البيانات.', style: TextStyle(color: Colors.white70)),
+        title: const Text(
+          'تفريغ الأرشيف كاملاً',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'تحذير: سيتم حذف كافة السجلات القديمة المؤرشفة نهائياً من قاعدة البيانات.',
+          style: TextStyle(color: Colors.white70),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
@@ -276,14 +316,22 @@ class _OwnerChallengeReportsScreenState
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E2230),
-        title: const Text('إدارة وتقارير التحديات', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text(
+          'إدارة وتقارير التحديات',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
         centerTitle: true,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh, color: Color(0xFFFF9800)), onPressed: _loadData),
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Color(0xFFFF9800)),
+            onPressed: _loadData,
+          ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF9800)))
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFFFF9800)),
+            )
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -302,27 +350,62 @@ class _OwnerChallengeReportsScreenState
                       children: [
                         Row(
                           children: [
-                            Icon(isOpen ? Icons.lock_open : Icons.lock, color: isOpen ? Colors.greenAccent : Colors.redAccent),
+                            Icon(
+                              isOpen ? Icons.lock_open : Icons.lock,
+                              color: isOpen
+                                  ? Colors.greenAccent
+                                  : Colors.redAccent,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(sessionName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
                                   Text(
-                                    isOpen ? 'حالة الاختبار: متاح للمتدربين الآن' : 'حالة الاختبار: مقفل حالياً',
-                                    style: TextStyle(color: isOpen ? Colors.greenAccent : Colors.redAccent, fontSize: 12),
+                                    sessionName,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  Text(
+                                    isOpen
+                                        ? 'حالة الاختبار: متاح للمتدربين الآن'
+                                        : 'حالة الاختبار: مقفل حالياً',
+                                    style: TextStyle(
+                                      color: isOpen
+                                          ? Colors.greenAccent
+                                          : Colors.redAccent,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: isOpen ? Colors.red.withValues(alpha: 0.3) : Colors.green.withValues(alpha: 0.3),
-                                side: BorderSide(color: isOpen ? Colors.redAccent : Colors.greenAccent),
+                                backgroundColor: isOpen
+                                    ? Colors.red.withValues(alpha: 0.3)
+                                    : Colors.green.withValues(alpha: 0.3),
+                                side: BorderSide(
+                                  color: isOpen
+                                      ? Colors.redAccent
+                                      : Colors.greenAccent,
+                                ),
                               ),
-                              icon: Icon(isOpen ? Icons.lock : Icons.lock_open, size: 16, color: Colors.white),
-                              label: Text(isOpen ? 'إقفال' : 'فتح', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                              icon: Icon(
+                                isOpen ? Icons.lock : Icons.lock_open,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                isOpen ? 'إقفال' : 'فتح',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
+                              ),
                               onPressed: _toggleSessionLock,
                             ),
                           ],
@@ -333,10 +416,21 @@ class _OwnerChallengeReportsScreenState
                           child: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Color(0xFFFF9800)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
-                            icon: const Icon(Icons.playlist_add_check, color: Color(0xFFFF9800)),
-                            label: const Text('بدء اختبار جديد (أرشفة السابقة)', style: TextStyle(color: Color(0xFFFF9800), fontWeight: FontWeight.bold)),
+                            icon: const Icon(
+                              Icons.playlist_add_check,
+                              color: Color(0xFFFF9800),
+                            ),
+                            label: const Text(
+                              'بدء اختبار جديد (أرشفة السابقة)',
+                              style: TextStyle(
+                                color: Color(0xFFFF9800),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             onPressed: _startNewSessionDialog,
                           ),
                         ),
@@ -349,11 +443,17 @@ class _OwnerChallengeReportsScreenState
                   Row(
                     children: [
                       Expanded(
-                        child: _buildTabButton('الاختبار الأخير (${currentList.length})', 0),
+                        child: _buildTabButton(
+                          'الاختبار الأخير (${currentList.length})',
+                          0,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _buildTabButton('الأرشيف التاريخي ($totalArchived)', 1),
+                        child: _buildTabButton(
+                          'الأرشيف التاريخي ($totalArchived)',
+                          1,
+                        ),
                       ),
                     ],
                   ),
@@ -388,7 +488,11 @@ class _OwnerChallengeReportsScreenState
           const SizedBox(width: 6),
           const Text(
             'الترتيب:',
-            style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -397,8 +501,15 @@ class _OwnerChallengeReportsScreenState
                 value: _currentSort,
                 isExpanded: true,
                 dropdownColor: const Color(0xFF1E2230),
-                icon: const Icon(Icons.arrow_drop_down, color: Color(0xFFFF9800)),
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                icon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: Color(0xFFFF9800),
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
                 onChanged: (ChallengeSortType? newVal) {
                   if (newVal != null) {
                     setState(() => _currentSort = newVal);
@@ -407,23 +518,38 @@ class _OwnerChallengeReportsScreenState
                 items: const [
                   DropdownMenuItem(
                     value: ChallengeSortType.leaderboard,
-                    child: Text('🏆 الصدارة الشاملة', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      '🏆 الصدارة الشاملة',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ChallengeSortType.highestScore,
-                    child: Text('⭐ النقاط الأعلى', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      '⭐ النقاط الأعلى',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ChallengeSortType.fastestTime,
-                    child: Text('⚡ الأسرع (أقل وقت)', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      '⚡ الأسرع (أقل وقت)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ChallengeSortType.longestTime,
-                    child: Text('⏳ الأطول وقتاً', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      '⏳ الأطول وقتاً',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ChallengeSortType.highestAccuracy,
-                    child: Text('🎯 الأعلى دقة (%)', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      '🎯 الأعلى دقة (%)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -443,14 +569,19 @@ class _OwnerChallengeReportsScreenState
         padding: const EdgeInsets.symmetric(vertical: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFF9800).withValues(alpha: 0.2) : const Color(0xFF1E2230),
+          color: isSelected
+              ? const Color(0xFFFF9800).withValues(alpha: 0.2)
+              : const Color(0xFF1E2230),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isSelected ? const Color(0xFFFF9800) : Colors.white12),
+          border: Border.all(
+            color: isSelected ? const Color(0xFFFF9800) : Colors.white12,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (isSelected) const Icon(Icons.check, size: 14, color: Color(0xFFFF9800)),
+            if (isSelected)
+              const Icon(Icons.check, size: 14, color: Color(0xFFFF9800)),
             if (isSelected) const SizedBox(width: 4),
             Text(
               label,
@@ -471,7 +602,10 @@ class _OwnerChallengeReportsScreenState
       return const Padding(
         padding: EdgeInsets.only(top: 60),
         child: Center(
-          child: Text('لا توجد مشاركات مسجلة في الاختبار الأخير حتى الآن.', style: TextStyle(color: Colors.white54, fontSize: 13)),
+          child: Text(
+            'لا توجد مشاركات مسجلة في الاختبار الأخير حتى الآن.',
+            style: TextStyle(color: Colors.white54, fontSize: 13),
+          ),
         ),
       );
     }
@@ -483,12 +617,18 @@ class _OwnerChallengeReportsScreenState
     );
   }
 
-  Widget _buildArchivedGroupedView(Map<String, List<dynamic>> groups, int totalArchived) {
+  Widget _buildArchivedGroupedView(
+    Map<String, List<dynamic>> groups,
+    int totalArchived,
+  ) {
     if (groups.isEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 60),
         child: Center(
-          child: Text('الأرشيف فارغ، لم يتم أرشفة أي جولات سابقة.', style: TextStyle(color: Colors.white54, fontSize: 13)),
+          child: Text(
+            'الأرشيف فارغ، لم يتم أرشفة أي جولات سابقة.',
+            style: TextStyle(color: Colors.white54, fontSize: 13),
+          ),
         ),
       );
     }
@@ -504,17 +644,31 @@ class _OwnerChallengeReportsScreenState
                 const Expanded(
                   child: Text(
                     'الجولات المحفوظة',
-                    style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red.withValues(alpha: 0.2),
                     side: const BorderSide(color: Colors.redAccent),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                   ),
-                  icon: const Icon(Icons.delete_sweep, size: 16, color: Colors.redAccent),
-                  label: const Text('تفريغ الأرشيف', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  icon: const Icon(
+                    Icons.delete_sweep,
+                    size: 16,
+                    color: Colors.redAccent,
+                  ),
+                  label: const Text(
+                    'تفريغ الأرشيف',
+                    style: TextStyle(color: Colors.redAccent, fontSize: 12),
+                  ),
                   onPressed: _clearArchiveDialog,
                 ),
               ],
@@ -535,31 +689,61 @@ class _OwnerChallengeReportsScreenState
                 border: Border.all(color: Colors.white12),
               ),
               child: Theme(
-                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
                   initiallyExpanded: i == 0,
                   iconColor: const Color(0xFFFF9800),
                   collapsedIconColor: Colors.white54,
-                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-                  collapsedShape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                  collapsedShape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
                   title: Row(
                     children: [
-                      const Icon(Icons.folder_special, color: Color(0xFFFF9800), size: 20),
+                      const Icon(
+                        Icons.folder_special,
+                        color: Color(0xFFFF9800),
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           sessionTitle,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(8)),
-                        child: Text('${sessionRecords.length} مشارك', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white10,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${sessionRecords.length} مشارك',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  children: sessionRecords.asMap().entries.map((e) => _buildCard(e.value, e.key + 1)).toList(),
+                  children: sessionRecords
+                      .asMap()
+                      .entries
+                      .map((e) => _buildCard(e.value, e.key + 1))
+                      .toList(),
                 ),
               ),
             );
@@ -573,7 +757,8 @@ class _OwnerChallengeReportsScreenState
     final name = (r['traineeName'] ?? 'متدرب').toString();
     final score = r['score'] ?? 0;
     final accuracy = r['accuracy'] ?? 0;
-    final totalTime = (r['totalTimeSeconds'] as num?)?.toDouble() ?? 
+    final totalTime =
+        (r['totalTimeSeconds'] as num?)?.toDouble() ??
         ((r['avgTimePerQuestionSeconds'] as num?)?.toDouble() ?? 0.0);
     final dateStr = (r['createdAt'] ?? r['timestamp'] ?? '').toString();
 
@@ -613,7 +798,11 @@ class _OwnerChallengeReportsScreenState
               child: Center(
                 child: Text(
                   '#$rank',
-                  style: TextStyle(color: rankTextColor, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: rankTextColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -625,16 +814,39 @@ class _OwnerChallengeReportsScreenState
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 8,
                   runSpacing: 2,
                   children: [
-                    Text('النقاط: $score', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                    Text('•  الدقة: $accuracy%', style: const TextStyle(color: Colors.greenAccent, fontSize: 12)),
-                    Text('•  الوقت: ${totalTime.toStringAsFixed(1)}ث', style: const TextStyle(color: Colors.cyanAccent, fontSize: 12)),
+                    Text(
+                      'النقاط: $score',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '•  الدقة: $accuracy%',
+                      style: const TextStyle(
+                        color: Colors.greenAccent,
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      '•  الوقت: ${totalTime.toStringAsFixed(1)}ث',
+                      style: const TextStyle(
+                        color: Colors.cyanAccent,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
                 if (dateStr.isNotEmpty)
@@ -642,14 +854,21 @@ class _OwnerChallengeReportsScreenState
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       dateStr.length > 16 ? dateStr.substring(0, 16) : dateStr,
-                      style: const TextStyle(color: Colors.white38, fontSize: 10),
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 10,
+                      ),
                     ),
                   ),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+            icon: const Icon(
+              Icons.delete_outline,
+              color: Colors.redAccent,
+              size: 20,
+            ),
             onPressed: () => _deleteSingleRecord(r['id']),
           ),
         ],

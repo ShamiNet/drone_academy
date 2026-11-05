@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -19,14 +19,27 @@ class _AppStatusWrapperState extends State<AppStatusWrapper> {
   bool _isVersionSupported(String currentVersion, String minVersion) {
     if (minVersion.isEmpty) return true;
     try {
-      final cleanCurrent = currentVersion.toLowerCase().replaceAll('v', '').trim();
+      final cleanCurrent = currentVersion
+          .toLowerCase()
+          .replaceAll('v', '')
+          .trim();
       final cleanMin = minVersion.toLowerCase().replaceAll('v', '').trim();
 
-      List<int> current = cleanCurrent.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-      List<int> min = cleanMin.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+      List<int> current = cleanCurrent
+          .split('.')
+          .map((e) => int.tryParse(e) ?? 0)
+          .toList();
+      List<int> min = cleanMin
+          .split('.')
+          .map((e) => int.tryParse(e) ?? 0)
+          .toList();
 
-      while (current.length < 3) current.add(0);
-      while (min.length < 3) min.add(0);
+      while (current.length < 3) {
+        current.add(0);
+      }
+      while (min.length < 3) {
+        min.add(0);
+      }
 
       for (int i = 0; i < 3; i++) {
         if (current[i] < min[i]) return false;
@@ -51,7 +64,8 @@ class _AppStatusWrapperState extends State<AppStatusWrapper> {
         if (!isEnabled) {
           return const MaintenanceScreen(
             title: "التطبيق في الصيانة",
-            message: "نقوم حالياً بإجراء تحسينات على المنظومة، سنعود للعمل قريباً.",
+            message:
+                "نقوم حالياً بإجراء تحسينات على المنظومة، سنعود للعمل قريباً.",
           );
         }
 
@@ -86,11 +100,19 @@ class _AppStatusWrapperState extends State<AppStatusWrapper> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.system_update_rounded, size: 80, color: Color(0xFFFF9800)),
+              const Icon(
+                Icons.system_update_rounded,
+                size: 80,
+                color: Color(0xFFFF9800),
+              ),
               const SizedBox(height: 20),
               const Text(
                 "تحديث إجباري مطلوب",
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 10),
               const Text(
@@ -103,7 +125,10 @@ class _AppStatusWrapperState extends State<AppStatusWrapper> {
                 icon: const Icon(Icons.download_rounded),
                 label: const Text("تنزيل التحديث الآن"),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 12,
+                  ),
                   backgroundColor: const Color(0xFFFF9800),
                   foregroundColor: Colors.black,
                 ),
@@ -111,7 +136,10 @@ class _AppStatusWrapperState extends State<AppStatusWrapper> {
                   if (url.isNotEmpty) {
                     final uri = Uri.parse(url);
                     if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
                     }
                   }
                 },

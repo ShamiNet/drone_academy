@@ -1,17 +1,31 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'api_client_base.dart';
 
 mixin EquipmentInventoryApiMixin on ApiClientBase {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore => firestore;
 
   // ===========================================================================
   // 👑 مسار ملخص المالك الشامل (Owner System Summary)
   // ===========================================================================
 
+  Future<Map<String, dynamic>> fetchOwnerControlSummary() async {
+    final snapshots = await Future.wait([
+      for (final collection in ['academy_users', 'system_errors', 'quizzes'])
+        _firestore
+            .collection(collection)
+            .get(const GetOptions(source: Source.server)),
+    ]);
+    return {
+      'usersCount': snapshots[0].docs.length,
+      'errorsCount': snapshots[1].docs.length,
+      'quizzesCount': snapshots[2].docs.length,
+    };
+  }
+
   /// جلب ملخص النظام الشامل للإدارة العليا والمالك
   Future<Map<String, dynamic>> fetchOwnerSummary() async {
     try {
-      final usersSnap = await _firestore.collection('users').get();
+      final usersSnap = await _firestore.collection('academy_users').get();
       final equipSnap = await _firestore.collection('equipment').get();
       final invSnap = await _firestore.collection('inventory').get();
       final trainSnap = await _firestore.collection('trainings').get();
@@ -25,7 +39,9 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
           .where((d) => d.data()['role'] == 'trainer')
           .length;
       final adminsCount = usersSnap.docs
-          .where((d) => d.data()['role'] == 'admin' || d.data()['role'] == 'owner')
+          .where(
+            (d) => d.data()['role'] == 'admin' || d.data()['role'] == 'owner',
+          )
           .length;
 
       final totalEquipment = equipSnap.docs.length;
@@ -63,10 +79,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   // ===========================================================================
 
   Stream<List<dynamic>> streamEquipment() {
-    return _firestore
-        .collection('equipment')
-        .snapshots()
-        .map((snapshot) {
+    return _firestore.collection('equipment').snapshots().map((snapshot) {
       return snapshot.docs.map((doc) {
         final data = Map<String, dynamic>.from(doc.data());
         data['id'] = doc.id;
@@ -75,7 +88,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
     });
   }
 
-  Future<List<dynamic>> fetchEquipment() async {
+  Future<List<dynamic>> fetchEquipment({bool throwOnError = false}) async {
     try {
       final snapshot = await _firestore.collection('equipment').get();
       return snapshot.docs.map((doc) {
@@ -85,6 +98,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
       }).toList();
     } catch (e) {
       logApiError("FETCH_EQUIPMENT_FIRESTORE", e.toString());
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -92,7 +106,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   Future<List<dynamic>> getEquipment({bool forceRefresh = false}) {
     return fetchWithCache(
       cacheKey: 'CACHE_EQUIPMENT',
-      fetcher: fetchEquipment,
+      fetcher: () => fetchEquipment(throwOnError: true),
       forceRefresh: forceRefresh,
     );
   }
@@ -192,10 +206,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   // ===========================================================================
 
   Stream<List<dynamic>> streamInventory() {
-    return _firestore
-        .collection('inventory')
-        .snapshots()
-        .map((snapshot) {
+    return _firestore.collection('inventory').snapshots().map((snapshot) {
       return snapshot.docs.map((doc) {
         final data = Map<String, dynamic>.from(doc.data());
         data['id'] = doc.id;
@@ -204,7 +215,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
     });
   }
 
-  Future<List<dynamic>> fetchInventory() async {
+  Future<List<dynamic>> fetchInventory({bool throwOnError = false}) async {
     try {
       final snapshot = await _firestore.collection('inventory').get();
       return snapshot.docs.map((doc) {
@@ -214,6 +225,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
       }).toList();
     } catch (e) {
       logApiError("FETCH_INVENTORY_FIRESTORE", e.toString());
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -221,7 +233,7 @@ mixin EquipmentInventoryApiMixin on ApiClientBase {
   Future<List<dynamic>> getInventory({bool forceRefresh = false}) {
     return fetchWithCache(
       cacheKey: 'CACHE_INVENTORY_FUTURE',
-      fetcher: fetchInventory,
+      fetcher: () => fetchInventory(throwOnError: true),
       forceRefresh: forceRefresh,
     );
   }

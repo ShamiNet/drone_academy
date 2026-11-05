@@ -65,7 +65,9 @@ class _AdvancedPermissionsScreenState extends State<AdvancedPermissionsScreen> {
           context: currentContext,
           type: ToastificationType.success,
           title: Text('نجاح العملية'),
-          description: Text('تم تحديث صلاحيات ${result['updatedCount']} مستخدم.'),
+          description: Text(
+            'تم تحديث صلاحيات ${result['updatedCount']} مستخدم.',
+          ),
           autoCloseDuration: const Duration(seconds: 4),
         );
       });

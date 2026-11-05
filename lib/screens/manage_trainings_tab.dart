@@ -8,14 +8,15 @@ import 'package:drone_academy/services/api_service.dart';
 import 'package:flutter/material.dart';
 
 class ManageTrainingsTab extends StatefulWidget {
-  const ManageTrainingsTab({super.key});
+  const ManageTrainingsTab({super.key, this.apiService});
+  final ApiService? apiService;
 
   @override
   State<ManageTrainingsTab> createState() => _ManageTrainingsTabState();
 }
 
 class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
-  final ApiService _apiService = ApiService();
+  ApiService get _apiService => widget.apiService ?? ApiService();
 
   List<dynamic> _trainings = [];
   final Set<int> _expandedLevels = <int>{};
@@ -176,10 +177,6 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
             );
           });
 
-    if (newIndex > oldIndex) {
-      newIndex -= 1;
-    }
-
     final movedTraining = levelTrainings.removeAt(oldIndex);
     levelTrainings.insert(newIndex, movedTraining);
 
@@ -207,6 +204,7 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
       final refreshedTrainings = await _apiService.getTrainings(
         forceRefresh: true,
       );
+      if (!mounted) return;
 
       setState(() {
         _savingLevels.remove(level);
@@ -611,7 +609,7 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
                                         physics:
                                             const NeverScrollableScrollPhysics(),
                                         itemCount: trainingsInLevel.length,
-                                        onReorder: (oldIndex, newIndex) =>
+                                        onReorderItem: (oldIndex, newIndex) =>
                                             _reorderLevel(
                                               level,
                                               oldIndex,
