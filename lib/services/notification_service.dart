@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'browser_push.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -64,6 +65,22 @@ class NotificationService {
     ledColor: const Color(0xFFFF0000),
   );
 
+  static final Int64List _callVibrationPattern = Int64List.fromList([
+    0,
+    for (var i = 0; i < 25; i++) ...[800, 400],
+  ]);
+  static final AndroidNotificationChannel _callChannel =
+      AndroidNotificationChannel(
+        'academy_summon_v1',
+        'نداءات المشرف العام',
+        description: 'نداء حضور باهتزاز ممتد حتى 30 ثانية وفق إعدادات الهاتف',
+        importance: Importance.max,
+        playSound: true,
+        sound: const RawResourceAndroidNotificationSound('tactical_alarm'),
+        enableVibration: true,
+        vibrationPattern: _callVibrationPattern,
+      );
+
   static const AndroidNotificationChannel _defaultChannel =
       AndroidNotificationChannel(
         'high_importance_channel_v2',
@@ -78,9 +95,52 @@ class NotificationService {
   bool _signingOut = false;
   bool _navigationReady = false;
   Timer? _navigationTimer;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _webInbox;
+  String? _webInboxUid;
+
+  Future<void> _listenToWebInbox(String uid) async {
+    if (_webInboxUid == uid) return;
+    await _webInbox?.cancel();
+    if (_signingOut || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    _webInboxUid = uid;
+    var initialized = false;
+    _webInbox = FirebaseFirestore.instance
+        .collection('user_notifications')
+        .where('uid', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (snapshot) {
+            if (_signingOut || FirebaseAuth.instance.currentUser?.uid != uid) {
+              return;
+            }
+            if (!initialized) {
+              initialized = !snapshot.metadata.isFromCache;
+              return;
+            }
+            final context = navigatorKey.currentState?.overlay?.context;
+            if (context == null || !context.mounted) return;
+            for (final change in snapshot.docChanges) {
+              if (change.type != DocumentChangeType.added) continue;
+              final notification = change.doc.data();
+              if (notification == null) continue;
+              final title = notification['title'] ?? '';
+              final body = notification['body'] ?? '';
+              AppNotifications.showInfo(context, '$title: $body');
+            }
+          },
+          onError: (Object error) {
+            debugPrint('Web inbox listener unavailable: $error');
+          },
+        );
+  }
 
   void markNavigationReady() {
     _navigationReady = true;
+    if (kIsWeb && BrowserPush.consumeInboxLink()) {
+      _navigateByRoute('/notifications');
+    }
   }
 
   Future<void> syncCurrentSession() async {
@@ -89,7 +149,12 @@ class NotificationService {
           FirebaseAuth.instance.currentUser != null) {
         _signingOut = false;
       }
-      if (_signingOut || FirebaseAuth.instance.currentUser == null) return;
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (_signingOut || uid == null) return;
+      if (kIsWeb) {
+        await _listenToWebInbox(uid);
+        return;
+      }
       final token = await _fcm.getToken();
       if (token != null) await _syncTokenWithServer(token);
     } catch (error) {
@@ -101,6 +166,17 @@ class NotificationService {
     _signingOut = true;
     _navigationReady = false;
     _navigationTimer?.cancel();
+    if (kIsWeb) {
+      _webInboxUid = null;
+      await _webInbox?.cancel();
+      _webInbox = null;
+      try {
+        await BrowserPush.disable().timeout(const Duration(seconds: 5));
+      } catch (error) {
+        debugPrint('Browser push detachment unavailable: $error');
+      }
+      return;
+    }
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       final token = await _fcm.getToken();
@@ -139,6 +215,7 @@ class NotificationService {
         const {
           '/notifications',
           '/my_tasks',
+          '/chats',
           '/manage_tasks',
           '/terminology',
           '/daily-schedule',
@@ -175,6 +252,7 @@ class NotificationService {
       });
 
   Future<void> _initialize(BuildContext? context) async {
+    if (kIsWeb) return;
     await _fcm.requestPermission(
       alert: true,
       badge: true,
@@ -199,6 +277,7 @@ class NotificationService {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
+    await androidPlugin?.createNotificationChannel(_callChannel);
     await androidPlugin?.createNotificationChannel(_urgentChannel);
     await androidPlugin?.createNotificationChannel(_defaultChannel);
 
@@ -223,6 +302,12 @@ class NotificationService {
         final priority = message.data['priority'] ?? 'high';
         final route = message.data['actionRoute'] ?? '/notifications';
         final isUrgent = priority == 'urgent';
+        final isCall = message.data['type'] == 'academy_call';
+        final channel = isCall
+            ? _callChannel
+            : isUrgent
+            ? _urgentChannel
+            : _defaultChannel;
 
         await _localNotifications.show(
           id: notification.hashCode,
@@ -230,8 +315,8 @@ class NotificationService {
           body: notification.body,
           notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
-              isUrgent ? _urgentChannel.id : _defaultChannel.id,
-              isUrgent ? _urgentChannel.name : _defaultChannel.name,
+              channel.id,
+              channel.name,
               channelDescription: isUrgent
                   ? _urgentChannel.description
                   : _defaultChannel.description,
@@ -243,7 +328,11 @@ class NotificationService {
                   ? const RawResourceAndroidNotificationSound('tactical_alarm')
                   : null,
               enableVibration: true,
-              vibrationPattern: isUrgent ? _urgentVibrationPattern : null,
+              vibrationPattern: isCall
+                  ? _callVibrationPattern
+                  : isUrgent
+                  ? _urgentVibrationPattern
+                  : null,
               color: isUrgent ? Colors.red : const Color(0xFFFF9800),
             ),
           ),

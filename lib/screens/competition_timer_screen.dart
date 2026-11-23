@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'dart:async';
 import 'package:drone_academy/screens/leaderboard_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -103,68 +104,70 @@ class _CompetitionTimerScreenState extends State<CompetitionTimerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.competition['title']),
-        automaticallyImplyLeading: !_isRunning,
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Text(
-              _result,
-              style: const TextStyle(fontSize: 60.0, fontFamily: 'monospace'),
-            ),
-            const SizedBox(height: 40),
-            if (!_isRunning &&
-                !_stopwatch.isRunning &&
-                _stopwatch.elapsedMilliseconds == 0)
-              ElevatedButton(
-                onPressed: _startStopwatch,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 50,
-                    vertical: 20,
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.competition['title']),
+          automaticallyImplyLeading: !_isRunning,
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Text(
+                _result,
+                style: const TextStyle(fontSize: 60.0, fontFamily: 'monospace'),
+              ),
+              const SizedBox(height: 40),
+              if (!_isRunning &&
+                  !_stopwatch.isRunning &&
+                  _stopwatch.elapsedMilliseconds == 0)
+                ElevatedButton(
+                  onPressed: _startStopwatch,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 50,
+                      vertical: 20,
+                    ),
+                  ),
+                  child: const Text(
+                    'START',
+                    style: TextStyle(fontSize: 24, color: Colors.white),
                   ),
                 ),
-                child: const Text(
-                  'START',
-                  style: TextStyle(fontSize: 24, color: Colors.white),
-                ),
-              ),
-            if (_isRunning)
-              ElevatedButton(
-                onPressed: _stopStopwatch,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 50,
-                    vertical: 20,
+              if (_isRunning)
+                ElevatedButton(
+                  onPressed: _stopStopwatch,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 50,
+                      vertical: 20,
+                    ),
+                  ),
+                  child: const Text(
+                    'STOP',
+                    style: TextStyle(fontSize: 24, color: Colors.white),
                   ),
                 ),
-                child: const Text(
-                  'STOP',
-                  style: TextStyle(fontSize: 24, color: Colors.white),
-                ),
-              ),
-            if (!_isRunning && _stopwatch.elapsedMilliseconds > 0)
-              ElevatedButton(
-                onPressed: _saveResult,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 50,
-                    vertical: 20,
+              if (!_isRunning && _stopwatch.elapsedMilliseconds > 0)
+                ElevatedButton(
+                  onPressed: _saveResult,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 50,
+                      vertical: 20,
+                    ),
+                  ),
+                  child: const Text(
+                    'SAVE RESULT',
+                    style: TextStyle(fontSize: 24, color: Colors.white),
                   ),
                 ),
-                child: const Text(
-                  'SAVE RESULT',
-                  style: TextStyle(fontSize: 24, color: Colors.white),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:drone_academy/screens/quizzes/add_quiz_screen.dart';
 import 'package:drone_academy/screens/quizzes/quiz_leaderboard_screen.dart';
 import 'package:flutter/material.dart';
@@ -144,6 +145,9 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
                                 height: 120,
                                 width: double.infinity,
                                 fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Center(
+                                  child: Icon(Icons.broken_image_outlined),
+                                ),
                               ),
                             ),
                           ),
@@ -161,60 +165,64 @@ class _AdminQuizzesScreenState extends State<AdminQuizzesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        elevation: 0,
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: bgDark,
-        title: const Text(
-          'منظومة الاختبارات',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: Icon(Icons.leaderboard_outlined, color: accentColor),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const QuizLeaderboardScreen()),
-            ),
+        appBar: AppBar(
+          elevation: 0,
+          backgroundColor: bgDark,
+          title: const Text(
+            'منظومة الاختبارات',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
-        ],
-      ),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: accentColor))
-          : _quizzes.isEmpty
-          ? const Center(
-              child: Text(
-                'لا توجد مهمات نشطة حالياً',
-                style: TextStyle(color: Colors.white24),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _loadQuizzes,
-              color: accentColor,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(20),
-                itemCount: _quizzes.length,
-                itemBuilder: (context, index) =>
-                    _buildQuizTile(_quizzes[index]),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              icon: Icon(Icons.leaderboard_outlined, color: accentColor),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const QuizLeaderboardScreen(),
+                ),
               ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddQuizScreen()),
-          );
-          if (result == true) _loadQuizzes();
-        },
-        backgroundColor: accentColor,
-        icon: const Icon(Icons.add_task, color: Color(0xFF0F172A)),
-        label: const Text(
-          'إنشاء مهمة جديدة',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontWeight: FontWeight.bold,
+          ],
+        ),
+        body: _isLoading
+            ? Center(child: CircularProgressIndicator(color: accentColor))
+            : _quizzes.isEmpty
+            ? const Center(
+                child: Text(
+                  'لا توجد مهمات نشطة حالياً',
+                  style: TextStyle(color: Colors.white24),
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _loadQuizzes,
+                color: accentColor,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(20),
+                  itemCount: _quizzes.length,
+                  itemBuilder: (context, index) =>
+                      _buildQuizTile(_quizzes[index]),
+                ),
+              ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AddQuizScreen()),
+            );
+            if (result == true) _loadQuizzes();
+          },
+          backgroundColor: accentColor,
+          icon: const Icon(Icons.add_task, color: Color(0xFF0F172A)),
+          label: const Text(
+            'إنشاء مهمة جديدة',
+            style: TextStyle(
+              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),

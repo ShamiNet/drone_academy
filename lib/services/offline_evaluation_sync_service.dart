@@ -1,12 +1,11 @@
 // lib/services/offline_evaluation_sync_service.dart
 
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'offline_request_store.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:drone_academy/models/offline_request.dart';
-import 'package:drone_academy/services/isar_service.dart';
 import 'package:flutter/material.dart';
-import 'package:isar/isar.dart';
 
 class OfflineEvaluationSyncService {
   static final OfflineEvaluationSyncService _instance =
@@ -135,8 +134,10 @@ class OfflineEvaluationSyncService {
     _isSyncing = true;
 
     try {
-      final isar = IsarService().isar;
-      final pendingRequests = await isar.offlineRequests.where().findAll();
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final store = OfflineRequestStore();
+      final pendingRequests = await store.pending();
 
       if (pendingRequests.isEmpty) {
         return;
@@ -146,7 +147,8 @@ class OfflineEvaluationSyncService {
         '🔄 [مزامنة Firestore] يوجد ${pendingRequests.length} طلب محلي، جاري التزامن...',
       );
 
-      for (var request in pendingRequests) {
+      for (final request in pendingRequests) {
+        if (FirebaseAuth.instance.currentUser?.uid != uid) break;
         try {
           final payload = jsonDecode(request.jsonData);
           if (payload is Map<String, dynamic>) {
@@ -155,9 +157,7 @@ class OfflineEvaluationSyncService {
             await _applyFirestoreSync(request.endpoint, {'payload': payload});
           }
 
-          await isar.writeTxn(() async {
-            await isar.offlineRequests.delete(request.id);
-          });
+          await store.remove(request.id);
           debugPrint(
             '✅ [مزامنة Firestore] تم رفع الطلب بنجاح: ${request.endpoint}',
           );

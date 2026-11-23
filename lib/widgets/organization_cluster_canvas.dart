@@ -1,3 +1,4 @@
+import 'context_actions.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -63,6 +64,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
   final _history = <(bool, bool, Map<String, Offset>)>[];
   String? _focus, _selected, _dragging;
   bool _radial = true;
+  bool _light = false;
   bool _horizontal = false,
       _mini = true,
       _moveBranch = true,
@@ -86,6 +88,21 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
     _radial = widget.initialRadial;
     _selected = widget.highlightedId;
     _loadLayout();
+    _loadAppearance();
+  }
+
+  Future<void> _loadAppearance() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() => _light = prefs.getBool('organization_light') ?? false);
+    }
+  }
+
+  Future<void> _toggleAppearance() async {
+    final value = !_light;
+    setState(() => _light = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('organization_light', value);
   }
 
   @override
@@ -420,8 +437,10 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
         duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1D3046), Color(0xFF122033)],
+          gradient: LinearGradient(
+            colors: _light
+                ? const [Color(0xFFFFFFFF), Color(0xFFE8F1FA)]
+                : const [Color(0xFF1D3046), Color(0xFF122033)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
@@ -512,8 +531,8 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                     entry.label,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: _light ? const Color(0xFF12263D) : Colors.white,
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                       height: 1.35,
@@ -533,9 +552,11 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                           : '$count مباشر • ${(_tree.subtreeSizes[entry.id] ?? 1) - 1} تابع',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: Color(0xFFB5C6DB),
+                        color: _light
+                            ? const Color(0xFF435B74)
+                            : const Color(0xFFB5C6DB),
                       ),
                     ),
                   ),
@@ -580,6 +601,24 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
           onDoubleTap: () => _focusNode(entry.id),
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
+            onSecondaryTapUp: _busy
+                ? null
+                : (details) =>
+                      showContextActions(context, details.globalPosition, [
+                        (
+                          label: 'فتح العنصر',
+                          icon: Icons.open_in_new,
+                          run: () {
+                            setState(() => _selected = entry.id);
+                            widget.onNodeTap(entry);
+                          },
+                        ),
+                        (
+                          label: 'تركيز الخريطة هنا',
+                          icon: Icons.center_focus_strong,
+                          run: () => _focusNode(entry.id),
+                        ),
+                      ]),
             onTap: _busy
                 ? null
                 : () {
@@ -658,355 +697,406 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
     final path = _selected == null
         ? <String>{}
         : {_selected!, ..._tree.ancestors(_selected!)};
-    return LayoutBuilder(
-      builder: (_, outer) => Column(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: outer.maxHeight * .48),
-            child: SingleChildScrollView(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF142237),
-                  border: Border(bottom: BorderSide(color: Color(0xFF263D57))),
-                ),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ClusterInteraction>(
-                        showSelectedIcon: false,
-                        style: const ButtonStyle(
-                          textStyle: WidgetStatePropertyAll(
-                            TextStyle(fontSize: 11),
+    final brightness = _light ? Brightness.light : Brightness.dark;
+    return Theme(
+      data: ThemeData(
+        brightness: brightness,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF187F79),
+          brightness: brightness,
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (_, outer) => Column(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: outer.maxHeight * .48),
+              child: SingleChildScrollView(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  decoration: BoxDecoration(
+                    color: _light
+                        ? const Color(0xFFF3F7FC)
+                        : const Color(0xFF142237),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: _light
+                            ? const Color(0xFFD2DDEA)
+                            : const Color(0xFF263D57),
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<ClusterInteraction>(
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            textStyle: WidgetStatePropertyAll(
+                              TextStyle(fontSize: 11),
+                            ),
+                            padding: WidgetStatePropertyAll(
+                              EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                            ),
                           ),
-                          padding: WidgetStatePropertyAll(
-                            EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                          ),
+                          segments: const [
+                            ButtonSegment(
+                              value: ClusterInteraction.browse,
+                              label: Text('استعراض'),
+                              icon: Icon(Icons.pan_tool_alt_outlined),
+                            ),
+                            ButtonSegment(
+                              value: ClusterInteraction.arrange,
+                              label: Text('تنسيق'),
+                              icon: Icon(Icons.open_with),
+                            ),
+                            ButtonSegment(
+                              value: ClusterInteraction.reparent,
+                              label: Text('ربط'),
+                              icon: Icon(Icons.account_tree_outlined),
+                            ),
+                          ],
+                          selected: {_mode},
+                          onSelectionChanged: _busy || _dragging != null
+                              ? null
+                              : (v) => setState(() => _mode = v.first),
                         ),
-                        segments: const [
-                          ButtonSegment(
-                            value: ClusterInteraction.browse,
-                            label: Text('استعراض'),
-                            icon: Icon(Icons.pan_tool_alt_outlined),
-                          ),
-                          ButtonSegment(
-                            value: ClusterInteraction.arrange,
-                            label: Text('تنسيق'),
-                            icon: Icon(Icons.open_with),
-                          ),
-                          ButtonSegment(
-                            value: ClusterInteraction.reparent,
-                            label: Text('ربط'),
-                            icon: Icon(Icons.account_tree_outlined),
-                          ),
-                        ],
-                        selected: {_mode},
-                        onSelectionChanged: _busy || _dragging != null
-                            ? null
-                            : (v) => setState(() => _mode = v.first),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      switch (_mode) {
-                        ClusterInteraction.browse =>
-                          'اسحب المساحة للتنقل • كبّر بإصبعين • انقر مرتين للتركيز',
-                        ClusterInteraction.arrange =>
-                          'اضغط مطولًا واسحب البطاقة • التنسيق بصري على هذا الجهاز',
-                        ClusterInteraction.reparent =>
-                          'أفلت الفرع فوق المسؤول الجديد • الحفظ بعد المعاينة والتأكيد',
-                      },
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFFBDCEE2),
+                      const SizedBox(height: 6),
+                      Text(
+                        switch (_mode) {
+                          ClusterInteraction.browse =>
+                            'اسحب المساحة للتنقل • كبّر بإصبعين • انقر مرتين للتركيز',
+                          ClusterInteraction.arrange =>
+                            'اضغط مطولًا واسحب البطاقة • التنسيق بصري على هذا الجهاز',
+                          ClusterInteraction.reparent =>
+                            'أفلت الفرع فوق المسؤول الجديد • الحفظ بعد المعاينة والتأكيد',
+                        },
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: _light
+                              ? const Color(0xFF435B74)
+                              : const Color(0xFFBDCEE2),
+                        ),
                       ),
-                    ),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'بحث وتركيز',
-                            onPressed: openSearch,
-                            icon: const Icon(Icons.search),
-                          ),
-                          IconButton(
-                            tooltip: 'تكبير',
-                            onPressed: () => _zoom(1.3),
-                            icon: const Icon(Icons.add_circle_outline),
-                          ),
-                          IconButton(
-                            tooltip: 'تصغير',
-                            onPressed: () => _zoom(1 / 1.3),
-                            icon: const Icon(Icons.remove_circle_outline),
-                          ),
-                          IconButton(
-                            tooltip: 'قراءة الأسماء',
-                            onPressed: _readableView,
-                            icon: const Icon(Icons.text_increase),
-                          ),
-                          IconButton(
-                            tooltip: 'احتواء الخريطة',
-                            onPressed: fit,
-                            icon: const Icon(Icons.center_focus_strong),
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: 'شكل توزيع الخريطة',
-                            enabled: _dragging == null && !_busy,
-                            initialValue: _radial
-                                ? 'radial'
-                                : (_horizontal ? 'horizontal' : 'vertical'),
-                            onSelected: (value) {
-                              _remember();
-                              setState(() {
-                                _radial = value == 'radial';
-                                _horizontal = value == 'horizontal';
-                                _offsets = {};
-                                _dirty = true;
-                              });
-                              _fitNextFrame();
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'radial',
-                                child: Text('عنقودي دائري'),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: _light
+                                  ? 'المظهر الداكن'
+                                  : 'المظهر الفاتح',
+                              onPressed: _toggleAppearance,
+                              icon: Icon(
+                                _light
+                                    ? Icons.dark_mode_outlined
+                                    : Icons.light_mode_outlined,
                               ),
-                              PopupMenuItem(
-                                value: 'vertical',
-                                child: Text('هرمي عمودي'),
+                            ),
+                            IconButton(
+                              tooltip: 'بحث وتركيز',
+                              onPressed: openSearch,
+                              icon: const Icon(Icons.search),
+                            ),
+                            IconButton(
+                              tooltip: 'تكبير',
+                              onPressed: () => _zoom(1.3),
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
+                            IconButton(
+                              tooltip: 'تصغير',
+                              onPressed: () => _zoom(1 / 1.3),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                            IconButton(
+                              tooltip: 'قراءة الأسماء',
+                              onPressed: _readableView,
+                              icon: const Icon(Icons.text_increase),
+                            ),
+                            IconButton(
+                              tooltip: 'احتواء الخريطة',
+                              onPressed: fit,
+                              icon: const Icon(Icons.center_focus_strong),
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: 'شكل توزيع الخريطة',
+                              enabled: _dragging == null && !_busy,
+                              initialValue: _radial
+                                  ? 'radial'
+                                  : (_horizontal ? 'horizontal' : 'vertical'),
+                              onSelected: (value) {
+                                _remember();
+                                setState(() {
+                                  _radial = value == 'radial';
+                                  _horizontal = value == 'horizontal';
+                                  _offsets = {};
+                                  _dirty = true;
+                                });
+                                _fitNextFrame();
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'radial',
+                                  child: Text('عنقودي دائري'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'vertical',
+                                  child: Text('هرمي عمودي'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'horizontal',
+                                  child: Text('هرمي أفقي'),
+                                ),
+                              ],
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _radial
+                                          ? Icons.hub_outlined
+                                          : Icons.account_tree_outlined,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _radial
+                                          ? 'عنقودي دائري'
+                                          : (_horizontal
+                                                ? 'هرمي أفقي'
+                                                : 'هرمي عمودي'),
+                                    ),
+                                    const Icon(Icons.arrow_drop_down),
+                                  ],
+                                ),
                               ),
-                              PopupMenuItem(
-                                value: 'horizontal',
-                                child: Text('هرمي أفقي'),
+                            ),
+                            IconButton(
+                              tooltip: 'إظهار الخريطة المصغرة',
+                              onPressed: () => setState(() => _mini = !_mini),
+                              icon: Icon(
+                                _mini ? Icons.map : Icons.map_outlined,
+                              ),
+                            ),
+                            if (_mode == ClusterInteraction.arrange) ...[
+                              IconButton(
+                                tooltip: 'تراجع عن التنسيق',
+                                onPressed:
+                                    _history.isEmpty ||
+                                        _dragging != null ||
+                                        _busy
+                                    ? null
+                                    : () {
+                                        _revision++;
+                                        final previous = _history.removeLast();
+                                        setState(() {
+                                          _horizontal = previous.$1;
+                                          _radial = previous.$2;
+                                          _offsets = previous.$3;
+                                          _dirty = true;
+                                        });
+                                      },
+                                icon: const Icon(Icons.undo),
+                              ),
+                              IconButton(
+                                tooltip: 'إعادة الترتيب التلقائي',
+                                onPressed: _dragging != null || _busy
+                                    ? null
+                                    : () {
+                                        _remember();
+                                        setState(() {
+                                          _offsets = {};
+                                          _dirty = true;
+                                        });
+                                        _fitNextFrame();
+                                      },
+                                icon: const Icon(Icons.auto_awesome_motion),
+                              ),
+                              IconButton(
+                                tooltip: 'حفظ التنسيق على الجهاز',
+                                onPressed: widget.layoutKey == null || _saving
+                                    ? null
+                                    : _saveLayout,
+                                icon: Icon(
+                                  _dirty ? Icons.save_outlined : Icons.save,
+                                ),
+                              ),
+                              FilterChip(
+                                label: const Text('تحريك الفرع كاملًا'),
+                                selected: _moveBranch,
+                                onSelected: (v) =>
+                                    setState(() => _moveBranch = v),
                               ),
                             ],
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
+                            if (_focus != null)
+                              TextButton(
+                                onPressed: () {
+                                  setState(() => _focus = null);
+                                  _fitNextFrame();
+                                },
+                                child: const Text('الخريطة كاملة'),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                            if (_selected != null &&
+                                _tree.entries.containsKey(_selected))
+                              TextButton(
+                                onPressed: () {
+                                  setState(() => _focus = _selected);
+                                  _fitNextFrame();
+                                },
+                                child: const Text('عرض الفرع فقط'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: _light
+                            ? const Color(0xFFE8EEF5)
+                            : const Color(0xFF111318),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: InteractiveViewer(
+                        key: widget.viewportKey,
+                        transformationController: widget.controller,
+                        constrained: false,
+                        onInteractionStart: (_) => _camera.stop(),
+                        panEnabled: _dragging == null,
+                        scaleEnabled: _dragging == null,
+                        minScale: .005,
+                        maxScale: 4,
+                        boundaryMargin: const EdgeInsets.all(1500),
+                        child: RepaintBoundary(
+                          key: widget.captureKey,
+                          child: SizedBox(
+                            key: widget.contentKey,
+                            width: _layout.size.width,
+                            height: _layout.size.height,
+                            child: CustomPaint(
+                              painter: _ClusterLinks(
+                                tree: _tree,
+                                layout: _layout,
+                                horizontal: _horizontal,
+                                radial: _radial,
+                                path: path,
+                                light: _light,
+                              ),
+                              child: Stack(
                                 children: [
-                                  Icon(
-                                    _radial
-                                        ? Icons.hub_outlined
-                                        : Icons.account_tree_outlined,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _radial
-                                        ? 'عنقودي دائري'
-                                        : (_horizontal
-                                              ? 'هرمي أفقي'
-                                              : 'هرمي عمودي'),
-                                  ),
-                                  const Icon(Icons.arrow_drop_down),
+                                  for (final item in _layout.positions.entries)
+                                    Positioned(
+                                      key: Key('cluster-node-${item.key}'),
+                                      left: item.value.dx,
+                                      top: item.value.dy,
+                                      width: _layout.cardSize.width,
+                                      height: _layout.cardSize.height,
+                                      child: RepaintBoundary(
+                                        child: _node(_tree.entries[item.key]!),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'إظهار الخريطة المصغرة',
-                            onPressed: () => setState(() => _mini = !_mini),
-                            icon: Icon(_mini ? Icons.map : Icons.map_outlined),
-                          ),
-                          if (_mode == ClusterInteraction.arrange) ...[
-                            IconButton(
-                              tooltip: 'تراجع عن التنسيق',
-                              onPressed:
-                                  _history.isEmpty || _dragging != null || _busy
-                                  ? null
-                                  : () {
-                                      _revision++;
-                                      final previous = _history.removeLast();
-                                      setState(() {
-                                        _horizontal = previous.$1;
-                                        _radial = previous.$2;
-                                        _offsets = previous.$3;
-                                        _dirty = true;
-                                      });
-                                    },
-                              icon: const Icon(Icons.undo),
-                            ),
-                            IconButton(
-                              tooltip: 'إعادة الترتيب التلقائي',
-                              onPressed: _dragging != null || _busy
-                                  ? null
-                                  : () {
-                                      _remember();
-                                      setState(() {
-                                        _offsets = {};
-                                        _dirty = true;
-                                      });
-                                      _fitNextFrame();
-                                    },
-                              icon: const Icon(Icons.auto_awesome_motion),
-                            ),
-                            IconButton(
-                              tooltip: 'حفظ التنسيق على الجهاز',
-                              onPressed: widget.layoutKey == null || _saving
-                                  ? null
-                                  : _saveLayout,
-                              icon: Icon(
-                                _dirty ? Icons.save_outlined : Icons.save,
-                              ),
-                            ),
-                            FilterChip(
-                              label: const Text('تحريك الفرع كاملًا'),
-                              selected: _moveBranch,
-                              onSelected: (v) =>
-                                  setState(() => _moveBranch = v),
-                            ),
-                          ],
-                          if (_focus != null)
-                            TextButton(
-                              onPressed: () {
-                                setState(() => _focus = null);
-                                _fitNextFrame();
-                              },
-                              child: const Text('الخريطة كاملة'),
-                            ),
-                          if (_selected != null &&
-                              _tree.entries.containsKey(_selected))
-                            TextButton(
-                              onPressed: () {
-                                setState(() => _focus = _selected);
-                                _fitNextFrame();
-                              },
-                              child: const Text('عرض الفرع فقط'),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
+                    if (_mini)
+                      PositionedDirectional(
+                        end: 10,
+                        top: 10,
+                        child: ValueListenableBuilder<Matrix4>(
+                          valueListenable: widget.controller,
+                          builder: (context, matrix, _) => _ClusterMiniMap(
+                            layout: _layout,
+                            viewport: Size(
+                              constraints.maxWidth,
+                              constraints.maxHeight,
+                            ),
+                            controller: widget.controller,
+                            onCenter: _center,
+                            light: _light,
+                          ),
+                        ),
+                      ),
+                    PositionedDirectional(
+                      start: 12,
+                      bottom: 10,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _light
+                                ? const Color(0xFFF8FAFC)
+                                : const Color(0xE6122033),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            child: Text(
+                              '${_layout.positions.length} / ${_tree.entries.length} بطاقة${_dirty ? ' • تنسيق غير محفوظ' : ''}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: _light
+                                    ? const Color(0xFF435B74)
+                                    : const Color(0xFFB9CDE2),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_mode == ClusterInteraction.reparent &&
+                        _dragging != null)
+                      Positioned(
+                        left: 48,
+                        right: 48,
+                        bottom: 18,
+                        child: DragTarget<OrganizationDrag>(
+                          onWillAcceptWithDetails: (d) => _canDrop(d.data, ''),
+                          onAcceptWithDetails: (d) => _drop(d.data, ''),
+                          builder: (context, accepted, rejected) => Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: accepted.isNotEmpty
+                                  ? const Color(0xFF256755)
+                                  : const Color(0xF022354C),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFF68D7C1),
+                              ),
+                            ),
+                            child: const Text(
+                              'أفلت هنا لنقل الفرع إلى المستوى الرئيسي',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => Stack(
-                children: [
-                  Positioned.fill(
-                    child: InteractiveViewer(
-                      key: widget.viewportKey,
-                      transformationController: widget.controller,
-                      constrained: false,
-                      onInteractionStart: (_) => _camera.stop(),
-                      panEnabled: _dragging == null,
-                      scaleEnabled: _dragging == null,
-                      minScale: .005,
-                      maxScale: 4,
-                      boundaryMargin: const EdgeInsets.all(1500),
-                      child: RepaintBoundary(
-                        key: widget.captureKey,
-                        child: SizedBox(
-                          key: widget.contentKey,
-                          width: _layout.size.width,
-                          height: _layout.size.height,
-                          child: CustomPaint(
-                            painter: _ClusterLinks(
-                              tree: _tree,
-                              layout: _layout,
-                              horizontal: _horizontal,
-                              radial: _radial,
-                              path: path,
-                            ),
-                            child: Stack(
-                              children: [
-                                for (final item in _layout.positions.entries)
-                                  Positioned(
-                                    key: Key('cluster-node-${item.key}'),
-                                    left: item.value.dx,
-                                    top: item.value.dy,
-                                    width: _layout.cardSize.width,
-                                    height: _layout.cardSize.height,
-                                    child: RepaintBoundary(
-                                      child: _node(_tree.entries[item.key]!),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_mini)
-                    PositionedDirectional(
-                      end: 10,
-                      top: 10,
-                      child: ValueListenableBuilder<Matrix4>(
-                        valueListenable: widget.controller,
-                        builder: (context, matrix, _) => _ClusterMiniMap(
-                          layout: _layout,
-                          viewport: Size(
-                            constraints.maxWidth,
-                            constraints.maxHeight,
-                          ),
-                          controller: widget.controller,
-                          onCenter: _center,
-                        ),
-                      ),
-                    ),
-                  PositionedDirectional(
-                    start: 12,
-                    bottom: 10,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: const Color(0xE6122033),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          child: Text(
-                            '${_layout.positions.length} / ${_tree.entries.length} بطاقة${_dirty ? ' • تنسيق غير محفوظ' : ''}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFFB9CDE2),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_mode == ClusterInteraction.reparent && _dragging != null)
-                    Positioned(
-                      left: 48,
-                      right: 48,
-                      bottom: 18,
-                      child: DragTarget<OrganizationDrag>(
-                        onWillAcceptWithDetails: (d) => _canDrop(d.data, ''),
-                        onAcceptWithDetails: (d) => _drop(d.data, ''),
-                        builder: (context, accepted, rejected) => Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: accepted.isNotEmpty
-                                ? const Color(0xFF256755)
-                                : const Color(0xF022354C),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFF68D7C1)),
-                          ),
-                          child: const Text(
-                            'أفلت هنا لنقل الفرع إلى المستوى الرئيسي',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1019,19 +1109,22 @@ class _ClusterLinks extends CustomPainter {
     required this.horizontal,
     required this.radial,
     required this.path,
+    required this.light,
   });
   final OrganizationTree tree;
   final OrganizationCanvasLayout layout;
   final bool horizontal, radial;
   final Set<String> path;
+  final bool light;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFF0D1725),
+      Paint()
+        ..color = light ? const Color(0xFFF6F9FD) : const Color(0xFF0D1725),
     );
     final grid = Paint()
-      ..color = const Color(0xFF16283B)
+      ..color = light ? const Color(0xFFDDE7F2) : const Color(0xFF16283B)
       ..strokeWidth = .7;
     for (double x = 0; x < size.width; x += 48) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
@@ -1101,11 +1194,13 @@ class _ClusterMiniMap extends StatelessWidget {
     required this.viewport,
     required this.controller,
     required this.onCenter,
+    required this.light,
   });
   final OrganizationCanvasLayout layout;
   final Size viewport;
   final TransformationController controller;
   final void Function(Offset) onCenter;
+  final bool light;
   @override
   Widget build(BuildContext context) => Tooltip(
     message: 'انقر للتنقل داخل الخريطة',
@@ -1135,7 +1230,7 @@ class _ClusterMiniMap extends StatelessWidget {
         width: 140,
         height: 95,
         decoration: BoxDecoration(
-          color: const Color(0xED13243A),
+          color: light ? const Color(0xFFF8FAFC) : const Color(0xED13243A),
           border: Border.all(color: const Color(0xFF3A5C7E)),
           borderRadius: BorderRadius.circular(12),
         ),

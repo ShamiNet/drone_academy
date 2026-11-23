@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import '../widgets/ai_rich_response.dart';
 import '../utils/ai_markdown_text.dart';
 import 'package:drone_academy/models/ai_query_history.dart';
@@ -395,145 +396,152 @@ ___________
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'سجل استعلامات الذكاء الاصطناعي',
-          style: TextStyle(color: Colors.white),
-        ),
-        actions: [
-          if (_allHistory.isNotEmpty)
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          foregroundColor: Colors.white,
+          title: const Text(
+            'سجل استعلامات الذكاء الاصطناعي',
+            style: TextStyle(color: Colors.white),
+          ),
+          actions: [
+            if (_allHistory.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.delete_sweep),
+                tooltip: 'مسح جميع السجلات',
+                onPressed: _clearAllHistory,
+              ),
             IconButton(
-              icon: const Icon(Icons.delete_sweep),
-              tooltip: 'مسح جميع السجلات',
-              onPressed: _clearAllHistory,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'تحديث',
+              onPressed: _loadHistory,
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'تحديث',
-            onPressed: _loadHistory,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // شريط البحث
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: _cardColor,
-            child: TextField(
-              controller: _searchController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'بحث في السجل...',
-                hintStyle: const TextStyle(color: Colors.white54),
-                prefixIcon: const Icon(Icons.search, color: Colors.white70),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.white70),
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Colors.white24),
-                ),
-                filled: true,
-                fillColor: _bgColor,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Colors.white24),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: _accentColor),
-                ),
-              ),
-              onChanged: _onSearchChanged,
-            ),
-          ),
-
-          // إحصائيات السجل
-          if (_stats != null && _stats!['total'] > 0)
+          ],
+        ),
+        body: Column(
+          children: [
+            // شريط البحث
             Container(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _accentColor.withValues(alpha: 0.35)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildStatItem(
-                    icon: Icons.history,
-                    label: 'إجمالي الاستعلامات',
-                    value: '${_stats!['total']}',
+              padding: const EdgeInsets.all(16),
+              color: _cardColor,
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'بحث في السجل...',
+                  hintStyle: const TextStyle(color: Colors.white54),
+                  prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, color: Colors.white70),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        )
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.white24),
                   ),
-                  Container(width: 1, height: 30, color: Colors.white24),
-                  _buildStatItem(
-                    icon: Icons.offline_bolt,
-                    label: 'متاح بدون إنترنت',
-                    value: '✓',
-                    color: Colors.green,
+                  filled: true,
+                  fillColor: _bgColor,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.white24),
                   ),
-                ],
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _accentColor),
+                  ),
+                ),
+                onChanged: _onSearchChanged,
               ),
             ),
 
-          // قائمة السجلات
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredHistory.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _searchController.text.isEmpty
-                              ? Icons.history_edu
-                              : Icons.search_off,
-                          size: 80,
-                          color: Colors.grey[600],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _searchController.text.isEmpty
-                              ? 'لا توجد استعلامات محفوظة بعد'
-                              : 'لا توجد نتائج للبحث',
-                          style: TextStyle(fontSize: 16, color: Colors.white70),
-                        ),
-                        const SizedBox(height: 8),
-                        if (_searchController.text.isEmpty)
+            // إحصائيات السجل
+            if (_stats != null && _stats!['total'] > 0)
+              Container(
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: _accentColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildStatItem(
+                      icon: Icons.history,
+                      label: 'إجمالي الاستعلامات',
+                      value: '${_stats!['total']}',
+                    ),
+                    Container(width: 1, height: 30, color: Colors.white24),
+                    _buildStatItem(
+                      icon: Icons.offline_bolt,
+                      label: 'متاح بدون إنترنت',
+                      value: '✓',
+                      color: Colors.green,
+                    ),
+                  ],
+                ),
+              ),
+
+            // قائمة السجلات
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filteredHistory.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _searchController.text.isEmpty
+                                ? Icons.history_edu
+                                : Icons.search_off,
+                            size: 80,
+                            color: Colors.grey[600],
+                          ),
+                          const SizedBox(height: 16),
                           Text(
-                            'قم بإجراء استعلام من صفحة الذكاء الاصطناعي',
+                            _searchController.text.isEmpty
+                                ? 'لا توجد استعلامات محفوظة بعد'
+                                : 'لا توجد نتائج للبحث',
                             style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.white54,
+                              fontSize: 16,
+                              color: Colors.white70,
                             ),
                           ),
-                      ],
+                          const SizedBox(height: 8),
+                          if (_searchController.text.isEmpty)
+                            Text(
+                              'قم بإجراء استعلام من صفحة الذكاء الاصطناعي',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.white54,
+                              ),
+                            ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _filteredHistory.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final query = _filteredHistory[index];
+                        return _buildQueryCard(query);
+                      },
                     ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _filteredHistory.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final query = _filteredHistory[index];
-                      return _buildQueryCard(query);
-                    },
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

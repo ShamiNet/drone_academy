@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import '../models/app_backup.dart';
 import '../services/backup_file_service.dart';
@@ -289,214 +290,217 @@ class _DataOperationsScreenState extends State<DataOperationsScreen> {
     canPop: !_busy,
     child: DefaultTabController(
       length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('غرفة عمليات البيانات'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'تصدير نسخة'),
-              Tab(text: 'استعادة ملف'),
-              Tab(text: 'فحص الوصول'),
-            ],
+      child: ScrollAwareScaffold(
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('غرفة عمليات البيانات'),
+            bottom: const TabBar(
+              tabs: [
+                Tab(text: 'تصدير نسخة'),
+                Tab(text: 'استعادة ملف'),
+                Tab(text: 'فحص الوصول'),
+              ],
+            ),
           ),
-        ),
-        body: _accessError != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.lock_outline, size: 42),
-                      Text(_accessError!, textAlign: TextAlign.center),
-                      TextButton(
-                        onPressed: _authorize,
-                        child: const Text('إعادة التحقق'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : _actor == null
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  if (_busy)
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        children: [
-                          LinearProgressIndicator(value: _progress),
-                          const SizedBox(height: 8),
-                          Text(_stage),
-                        ],
-                      ),
-                    ),
-                  if (_message != null)
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: SelectableText(_message!),
-                    ),
-                  Expanded(
-                    child: TabBarView(
+          body: _accessError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        ListView(
-                          padding: const EdgeInsets.all(12),
+                        const Icon(Icons.lock_outline, size: 42),
+                        Text(_accessError!, textAlign: TextAlign.center),
+                        TextButton(
+                          onPressed: _authorize,
+                          child: const Text('إعادة التحقق'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _actor == null
+              ? const Center(child: CircularProgressIndicator())
+              : Column(
+                  children: [
+                    if (_busy)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
                           children: [
-                            _card([
-                              const Text(
-                                'نسخة قابلة للاستعادة',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'تحفظ معرّفات السجلات والعلاقات والتواريخ وأنواع Firestore. اختر قسمًا أو عدة أقسام، ثم مكان حفظ الملف من منتقي النظام.',
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'النطاق: بيانات Firestore وروابط الوسائط. لا تشمل كلمات المرور أو حسابات Firebase Auth أو ملفات الوسائط نفسها أو الطلبات المحلية المعلقة. استعادة ملفات المستخدمين لا تنشئ حسابات تسجيل دخول.',
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  TextButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => setState(
-                                            () => _exportSections.addAll(
-                                              BackupSection.all
-                                                  .map((s) => s.id)
-                                                  .where(_allowed),
-                                            ),
-                                          ),
-                                    child: const Text('تحديد الكل المتاح'),
-                                  ),
-                                  TextButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => setState(_exportSections.clear),
-                                    child: const Text('إلغاء التحديد'),
-                                  ),
-                                ],
-                              ),
-                              FilledButton.icon(
-                                onPressed: _busy || _exportSections.isEmpty
-                                    ? null
-                                    : _export,
-                                icon: const Icon(Icons.download),
-                                label: Text(
-                                  'تصدير ${_exportSections.length} أقسام',
-                                ),
-                              ),
-                              _sections(
-                                BackupSection.all.map((s) => s.id),
-                                _exportSections,
-                              ),
-                            ]),
+                            LinearProgressIndicator(value: _progress),
+                            const SizedBox(height: 8),
+                            Text(_stage),
                           ],
                         ),
-                        ListView(
-                          padding: const EdgeInsets.all(12),
-                          children: [
-                            _card([
-                              const Text(
-                                'فحص، معاينة، ثم استعادة',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'لا يُكتب أي سجل بمجرد فتح الملف. تُفحص بصمته وإصداره ومشروعه ومساراته، ثم تُعرض التعارضات. النسخة السابقة تحفظ السجلات الموجودة فقط؛ لا تزيل السجلات الجديدة عند استعادتها.',
-                              ),
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed: _busy ? null : _pick,
-                                icon: const Icon(Icons.upload_file),
-                                label: const Text('اختيار ملف JSON'),
-                              ),
-                              if (_backup != null) ...[
-                                const SizedBox(height: 12),
-                                Text(
-                                  'المشروع: ${_backup!.projectId}\nالتاريخ: ${_backup!.createdAt.toLocal()}\nإجمالي السجلات: ${_backup!.count}',
-                                ),
-                                _sections(
-                                  _backup!.sections.keys,
-                                  _restoreSections,
-                                  restoring: true,
-                                ),
-                                DropdownButtonFormField<RestoreMode>(
-                                  isExpanded: true,
-                                  initialValue: _mode,
-                                  decoration: const InputDecoration(
-                                    labelText: 'التعامل مع السجلات الموجودة',
-                                  ),
-                                  items: RestoreMode.values
-                                      .map(
-                                        (mode) => DropdownMenuItem(
-                                          value: mode,
-                                          child: Text(
-                                            _modeLabel(mode),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                                  onChanged: _busy
-                                      ? null
-                                      : (mode) => setState(() {
-                                          _mode = mode!;
-                                          _plan = null;
-                                        }),
-                                ),
-                                const SizedBox(height: 16),
-                                OutlinedButton(
-                                  onPressed: _busy || _restoreSections.isEmpty
-                                      ? null
-                                      : _preview,
-                                  child: const Text(
-                                    'معاينة الاستعادة دون كتابة',
-                                  ),
-                                ),
-                              ],
-                            ]),
-                            if (_plan != null)
+                      ),
+                    if (_message != null)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: SelectableText(_message!),
+                      ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          ListView(
+                            padding: const EdgeInsets.all(12),
+                            children: [
                               _card([
                                 const Text(
-                                  'خطة التنفيذ',
+                                  'نسخة قابلة للاستعادة',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 18,
                                   ),
                                 ),
-                                Text(
-                                  'جديد: ${_plan!.newRecords}\nموجود: ${_plan!.existing}\nسيُكتب: ${_plan!.changes}\nسيُتخطى: ${_plan!.skipped}',
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'تحفظ معرّفات السجلات والعلاقات والتواريخ وأنواع Firestore. اختر قسمًا أو عدة أقسام، ثم مكان حفظ الملف من منتقي النظام.',
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'النطاق: بيانات Firestore وروابط الوسائط. لا تشمل كلمات المرور أو حسابات Firebase Auth أو ملفات الوسائط نفسها أو الطلبات المحلية المعلقة. استعادة ملفات المستخدمين لا تنشئ حسابات تسجيل دخول.',
                                 ),
                                 const SizedBox(height: 12),
-                                const Text(
-                                  'تُنفَّذ الاستعادة على دفعات. عند حدوث خطأ يظهر عدد السجلات المكتملة ويجب إعادة المعاينة. أي تعديل متزامن بعد المعاينة يوقف الدفعة لحمايته.',
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    TextButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => setState(
+                                              () => _exportSections.addAll(
+                                                BackupSection.all
+                                                    .map((s) => s.id)
+                                                    .where(_allowed),
+                                              ),
+                                            ),
+                                      child: const Text('تحديد الكل المتاح'),
+                                    ),
+                                    TextButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () =>
+                                                setState(_exportSections.clear),
+                                      child: const Text('إلغاء التحديد'),
+                                    ),
+                                  ],
                                 ),
                                 FilledButton.icon(
-                                  onPressed: _busy || _plan!.changes == 0
+                                  onPressed: _busy || _exportSections.isEmpty
                                       ? null
-                                      : _restore,
-                                  icon: const Icon(Icons.restore),
-                                  label: const Text('تنفيذ خطة الاستعادة'),
+                                      : _export,
+                                  icon: const Icon(Icons.download),
+                                  label: Text(
+                                    'تصدير ${_exportSections.length} أقسام',
+                                  ),
+                                ),
+                                _sections(
+                                  BackupSection.all.map((s) => s.id),
+                                  _exportSections,
                                 ),
                               ]),
-                          ],
-                        ),
-                        _accessPanel(),
-                      ],
+                            ],
+                          ),
+                          ListView(
+                            padding: const EdgeInsets.all(12),
+                            children: [
+                              _card([
+                                const Text(
+                                  'فحص، معاينة، ثم استعادة',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 18,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'لا يُكتب أي سجل بمجرد فتح الملف. تُفحص بصمته وإصداره ومشروعه ومساراته، ثم تُعرض التعارضات. النسخة السابقة تحفظ السجلات الموجودة فقط؛ لا تزيل السجلات الجديدة عند استعادتها.',
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _busy ? null : _pick,
+                                  icon: const Icon(Icons.upload_file),
+                                  label: const Text('اختيار ملف JSON'),
+                                ),
+                                if (_backup != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'المشروع: ${_backup!.projectId}\nالتاريخ: ${_backup!.createdAt.toLocal()}\nإجمالي السجلات: ${_backup!.count}',
+                                  ),
+                                  _sections(
+                                    _backup!.sections.keys,
+                                    _restoreSections,
+                                    restoring: true,
+                                  ),
+                                  DropdownButtonFormField<RestoreMode>(
+                                    isExpanded: true,
+                                    initialValue: _mode,
+                                    decoration: const InputDecoration(
+                                      labelText: 'التعامل مع السجلات الموجودة',
+                                    ),
+                                    items: RestoreMode.values
+                                        .map(
+                                          (mode) => DropdownMenuItem(
+                                            value: mode,
+                                            child: Text(
+                                              _modeLabel(mode),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: _busy
+                                        ? null
+                                        : (mode) => setState(() {
+                                            _mode = mode!;
+                                            _plan = null;
+                                          }),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  OutlinedButton(
+                                    onPressed: _busy || _restoreSections.isEmpty
+                                        ? null
+                                        : _preview,
+                                    child: const Text(
+                                      'معاينة الاستعادة دون كتابة',
+                                    ),
+                                  ),
+                                ],
+                              ]),
+                              if (_plan != null)
+                                _card([
+                                  const Text(
+                                    'خطة التنفيذ',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                  Text(
+                                    'جديد: ${_plan!.newRecords}\nموجود: ${_plan!.existing}\nسيُكتب: ${_plan!.changes}\nسيُتخطى: ${_plan!.skipped}',
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'تُنفَّذ الاستعادة على دفعات. عند حدوث خطأ يظهر عدد السجلات المكتملة ويجب إعادة المعاينة. أي تعديل متزامن بعد المعاينة يوقف الدفعة لحمايته.',
+                                  ),
+                                  FilledButton.icon(
+                                    onPressed: _busy || _plan!.changes == 0
+                                        ? null
+                                        : _restore,
+                                    icon: const Icon(Icons.restore),
+                                    label: const Text('تنفيذ خطة الاستعادة'),
+                                  ),
+                                ]),
+                            ],
+                          ),
+                          _accessPanel(),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     ),
   );

@@ -1,3 +1,4 @@
+import '../widgets/safe_image_avatar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/trainee_profile_screen.dart';
@@ -159,17 +160,17 @@ class _TrainerDashboardState extends State<TrainerDashboard> {
                         vertical: 4,
                       ),
                       child: ListTile(
-                        leading: CircleAvatar(
+                        leading: SafeImageAvatar(
                           backgroundColor: Colors.grey.shade800,
-                          backgroundImage:
+                          image:
                               (photoUrl != null &&
                                   photoUrl.toString().isNotEmpty)
                               ? CachedNetworkImageProvider(photoUrl)
                               : null,
-                          child:
-                              (photoUrl == null || photoUrl.toString().isEmpty)
-                              ? const Icon(Icons.person, color: Colors.white)
-                              : null,
+                          placeholder: const Icon(
+                            Icons.person,
+                            color: Colors.white,
+                          ),
                         ),
                         title: Text(
                           name,

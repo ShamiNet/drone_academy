@@ -1,0 +1,14 @@
+---
+description: Academy release versioning and mandatory updates requested by the owner
+alwaysApply: true
+---
+
+# Production releases
+
+- Every new production release after development must increment both the semantic patch version and Android build number. Never reuse an already distributed version/build pair.
+- Use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Publish-Academy.ps1` from the repository root. It chooses the next version from local and published metadata and gives the web and Android artifacts the same version.
+- Raw `flutter build` may be used for diagnostics but is not a production release or a reason to activate mandatory updates.
+- The release workflow builds the APK and web, publishes the APK under the academy's `sh-da` Hosting site, verifies the downloaded APK hash, and only then atomically raises the minimum supported version in academy update settings.
+- Never raise the minimum supported version when the build, upload, or artifact verification failed. Preserve existing release APKs so earlier download links remain usable.
+- Do not modify shared-app data, other Hosting sites, owner roles, or unrelated Firebase functions as part of an academy release.
+- The desktop `Drone-Academy-Build-and-Publish.cmd` launches the same script. Report the new version and public APK link after successful publication.

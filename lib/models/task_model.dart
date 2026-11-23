@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 // lib/models/task_model.dart
 //
 // نموذج الواجب اليومي الذي ينشئه الأونر/الأدمن، بما في ذلك الاستهداف
@@ -70,7 +72,10 @@ class TaskModel {
 
   static DateTime? _parseDate(dynamic value) {
     if (value == null) return null;
-    return DateTime.tryParse(value.toString());
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is num) return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    return DateTime.tryParse(value.toString())?.toLocal();
   }
 
   factory TaskModel.fromMap(Map<String, dynamic> map) {
@@ -98,7 +103,7 @@ class TaskModel {
           .map((e) => int.tryParse(e.toString()) ?? 0)
           .where((d) => d >= 1 && d <= 7)
           .toList(),
-      startDate: _parseDate(map['startDate']),
+      startDate: _parseDate(map['startAtMillis'] ?? map['startDate']),
       endDate: _parseDate(map['endDate']),
       dailyDeadlineTime: map['dailyDeadlineTime']?.toString() ?? '23:59',
       priority: map['priority']?.toString() ?? 'medium',
@@ -125,7 +130,8 @@ class TaskModel {
       'assignUserIds': assignUserIds,
       'recurrence': recurrence,
       'daysOfWeek': daysOfWeek,
-      if (startDate != null) 'startDate': startDate!.toIso8601String(),
+      'startDate': startDate?.toIso8601String(),
+      'startAtMillis': startDate?.millisecondsSinceEpoch,
       if (endDate != null) 'endDate': endDate!.toIso8601String(),
       'dailyDeadlineTime': dailyDeadlineTime,
       'priority': priority,
@@ -145,6 +151,9 @@ class TaskModel {
     'السبت',
     'الأحد',
   ];
+
+  bool hasStarted(DateTime now) =>
+      startDate == null || !now.isBefore(startDate!);
 
   bool get isCounter => type == 'counter';
   bool get isChecklist => type == 'checklist';

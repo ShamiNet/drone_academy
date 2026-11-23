@@ -1,3 +1,4 @@
+import {taskNoticeAllowed} from "./task_notification_guard.js";
 import {academyDeviceBlocked} from "./device_access.js";
 import * as admin from "firebase-admin";
 import {Timestamp, FieldValue} from "firebase-admin/firestore";
@@ -21,6 +22,25 @@ export function pushText(value: string, limit: number): string {
   return result;
 }
 
+/** Whether a summons is too old to alert a device.
+ * @param {Object} notification Stored notification.
+ * @param {number} now Current milliseconds.
+ * @return {boolean} Expired summons.
+ */
+export function urgentNoticeExpired(
+  notification: Record<string, unknown>,
+  now = Date.now()
+): boolean {
+  const data = notification.data as Record<string, unknown> | undefined;
+  const stamp = notification.createdAt as Timestamp | undefined;
+  return (
+    data?.type === "academy_call" &&
+    typeof stamp?.toMillis === "function" &&
+    now - stamp.toMillis() > 120000
+  );
+}
+
+export const CALL_CHANNEL = "academy_summon_v1";
 export const DEFAULT_CHANNEL = "high_importance_channel_v2";
 export const URGENT_CHANNEL = "urgent_tactical_channel_v4";
 /**
@@ -88,6 +108,36 @@ export function broadcastTargets(
     })
     .map(({id}) => id);
 }
+/** Resolve current chat members for retry-safe delivery.
+ * @param {Object} data Notification metadata.
+ * @param {Function} load Current document loader.
+ * @return {Promise<string[]|null>} Allowed members, or null for other types.
+ */
+export async function chatNoticeMembers(
+  data: Record<string, unknown>,
+  load: (path: string) => Promise<Record<string, unknown> | undefined>
+): Promise<string[] | null> {
+  if (data.type !== "academy_chat") return null;
+  if (
+    typeof data.chatId !== "string" ||
+    !data.chatId ||
+    data.chatId.includes("/")
+  ) {
+    return [];
+  }
+  const chat = await load(`academy_chats/${data.chatId}`);
+  if (typeof data.messageId === "string") {
+    if (!data.messageId || data.messageId.includes("/")) return [];
+    const message = await load(
+      `academy_chats/${data.chatId}/messages/${data.messageId}`
+    );
+    if (!message || message.kind === "deleted") return [];
+  }
+  return Array.isArray(chat?.members) ?
+    chat.members.filter((id): id is string => typeof id === "string") :
+    [];
+}
+
 /** @return {Promise<string>} Native owner identity. */
 async function rootUid(): Promise<string> {
   return (await admin.auth().getUserByEmail("kloklop8@gmail.com")).uid;
@@ -113,15 +163,30 @@ export async function notifyUsers(
   const metadata = {...data};
   delete metadata.eventId;
   for (const group of chunks(
-    Array.from(new Set(uids.filter((id) => typeof id === "string" && !!id)))
+    Array.from(
+      new Set(uids.filter((id) => typeof id === "string" && !!id && id.length <= 128 && !id.includes("/")))
+    )
   )) {
     const profiles = await db.getAll(
       ...group.map((id) => db.collection("academy_users").doc(id))
     );
     await db.runTransaction(async (tx) => {
+      if (
+        !(await taskNoticeAllowed(metadata, async (path) =>
+          (await tx.get(db.doc(path))).data()
+        ))
+      ) {
+        return;
+      }
+      const chatMembers = await chatNoticeMembers(metadata, async (path) =>
+        (await tx.get(db.doc(path))).data()
+      );
       const refs = profiles
         .filter(
-          (p) => p.exists && (p.data()?.isBlocked !== true || p.id === root)
+          (p) =>
+            p.exists &&
+            (p.data()?.isBlocked !== true || p.id === root) &&
+            (chatMembers === null || chatMembers.includes(p.id))
         )
         .map((p) => ({
           uid: p.id,
@@ -153,7 +218,9 @@ export const onacademybroadcastcreated = onDocumentCreated(
   async (event) => {
     const snapshot = event.data;
     const request = snapshot?.data();
-    if (!snapshot || !request || request.source !== "drone-academy") return;
+    if (!snapshot || !request || request.source !== "drone-academy") {
+      return;
+    }
     if (
       typeof request.title !== "string" ||
       !request.title.trim() ||
@@ -202,6 +269,24 @@ export const onacademynotificationcreated = onDocumentCreated(
     ) {
       return;
     }
+    if (
+      !(await taskNoticeAllowed(notification.data ?? {}, async (path) =>
+        (await admin.firestore().doc(path).get()).data()
+      ))
+    ) {
+      return;
+    }
+    if (urgentNoticeExpired(notification)) {
+      await snapshot.ref.update({pushStatus: "expired"});
+      return;
+    }
+    const chatMembers = await chatNoticeMembers(
+      notification.data ?? {},
+      async (path) => (await admin.firestore().doc(path).get()).data()
+    );
+    if (chatMembers !== null && !chatMembers.includes(notification.uid)) {
+      return;
+    }
     const ref = admin
       .firestore()
       .collection("academy_users")
@@ -209,7 +294,8 @@ export const onacademynotificationcreated = onDocumentCreated(
     const profile = await ref.get();
     if (
       !profile.exists ||
-      (profile.data()?.isBlocked === true && profile.id !== (await rootUid()))
+      (profile.data()?.isBlocked === true &&
+        profile.id !== (await rootUid()))
     ) {
       return;
     }
@@ -229,6 +315,7 @@ export const onacademynotificationcreated = onDocumentCreated(
       ![
         "/notifications",
         "/my_tasks",
+        "/chats",
         "/manage_tasks",
         "/terminology",
         "/daily-schedule",
@@ -249,8 +336,14 @@ export const onacademynotificationcreated = onDocumentCreated(
         data,
         android: {
           priority: "high",
+          ...(data.type === "academy_call" ? {ttl: 120000} : {}),
           notification: {
-            channelId: urgent ? URGENT_CHANNEL : DEFAULT_CHANNEL,
+            channelId:
+              data.type === "academy_call" ?
+                CALL_CHANNEL :
+                urgent ?
+                  URGENT_CHANNEL :
+                  DEFAULT_CHANNEL,
             sound: urgent ? "tactical_alarm" : "default",
             tag: event.params.id,
           },

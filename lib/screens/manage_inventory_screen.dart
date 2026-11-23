@@ -1,3 +1,5 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../widgets/context_actions.dart';
 // lib/screens/manage_inventory_screen.dart
 
 import 'package:drone_academy/l10n/app_localizations.dart';
@@ -55,34 +57,38 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
 
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        backgroundColor: bgColor,
-        appBar: AppBar(
+      child: ScrollAwareScaffold(
+        child: Scaffold(
           backgroundColor: bgColor,
-          elevation: 0,
-          toolbarHeight: 0,
-          bottom: TabBar(
-            indicatorColor: const Color(0xFF8FA1B4),
-            labelColor: const Color(0xFF8FA1B4),
-            unselectedLabelColor: Colors.grey,
-            tabs: [
-              Tab(text: l10n.inventoryList, icon: const Icon(Icons.list_alt)),
-              Tab(text: l10n.operations, icon: const Icon(Icons.sync_alt)),
-            ],
+          appBar: AppBar(
+            backgroundColor: bgColor,
+            elevation: 0,
+            toolbarHeight: 0,
+            bottom: TabBar(
+              indicatorColor: const Color(0xFF8FA1B4),
+              labelColor: const Color(0xFF8FA1B4),
+              unselectedLabelColor: Colors.grey,
+              tabs: [
+                Tab(text: l10n.inventoryList, icon: const Icon(Icons.list_alt)),
+                Tab(text: l10n.operations, icon: const Icon(Icons.sync_alt)),
+              ],
+            ),
           ),
+          body: TabBarView(
+            children: [_buildInventoryListTab(), _buildOperationsTab()],
+          ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const EditInventoryItemScreen(),
+              ),
+            ).then((_) => _refreshInventory()),
+            backgroundColor: const Color(0xFFFF9800),
+            child: const Icon(Icons.add, color: Colors.black),
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
         ),
-        body: TabBarView(
-          children: [_buildInventoryListTab(), _buildOperationsTab()],
-        ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const EditInventoryItemScreen()),
-          ).then((_) => _refreshInventory()),
-          backgroundColor: const Color(0xFFFF9800),
-          child: const Icon(Icons.add, color: Colors.black),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       ),
     );
   }
@@ -112,117 +118,149 @@ class _ManageInventoryScreenState extends State<ManageInventoryScreen> {
               final double percent = (total > 0) ? (available / total) : 0.0;
               final Color alertColor = _getStockAlertColor(percent);
 
-              return Card(
-                color: const Color(0xFF1E2230),
-                margin: const EdgeInsets.only(bottom: 12),
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      leading: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: alertColor.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.inventory_2,
-                          color: alertColor,
-                          size: 24,
+              return ContextActionRegion(
+                actions: [
+                  (
+                    label: 'سجل الصنف',
+                    icon: Icons.history,
+                    run: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => InventoryHistoryScreen(
+                          itemId: item['id'],
+                          itemName: item['name'],
                         ),
                       ),
-                      title: Text(
-                        item['name'] ?? '',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        textAlign: TextAlign.right,
+                    ),
+                  ),
+                  (
+                    label: 'تعديل الصنف',
+                    icon: Icons.edit_outlined,
+                    run: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EditInventoryItemScreen(item: item),
                       ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const SizedBox(height: 4),
-                          Text(
-                            'الكمية المتاحة: $available / $total',
-                            style: TextStyle(
-                              color: alertColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            textAlign: TextAlign.right,
+                    ).then((_) => _refreshInventory()),
+                  ),
+                  (
+                    label: 'حذف الصنف',
+                    icon: Icons.delete_outline,
+                    run: () => _showDeleteDialog(item['id'], item['name']),
+                  ),
+                ],
+                child: Card(
+                  color: const Color(0xFF1E2230),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: alertColor.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
                           ),
-                          if (percent <= 0.20)
-                            const Text(
-                              '⚠️ تنبيه: المخزون منخفض جداً! يرجى إعادة الطلب',
+                          child: Icon(
+                            Icons.inventory_2,
+                            color: alertColor,
+                            size: 24,
+                          ),
+                        ),
+                        title: Text(
+                          item['name'] ?? '',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.right,
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            const SizedBox(height: 4),
+                            Text(
+                              'الكمية المتاحة: $available / $total',
                               style: TextStyle(
-                                color: Color(0xFFEF4444),
-                                fontSize: 10,
+                                color: alertColor,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                               textAlign: TextAlign.right,
                             ),
-                        ],
-                      ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => InventoryHistoryScreen(
-                            itemId: item['id'],
-                            itemName: item['name'],
-                          ),
-                        ),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.edit,
-                              color: Colors.blue,
-                              size: 20,
-                            ),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    EditInventoryItemScreen(item: item),
+                            if (percent <= 0.20)
+                              const Text(
+                                '⚠️ تنبيه: المخزون منخفض جداً! يرجى إعادة الطلب',
+                                style: TextStyle(
+                                  color: Color(0xFFEF4444),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                textAlign: TextAlign.right,
                               ),
-                            ).then((_) => _refreshInventory()),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete,
-                              color: Colors.red,
-                              size: 20,
+                          ],
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => InventoryHistoryScreen(
+                              itemId: item['id'],
+                              itemName: item['name'],
                             ),
-                            onPressed: () =>
-                                _showDeleteDialog(item['id'], item['name']),
                           ),
-                        ],
-                      ),
-                    ),
-                    // شريط مؤشر استهلاك المخزون الملون التكتيكي
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: percent,
-                          minHeight: 5,
-                          backgroundColor: Colors.black26,
-                          color: alertColor,
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(
+                                Icons.edit,
+                                color: Colors.blue,
+                                size: 20,
+                              ),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      EditInventoryItemScreen(item: item),
+                                ),
+                              ).then((_) => _refreshInventory()),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              onPressed: () =>
+                                  _showDeleteDialog(item['id'], item['name']),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      // شريط مؤشر استهلاك المخزون الملون التكتيكي
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: percent,
+                            minHeight: 5,
+                            backgroundColor: Colors.black26,
+                            color: alertColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },

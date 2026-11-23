@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -104,51 +105,55 @@ class _DailyScheduleScreenState extends State<DailyScheduleScreen>
     final String myName = (user?['displayName'] ?? user?['email'] ?? '')
         .toString();
 
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "البرنامج الميداني والمهام",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-        ),
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.tealAccent),
-            onPressed: () => _loadData(forceRefresh: true),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: _bgColor,
+        appBar: AppBar(
+          title: const Text(
+            "البرنامج الميداني والمهام",
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.tealAccent,
-          labelColor: Colors.tealAccent,
-          unselectedLabelColor: Colors.white60,
-          tabs: const [
-            Tab(icon: Icon(Icons.calendar_month), text: "البرنامج اليومي"),
-            Tab(icon: Icon(Icons.cleaning_services), text: "جدول الخدمات"),
-            Tab(icon: Icon(Icons.shield), text: "نوبات الرباط"),
+          backgroundColor: const Color(0xFF1E293B),
+          elevation: 0,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.tealAccent),
+              onPressed: () => _loadData(forceRefresh: true),
+            ),
+          ],
+          bottom: TabBar(
+            controller: _tabController,
+            indicatorColor: Colors.tealAccent,
+            labelColor: Colors.tealAccent,
+            unselectedLabelColor: Colors.white60,
+            tabs: const [
+              Tab(icon: Icon(Icons.calendar_month), text: "البرنامج اليومي"),
+              Tab(icon: Icon(Icons.cleaning_services), text: "جدول الخدمات"),
+              Tab(icon: Icon(Icons.shield), text: "نوبات الرباط"),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            _buildDateSelector(),
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.tealAccent,
+                      ),
+                    )
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildScheduleTab(),
+                        _buildDutiesTab(myName),
+                        _buildGuardsTab(myName),
+                      ],
+                    ),
+            ),
           ],
         ),
-      ),
-      body: Column(
-        children: [
-          _buildDateSelector(),
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.tealAccent),
-                  )
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildScheduleTab(),
-                      _buildDutiesTab(myName),
-                      _buildGuardsTab(myName),
-                    ],
-                  ),
-          ),
-        ],
       ),
     );
   }

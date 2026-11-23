@@ -9,7 +9,7 @@
     "start": "npm run shell",
     "deploy": "firebase deploy --config ../firebase.json --only functions:drone-academy:createnewuser",
     "logs": "firebase functions:log",
-    "test:unit": "npm run build && node --test test/user_creation.test.cjs test/academy_migration.test.cjs test/notifications.test.cjs test/academy_ai.test.cjs test/ai_provider.test.cjs",
+    "test:unit": "npm run build && node --test test/user_creation.test.cjs test/academy_migration.test.cjs test/notifications.test.cjs test/academy_ai.test.cjs test/ai_provider.test.cjs test/academy_web_push.test.cjs",
     "test:rules": "node --test --test-concurrency=1 test/bootstrap.rules.test.cjs test/firestore.rules.test.cjs",
     "test:integration": "node --test test/user_creation.integration.test.cjs",
     "test:rules:emulator": "firebase --config ../firebase.json --project demo-drone-security emulators:exec --only firestore \"npm run test:rules\"",
@@ -22,10 +22,12 @@
   "main": "lib/index.js",
   "dependencies": {
     "firebase-admin": "^12.6.0",
-    "firebase-functions": "^6.0.1"
+    "firebase-functions": "^6.0.1",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/web-push": "3.6.4",
     "@typescript-eslint/eslint-plugin": "^5.12.0",
     "@typescript-eslint/parser": "^5.12.0",
     "eslint": "^8.9.0",

@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:drone_academy/models/task_model.dart';
 import 'package:drone_academy/models/task_progress_model.dart';
@@ -57,6 +57,7 @@ class ExportService {
       mimeType: 'text/csv',
       dialogTitle: 'حفظ تقرير الواجب',
     );
+    if (kIsWeb) return fileName;
     if (uri == null) throw StateError('أُلغي حفظ التقرير.');
     return uri.toString();
   }

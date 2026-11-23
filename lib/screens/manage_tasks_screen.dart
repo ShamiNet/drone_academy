@@ -1,3 +1,5 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../widgets/context_actions.dart';
 // lib/screens/manage_tasks_screen.dart
 //
 // شاشة إدارة الواجبات اليومية (للأونر/الأدمن): عرض/بحث/تعديل/حذف/نسخ الواجبات،
@@ -96,268 +98,313 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        title: const Text(
-          'إدارة الواجبات اليومية',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          IconButton(
-            tooltip: _showInactive ? 'إخفاء المنتهية' : 'إظهار المنتهية',
-            icon: Icon(
-              _showInactive ? Icons.visibility : Icons.visibility_off,
-              color: Colors.white70,
-            ),
-            onPressed: () => setState(() => _showInactive = !_showInactive),
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          title: const Text(
+            'إدارة الواجبات اليومية',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'تحديث المهام الإدارية',
-            onPressed: () async {
-              // تنظيف الكاش الإداري الخاص بالمهام الاستراتيجية لإجبار إعادة الاستماع من السيفر
-              await ApiService().clearAllCache();
-
-              // إذا كنت تستخدم معمارية تفاعلية، يتم استدعاء setState لإعادة البناء مباشرة
-              // أو سيقوم الـ StreamBuilder بإعادة البناء تلقائياً بعد كسر الكاش المحلي
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.data_object, color: Colors.white),
-            tooltip: 'استيراد مجمع (JSON)',
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const BulkTaskImportScreen()),
-              );
-
-              // إذا تم الاستيراد بنجاح، قم بإعادة جلب البيانات
-              if (result == true) {
-                // تنظيف الكاش ثم استدعاء setState لتحديث الـ Stream
-                await ApiService().clearAllCache();
-                setState(() {});
-              }
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'ابحث عن واجب...',
-                hintStyle: const TextStyle(color: Colors.grey),
-                prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                filled: true,
-                fillColor: _cardColor,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+          iconTheme: const IconThemeData(color: Colors.white),
+          actions: [
+            IconButton(
+              tooltip: _showInactive ? 'إخفاء المنتهية' : 'إظهار المنتهية',
+              icon: Icon(
+                _showInactive ? Icons.visibility : Icons.visibility_off,
+                color: Colors.white70,
               ),
-              onChanged: (val) => setState(() => _searchQuery = val),
+              onPressed: () => setState(() => _showInactive = !_showInactive),
             ),
-          ),
-          Expanded(
-            child: StreamBuilder<List<dynamic>>(
-              stream: _apiService.streamTasks(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return Center(
-                    child: CircularProgressIndicator(color: _primaryColor),
-                  );
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.white),
+              tooltip: 'تحديث المهام الإدارية',
+              onPressed: () async {
+                // تنظيف الكاش الإداري الخاص بالمهام الاستراتيجية لإجبار إعادة الاستماع من السيفر
+                await ApiService().clearAllCache();
+
+                // إذا كنت تستخدم معمارية تفاعلية، يتم استدعاء setState لإعادة البناء مباشرة
+                // أو سيقوم الـ StreamBuilder بإعادة البناء تلقائياً بعد كسر الكاش المحلي
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.data_object, color: Colors.white),
+              tooltip: 'استيراد مجمع (JSON)',
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const BulkTaskImportScreen(),
+                  ),
+                );
+
+                // إذا تم الاستيراد بنجاح، قم بإعادة جلب البيانات
+                if (result == true) {
+                  // تنظيف الكاش ثم استدعاء setState لتحديث الـ Stream
+                  await ApiService().clearAllCache();
+                  setState(() {});
                 }
+              },
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'ابحث عن واجب...',
+                  hintStyle: const TextStyle(color: Colors.grey),
+                  prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                  filled: true,
+                  fillColor: _cardColor,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (val) => setState(() => _searchQuery = val),
+              ),
+            ),
+            Expanded(
+              child: StreamBuilder<List<dynamic>>(
+                stream: _apiService.streamTasks(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return Center(
+                      child: CircularProgressIndicator(color: _primaryColor),
+                    );
+                  }
 
-                final tasks = (snapshot.data ?? [])
-                    .map((m) => TaskModel.fromMap(Map<String, dynamic>.from(m)))
-                    .where((t) => _showInactive || t.isActive)
-                    .where(
-                      (t) => t.title.toLowerCase().contains(
-                        _searchQuery.toLowerCase(),
-                      ),
-                    )
-                    .toList();
+                  final tasks = (snapshot.data ?? [])
+                      .map(
+                        (m) => TaskModel.fromMap(Map<String, dynamic>.from(m)),
+                      )
+                      .where((t) => _showInactive || t.isActive)
+                      .where(
+                        (t) => t.title.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        ),
+                      )
+                      .toList();
 
-                if (tasks.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.assignment_outlined,
-                          size: 70,
-                          color: Colors.white.withValues(alpha: 0.2),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'لا توجد واجبات حالياً',
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                      ],
-                    ),
-                  );
-                }
+                  if (tasks.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.assignment_outlined,
+                            size: 70,
+                            color: Colors.white.withValues(alpha: 0.2),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'لا توجد واجبات حالياً',
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 90),
-                  itemCount: tasks.length,
-                  itemBuilder: (context, index) {
-                    final task = tasks[index];
-                    return Card(
-                      color: _cardColor,
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: task.isActive
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.red.withValues(alpha: 0.3),
+                  return ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 90),
+                    itemCount: tasks.length,
+                    itemBuilder: (context, index) {
+                      final task = tasks[index];
+                      return Card(
+                        color: _cardColor,
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
                         ),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                TaskMonitoringScreen(task: task),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: task.isActive
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.red.withValues(alpha: 0.3),
                           ),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: _priorityColor(
-                                      task.priority,
-                                    ).withValues(alpha: 0.15),
-                                    child: Icon(
-                                      _typeIcon(task.type),
-                                      color: _priorityColor(task.priority),
-                                      size: 20,
-                                    ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onSecondaryTapUp: (details) => showContextActions(
+                            context,
+                            details.globalPosition,
+                            [
+                              (
+                                label: 'متابعة الواجب',
+                                icon: Icons.assignment_outlined,
+                                run: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        TaskMonitoringScreen(task: task),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          task.title,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${task.assignmentLabel} • ${task.recurrenceLabel}',
-                                          style: const TextStyle(
-                                            color: Colors.white54,
-                                            fontSize: 11,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (!task.isActive)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.red.withValues(
-                                          alpha: 0.15,
-                                        ),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: const Text(
-                                        'منتهي',
-                                        style: TextStyle(
-                                          color: Colors.redAccent,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                                ),
                               ),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'نسخ',
-                                    icon: const Icon(
-                                      Icons.copy,
-                                      color: Colors.white54,
-                                      size: 18,
-                                    ),
-                                    onPressed: () => _duplicateTask(task),
+                              (
+                                label: 'نسخ الواجب',
+                                icon: Icons.copy,
+                                run: () => _duplicateTask(task),
+                              ),
+                              (
+                                label: 'تعديل الواجب',
+                                icon: Icons.edit_outlined,
+                                run: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => EditTaskScreen(task: task),
                                   ),
-                                  IconButton(
-                                    tooltip: 'تعديل',
-                                    icon: const Icon(
-                                      Icons.edit,
-                                      color: Colors.blue,
-                                      size: 18,
-                                    ),
-                                    onPressed: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            EditTaskScreen(task: task),
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'حذف',
-                                    icon: const Icon(
-                                      Icons.delete,
-                                      color: Colors.red,
-                                      size: 18,
-                                    ),
-                                    onPressed: () => _confirmDelete(task),
-                                  ),
-                                ],
+                                ),
+                              ),
+                              (
+                                label: 'حذف الواجب',
+                                icon: Icons.delete_outline,
+                                run: () => _confirmDelete(task),
                               ),
                             ],
                           ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  TaskMonitoringScreen(task: task),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    CircleAvatar(
+                                      backgroundColor: _priorityColor(
+                                        task.priority,
+                                      ).withValues(alpha: 0.15),
+                                      child: Icon(
+                                        _typeIcon(task.type),
+                                        color: _priorityColor(task.priority),
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            task.title,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${task.assignmentLabel} • ${task.recurrenceLabel}',
+                                            style: const TextStyle(
+                                              color: Colors.white54,
+                                              fontSize: 11,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (!task.isActive)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red.withValues(
+                                            alpha: 0.15,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'منتهي',
+                                          style: TextStyle(
+                                            color: Colors.redAccent,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'نسخ',
+                                      icon: const Icon(
+                                        Icons.copy,
+                                        color: Colors.white54,
+                                        size: 18,
+                                      ),
+                                      onPressed: () => _duplicateTask(task),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'تعديل',
+                                      icon: const Icon(
+                                        Icons.edit,
+                                        color: Colors.blue,
+                                        size: 18,
+                                      ),
+                                      onPressed: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              EditTaskScreen(task: task),
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'حذف',
+                                      icon: const Icon(
+                                        Icons.delete,
+                                        color: Colors.red,
+                                        size: 18,
+                                      ),
+                                      onPressed: () => _confirmDelete(task),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                );
-              },
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: _primaryColor,
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const EditTaskScreen()),
+          ],
         ),
-        child: const Icon(Icons.add, color: Colors.black),
+        floatingActionButton: FloatingActionButton(
+          backgroundColor: _primaryColor,
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const EditTaskScreen()),
+          ),
+          child: const Icon(Icons.add, color: Colors.black),
+        ),
       ),
     );
   }

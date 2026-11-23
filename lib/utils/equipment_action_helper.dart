@@ -1,9 +1,8 @@
+import 'package:drone_academy/services/offline_request_store.dart';
 // lib/utils/equipment_action_helper.dart
 
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:drone_academy/models/offline_request.dart';
-import 'package:drone_academy/services/isar_service.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:flutter/material.dart';
@@ -156,16 +155,10 @@ class EquipmentActionHelper {
                           }
                         } else {
                           // حفظ تكتيكي في قاعدة البيانات المحلية Isar في حال انقطاع التغطية
-                          final request = OfflineRequest()
-                            ..endpoint = '/equipment/${equipment['id']}'
-                            ..jsonData = jsonEncode(checkoutData)
-                            ..createdAt = DateTime.now();
-
-                          await IsarService().isar.writeTxn(() async {
-                            await IsarService().isar.offlineRequests.put(
-                              request,
-                            );
-                          });
+                          await OfflineRequestStore().enqueue(
+                            '/equipment/${equipment['id']}',
+                            jsonEncode(checkoutData),
+                          );
                         }
 
                         if (context.mounted) {
@@ -231,14 +224,10 @@ class EquipmentActionHelper {
         });
       }
     } else {
-      final request = OfflineRequest()
-        ..endpoint = '/equipment/${equipment['id']}'
-        ..jsonData = jsonEncode(returnData)
-        ..createdAt = DateTime.now();
-
-      await IsarService().isar.writeTxn(() async {
-        await IsarService().isar.offlineRequests.put(request);
-      });
+      await OfflineRequestStore().enqueue(
+        '/equipment/${equipment['id']}',
+        jsonEncode(returnData),
+      );
     }
 
     onSuccess();
@@ -266,14 +255,10 @@ class EquipmentActionHelper {
     if (online) {
       await _apiService.updateEquipment(equipment['id'], cycleData);
     } else {
-      final request = OfflineRequest()
-        ..endpoint = '/equipment/${equipment['id']}'
-        ..jsonData = jsonEncode(cycleData)
-        ..createdAt = DateTime.now();
-
-      await IsarService().isar.writeTxn(() async {
-        await IsarService().isar.offlineRequests.put(request);
-      });
+      await OfflineRequestStore().enqueue(
+        '/equipment/${equipment['id']}',
+        jsonEncode(cycleData),
+      );
     }
 
     onSuccess();

@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // lib/screens/owner_challenge_settings_screen.dart
 
 import 'package:flutter/material.dart';
@@ -122,186 +123,192 @@ class _OwnerChallengeSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        title: const Text('إدارة والتحكم بالتحدي السريع'),
-        backgroundColor: const Color(0xFF1E293B),
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFF9800)),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                SwitchListTile(
-                  title: const Text(
-                    'تفعيل التحدي السريع',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'إتاحة أو إغلاق قسم التحدي للمتدربين',
-                    style: TextStyle(color: Colors.white60),
-                  ),
-                  value: _isEnabled,
-                  activeThumbColor: const Color(0xFFFF9800),
-                  onChanged: (v) => setState(() => _isEnabled = v),
-                ),
-                const Divider(color: Colors.white12),
-
-                // وقت السؤال
-                ListTile(
-                  title: const Text(
-                    'زمن إجابة السؤال (ثوانٍ)',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    '$_secondsPerQuestion ثوانٍ لكل سؤال',
-                    style: const TextStyle(color: Color(0xFFFF9800)),
-                  ),
-                  trailing: DropdownButton<int>(
-                    value: _secondsPerQuestion,
-                    dropdownColor: const Color(0xFF1E293B),
-                    style: const TextStyle(color: Colors.white),
-                    items: [5, 8, 10, 15, 20]
-                        .map(
-                          (s) => DropdownMenuItem(
-                            value: s,
-                            child: Text('$s ثوانٍ'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => _secondsPerQuestion = v!),
-                  ),
-                ),
-
-                // عدد الأسئلة
-                ListTile(
-                  title: const Text(
-                    'عدد أسئلة الجولة',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    '$_questionCount أسئلة في كل تحدٍ',
-                    style: const TextStyle(color: Color(0xFFFF9800)),
-                  ),
-                  trailing: DropdownButton<int>(
-                    value: _questionCount,
-                    dropdownColor: const Color(0xFF1E293B),
-                    style: const TextStyle(color: Colors.white),
-                    items: [5, 10, 15, 20, 25]
-                        .map(
-                          (q) => DropdownMenuItem(
-                            value: q,
-                            child: Text('$q أسئلة'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => _questionCount = v!),
-                  ),
-                ),
-
-                // حصر التحدي بتصنيف معين
-                ListTile(
-                  title: const Text(
-                    'نطاق وتصنيف الأسئلة',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  subtitle: const Text(
-                    'حصر التحدي في مجال تكتيكي معين',
-                    style: TextStyle(color: Colors.white60),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _targetCategory,
-                    dropdownColor: const Color(0xFF1E293B),
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: const Color(0xFF1E2230),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          title: const Text('إدارة والتحكم بالتحدي السريع'),
+          backgroundColor: const Color(0xFF1E293B),
+        ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFF9800)),
+              )
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  SwitchListTile(
+                    title: const Text(
+                      'تفعيل التحدي السريع',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    items: _categories.entries
-                        .map(
-                          (e) => DropdownMenuItem(
-                            value: e.key,
-                            child: Text(e.value),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => _targetCategory = v!),
+                    subtitle: const Text(
+                      'إتاحة أو إغلاق قسم التحدي للمتدربين',
+                      style: TextStyle(color: Colors.white60),
+                    ),
+                    value: _isEnabled,
+                    activeThumbColor: const Color(0xFFFF9800),
+                    onChanged: (v) => setState(() => _isEnabled = v),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const Divider(color: Colors.white12),
 
-                // مضاعف السلسلة
-                SwitchListTile(
-                  title: const Text(
-                    'مضاعف السلسلة (Combo Multiplier)',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  subtitle: const Text(
-                    'مكافأة الإجابات المتتالية بنقاط x1.5',
-                    style: TextStyle(color: Colors.white60),
-                  ),
-                  value: _enableCombo,
-                  activeThumbColor: const Color(0xFFFF9800),
-                  onChanged: (v) => setState(() => _enableCombo = v),
-                ),
-                const SizedBox(height: 24),
-
-                // زر الحفظ
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF9800),
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  // وقت السؤال
+                  ListTile(
+                    title: const Text(
+                      'زمن إجابة السؤال (ثوانٍ)',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    subtitle: Text(
+                      '$_secondsPerQuestion ثوانٍ لكل سؤال',
+                      style: const TextStyle(color: Color(0xFFFF9800)),
+                    ),
+                    trailing: DropdownButton<int>(
+                      value: _secondsPerQuestion,
+                      dropdownColor: const Color(0xFF1E293B),
+                      style: const TextStyle(color: Colors.white),
+                      items: [5, 8, 10, 15, 20]
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text('$s ثوانٍ'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) =>
+                          setState(() => _secondsPerQuestion = v!),
                     ),
                   ),
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.black,
-                          ),
-                        )
-                      : const Icon(Icons.save),
-                  label: const Text(
-                    'حفظ وتطبيق الإعدادات',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  onPressed: _isSaving ? null : _saveConfig,
-                ),
-                const SizedBox(height: 16),
 
-                // زر تصفير الصدارة
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  // عدد الأسئلة
+                  ListTile(
+                    title: const Text(
+                      'عدد أسئلة الجولة',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    subtitle: Text(
+                      '$_questionCount أسئلة في كل تحدٍ',
+                      style: const TextStyle(color: Color(0xFFFF9800)),
+                    ),
+                    trailing: DropdownButton<int>(
+                      value: _questionCount,
+                      dropdownColor: const Color(0xFF1E293B),
+                      style: const TextStyle(color: Colors.white),
+                      items: [5, 10, 15, 20, 25]
+                          .map(
+                            (q) => DropdownMenuItem(
+                              value: q,
+                              child: Text('$q أسئلة'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _questionCount = v!),
                     ),
                   ),
-                  icon: const Icon(Icons.delete_forever),
-                  label: const Text('تصفير وإعادة ضبط لوحة الصدارة'),
-                  onPressed: _confirmResetLeaderboard,
-                ),
-              ],
-            ),
+
+                  // حصر التحدي بتصنيف معين
+                  ListTile(
+                    title: const Text(
+                      'نطاق وتصنيف الأسئلة',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    subtitle: const Text(
+                      'حصر التحدي في مجال تكتيكي معين',
+                      style: TextStyle(color: Colors.white60),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _targetCategory,
+                      dropdownColor: const Color(0xFF1E293B),
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFF1E2230),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      items: _categories.entries
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(e.value),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _targetCategory = v!),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // مضاعف السلسلة
+                  SwitchListTile(
+                    title: const Text(
+                      'مضاعف السلسلة (Combo Multiplier)',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    subtitle: const Text(
+                      'مكافأة الإجابات المتتالية بنقاط x1.5',
+                      style: TextStyle(color: Colors.white60),
+                    ),
+                    value: _enableCombo,
+                    activeThumbColor: const Color(0xFFFF9800),
+                    onChanged: (v) => setState(() => _enableCombo = v),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // زر الحفظ
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF9800),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.black,
+                            ),
+                          )
+                        : const Icon(Icons.save),
+                    label: const Text(
+                      'حفظ وتطبيق الإعدادات',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    onPressed: _isSaving ? null : _saveConfig,
+                  ),
+                  const SizedBox(height: 16),
+
+                  // زر تصفير الصدارة
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.delete_forever),
+                    label: const Text('تصفير وإعادة ضبط لوحة الصدارة'),
+                    onPressed: _confirmResetLeaderboard,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

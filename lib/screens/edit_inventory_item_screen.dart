@@ -1,4 +1,5 @@
-﻿import 'package:animate_do/animate_do.dart';
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'package:animate_do/animate_do.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:flutter/material.dart';
@@ -81,148 +82,150 @@ class _EditInventoryItemScreenState extends State<EditInventoryItemScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          _isEditing ? l10n.editInventoryItem : l10n.addInventoryItem,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
           ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save, color: Colors.green),
-            onPressed: _saveItem,
+          title: Text(
+            _isEditing ? l10n.editInventoryItem : l10n.addInventoryItem,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    // 1. هيدر أيقوني
-                    FadeInDown(
-                      duration: const Duration(milliseconds: 800),
-                      child: Container(
-                        padding: const EdgeInsets.all(30),
-                        decoration: BoxDecoration(
-                          color: _cardColor,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: _primaryColor.withValues(alpha: 0.2),
-                              blurRadius: 20,
-                              spreadRadius: 5,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.save, color: Colors.green),
+              onPressed: _saveItem,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      // 1. هيدر أيقوني
+                      FadeInDown(
+                        duration: const Duration(milliseconds: 800),
+                        child: Container(
+                          padding: const EdgeInsets.all(30),
+                          decoration: BoxDecoration(
+                            color: _cardColor,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: _primaryColor.withValues(alpha: 0.2),
+                                blurRadius: 20,
+                                spreadRadius: 5,
+                              ),
+                            ],
+                            border: Border.all(
+                              color: _primaryColor.withValues(alpha: 0.5),
+                              width: 2,
                             ),
-                          ],
-                          border: Border.all(
-                            color: _primaryColor.withValues(alpha: 0.5),
-                            width: 2,
                           ),
-                        ),
-                        child: Icon(
-                          Icons.inventory_2_outlined,
-                          size: 60,
-                          color: _primaryColor,
+                          child: Icon(
+                            Icons.inventory_2_outlined,
+                            size: 60,
+                            color: _primaryColor,
+                          ),
                         ),
                       ),
-                    ),
 
-                    const SizedBox(height: 40),
+                      const SizedBox(height: 40),
 
-                    // 2. اسم القطعة
-                    FadeInUp(
-                      delay: const Duration(milliseconds: 200),
-                      child: _buildInputCard(
-                        icon: Icons.label_outline,
-                        label: l10n.itemName,
-                        child: TextFormField(
-                          controller: _nameController,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: "مثال: مروحة احتياطية",
-                            hintStyle: TextStyle(color: Colors.grey.shade600),
-                          ),
-                          validator: (v) => v!.isEmpty ? 'Required' : null,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // 3. الكمية
-                    FadeInUp(
-                      delay: const Duration(milliseconds: 300),
-                      child: _buildInputCard(
-                        icon: Icons.numbers,
-                        label: l10n.totalQuantity,
-                        child: TextFormField(
-                          controller: _totalQuantityController,
-                          style: const TextStyle(color: Colors.white),
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: "0",
-                            hintStyle: TextStyle(color: Colors.grey.shade600),
-                          ),
-                          validator: (v) => v!.isEmpty ? 'Required' : null,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 50),
-
-                    // 4. زر الحفظ الكبير
-                    FadeInUp(
-                      delay: const Duration(milliseconds: 400),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 55,
-                        child: ElevatedButton.icon(
-                          onPressed: _saveItem,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _primaryColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 8,
-                            shadowColor: _primaryColor.withValues(alpha: 0.4),
-                          ),
-                          icon: const Icon(
-                            Icons.check_circle_outline,
-                            color: Colors.black,
-                          ),
-                          label: Text(
-                            l10n.save,
+                      // 2. اسم القطعة
+                      FadeInUp(
+                        delay: const Duration(milliseconds: 200),
+                        child: _buildInputCard(
+                          icon: Icons.label_outline,
+                          label: l10n.itemName,
+                          child: TextFormField(
+                            controller: _nameController,
                             style: const TextStyle(
-                              fontSize: 18,
+                              color: Colors.white,
                               fontWeight: FontWeight.bold,
+                            ),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: "مثال: مروحة احتياطية",
+                              hintStyle: TextStyle(color: Colors.grey.shade600),
+                            ),
+                            validator: (v) => v!.isEmpty ? 'Required' : null,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // 3. الكمية
+                      FadeInUp(
+                        delay: const Duration(milliseconds: 300),
+                        child: _buildInputCard(
+                          icon: Icons.numbers,
+                          label: l10n.totalQuantity,
+                          child: TextFormField(
+                            controller: _totalQuantityController,
+                            style: const TextStyle(color: Colors.white),
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: "0",
+                              hintStyle: TextStyle(color: Colors.grey.shade600),
+                            ),
+                            validator: (v) => v!.isEmpty ? 'Required' : null,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 50),
+
+                      // 4. زر الحفظ الكبير
+                      FadeInUp(
+                        delay: const Duration(milliseconds: 400),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 55,
+                          child: ElevatedButton.icon(
+                            onPressed: _saveItem,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _primaryColor,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              elevation: 8,
+                              shadowColor: _primaryColor.withValues(alpha: 0.4),
+                            ),
+                            icon: const Icon(
+                              Icons.check_circle_outline,
                               color: Colors.black,
                             ),
+                            label: Text(
+                              l10n.save,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 

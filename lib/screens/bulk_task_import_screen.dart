@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // lib/screens/bulk_task_import_screen.dart
 
 import 'dart:convert';
@@ -89,93 +90,97 @@ class _BulkTaskImportScreenState extends State<BulkTaskImportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        title: const Text(
-          'استيراد واجبات مجمعة',
-          style: TextStyle(color: Colors.white),
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          title: const Text(
+            'استيراد واجبات مجمعة',
+            style: TextStyle(color: Colors.white),
+          ),
+          iconTheme: const IconThemeData(color: Colors.white),
         ),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _primaryColor.withValues(alpha: 0.5)),
-              ),
-              child: const Text(
-                'قم بلصق مصفوفة JSON الخاصة بالواجبات هنا. تأكد من احتواء الكائنات على: title, type, targetValue, unit.',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Container(
+        body: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: _cardColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: TextField(
-                  controller: _jsonController,
-                  maxLines: null,
-                  expands: true,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText:
-                        '[\n  { "title": "...", "type": "counter", ... }\n]',
-                    hintStyle: TextStyle(color: Colors.white24),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.all(16),
+                  color: _primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _primaryColor.withValues(alpha: 0.5),
                   ),
                 ),
+                child: const Text(
+                  'قم بلصق مصفوفة JSON الخاصة بالواجبات هنا. تأكد من احتواء الكائنات على: title, type, targetValue, unit.',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            if (_isProcessing) ...[
-              LinearProgressIndicator(
-                value: _progress,
-                color: _primaryColor,
-                backgroundColor: Colors.white12,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'جاري المعالجة: ${(_progress * 100).toInt()}%',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white),
-              ),
-            ] else
-              ElevatedButton.icon(
-                onPressed: _executeBulkImport,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryColor,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
+              const SizedBox(height: 16),
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: _cardColor,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                ),
-                icon: const Icon(Icons.upload_file, color: Colors.black),
-                label: const Text(
-                  'بدء الاستيراد',
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                  child: TextField(
+                    controller: _jsonController,
+                    maxLines: null,
+                    expands: true,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText:
+                          '[\n  { "title": "...", "type": "counter", ... }\n]',
+                      hintStyle: TextStyle(color: Colors.white24),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.all(16),
+                    ),
                   ),
                 ),
               ),
-          ],
+              const SizedBox(height: 16),
+              if (_isProcessing) ...[
+                LinearProgressIndicator(
+                  value: _progress,
+                  color: _primaryColor,
+                  backgroundColor: Colors.white12,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'جاري المعالجة: ${(_progress * 100).toInt()}%',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ] else
+                ElevatedButton.icon(
+                  onPressed: _executeBulkImport,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.upload_file, color: Colors.black),
+                  label: const Text(
+                    'بدء الاستيراد',
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

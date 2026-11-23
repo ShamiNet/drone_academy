@@ -1,5 +1,9 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../widgets/copyable_email.dart';
+import '../widgets/safe_image_avatar.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/screens/profile_screen.dart';
 import 'package:drone_academy/screens/trainee_profile_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -61,388 +65,398 @@ class UserDetailsScreen extends StatelessWidget {
       return TraineeProfileScreen(traineeData: userData);
     }
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: forceInfoView
-            ? const Text("الملف الشخصي", style: TextStyle(color: Colors.white))
-            : null,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          if (amIAdmin || isMe)
-            FadeInRight(
-              child: Container(
-                margin: const EdgeInsets.only(right: 16),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: const Icon(Icons.edit, color: Colors.white),
-                  tooltip: 'تعديل',
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          ProfileScreen(setLocale: (l) {}, userData: userData),
-                    ),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: bgColor,
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          title: forceInfoView
+              ? const Text(
+                  "الملف الشخصي",
+                  style: TextStyle(color: Colors.white),
+                )
+              : null,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
+          ),
+          actions: [
+            if (amIAdmin || isMe)
+              FadeInRight(
+                child: Container(
+                  margin: const EdgeInsets.only(right: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
                   ),
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // 1. الهيدر والصورة
-            Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  height: 240,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [accentColor, bgColor],
-                    ),
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(40),
-                      bottomRight: Radius.circular(40),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: -60,
-                  child: FadeInDown(
-                    duration: const Duration(milliseconds: 800),
-                    child: GestureDetector(
-                      onTap: (photoUrl != null && photoUrl.isNotEmpty)
-                          ? () => _showFullscreenImage(context, photoUrl)
-                          : null,
-                      child: Hero(
-                        tag:
-                            'user_avatar_${userData['uid'] ?? userData['id']}', // Hero Animation
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: bgColor,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.5),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: CircleAvatar(
-                            radius: 70,
-                            backgroundColor: cardColor,
-                            backgroundImage:
-                                (photoUrl != null && photoUrl.isNotEmpty)
-                                ? CachedNetworkImageProvider(photoUrl)
-                                : null,
-                            child: (photoUrl == null)
-                                ? const Icon(
-                                    Icons.person,
-                                    size: 70,
-                                    color: Colors.grey,
-                                  )
-                                : null,
-                          ),
+                  child: IconButton(
+                    icon: const Icon(Icons.edit, color: Colors.white),
+                    tooltip: 'تعديل',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ProfileScreen(
+                          setLocale: (l) {},
+                          userData: userData,
                         ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
-
-            const SizedBox(height: 70),
-
-            // 2. الاسم والرتبة
-            FadeInUp(
-              delay: const Duration(milliseconds: 200),
-              child: Column(
+              ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              // 1. الهيدر والصورة
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
                 children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _getRoleColor(role).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: _getRoleColor(role), width: 1),
-                    ),
-                    child: Text(
-                      role.toUpperCase(),
-                      style: TextStyle(
-                        color: _getRoleColor(role),
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
+                    height: 240,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [accentColor, bgColor],
+                      ),
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(40),
+                        bottomRight: Radius.circular(40),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    email,
-                    style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                  Positioned(
+                    bottom: -60,
+                    child: FadeInDown(
+                      duration: const Duration(milliseconds: 800),
+                      child: GestureDetector(
+                        onTap: (photoUrl != null && photoUrl.isNotEmpty)
+                            ? () => _showFullscreenImage(context, photoUrl)
+                            : null,
+                        child: Hero(
+                          tag:
+                              'user_avatar_${userData['uid'] ?? userData['id']}', // Hero Animation
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: bgColor,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: SafeImageAvatar(
+                              radius: 70,
+                              backgroundColor: cardColor,
+                              image: (photoUrl != null && photoUrl.isNotEmpty)
+                                  ? CachedNetworkImageProvider(photoUrl)
+                                  : null,
+                              placeholder: const Icon(
+                                Icons.person,
+                                size: 70,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
 
-            const SizedBox(height: 30),
+              const SizedBox(height: 70),
 
-            // 3. النبذة
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: FadeInUp(
-                delay: const Duration(milliseconds: 300),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.05),
+              // 2. الاسم والرتبة
+              FadeInUp(
+                delay: const Duration(milliseconds: 200),
+                child: Column(
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.format_quote, color: Colors.grey),
-                      const SizedBox(height: 8),
-                      Text(
-                        bio,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          height: 1.5,
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _getRoleColor(role).withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _getRoleColor(role),
+                          width: 1,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            // 4. التفاصيل الكاملة
-            if (canViewFullDetails)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSectionTitle(
-                      "المعلومات المهنية",
-                      Icons.work,
-                      primaryColor,
+                      child: Text(
+                        role.toUpperCase(),
+                        style: TextStyle(
+                          color: _getRoleColor(role),
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
-                    _buildInfoCard([
-                      _InfoItem(
-                        "الرقم العسكري",
-                        userData['militaryNumber']?.toString(),
-                        Icons.badge,
+                    const SizedBox(height: 10),
+                    CopyableEmail(
+                      email,
+                      style: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 14,
                       ),
-                      _InfoItem(
-                        "اللقب",
-                        userData['nickname']?.toString(),
-                        Icons.star,
-                      ),
-                      _InfoItem(
-                        "الاختصاص",
-                        userData['specialization']?.toString(),
-                        Icons.engineering,
-                      ),
-                      _InfoItem(
-                        "الصفة",
-                        userData['attribute']?.toString(),
-                        Icons.label,
-                      ),
-                      _InfoItem(
-                        "العمل",
-                        userData['job']?.toString(),
-                        Icons.business,
-                      ),
-                      _InfoItem(
-                        "المجموعة",
-                        userData['groupName']?.toString(),
-                        Icons.group,
-                      ),
-                      // عرض الوحدة
-                      _InfoItem(
-                        "نوع الوحدة",
-                        _unitTypeLabel(userData['unitType']),
-                        Icons.flag,
-                        onTap:
-                            _unitTypeLabel(userData['unitType']) != 'غير محدد'
-                            ? () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => _FilteredUsersScreen(
-                                      title:
-                                          'المستخدمون ضمن ${_unitTypeLabel(userData['unitType'])}',
-                                      filterType: _UserFilterType.unitType,
-                                      filterValue: userData['unitType']
-                                          .toString(),
-                                      filterLabel: _unitTypeLabel(
-                                        userData['unitType'],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                            : null,
-                      ),
-                      _InfoItem(
-                        "التبعية",
-                        _divisionLabel(userData),
-                        Icons.account_tree,
-                        onTap: _divisionLabel(userData).isNotEmpty
-                            ? () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => _FilteredUsersScreen(
-                                      title:
-                                          'المستخدمون ضمن ${_divisionLabel(userData)}',
-                                      filterType: _UserFilterType.affiliation,
-                                      filterValue: affiliationFromDivision(
-                                        _divisionLabel(userData),
-                                      ),
-                                      filterLabel: _divisionLabel(userData),
-                                    ),
-                                  ),
-                                );
-                              }
-                            : null,
-                      ),
-                    ]),
-
-                    const SizedBox(height: 24),
-                    _buildSectionTitle(
-                      "معلومات شخصية",
-                      Icons.person,
-                      Colors.greenAccent,
                     ),
-                    _buildInfoCard([
-                      _InfoItem(
-                        "العمر",
-                        userData['age']?.toString(),
-                        Icons.cake,
-                      ),
-                      _InfoItem(
-                        "البلد",
-                        userData['country']?.toString(),
-                        Icons.public,
-                      ),
-                      // عرض الحالة الاجتماعية
-                      _InfoItem(
-                        "الحالة الاجتماعية",
-                        userData['maritalStatus'] == 'married'
-                            ? 'متزوج'
-                            : (userData['maritalStatus'] == 'single'
-                                  ? 'أعزب'
-                                  : 'غير محدد'),
-                        Icons.family_restroom,
-                      ),
-                      _InfoItem(
-                        "تاريخ الانضمام",
-                        _formatDate(userData['createdAt']?.toString()),
-                        Icons.calendar_month,
-                      ),
-                    ]),
-
-                    const SizedBox(height: 24),
-                    _buildSectionTitle(
-                      "التواصل",
-                      Icons.contact_phone,
-                      Colors.blueAccent,
-                    ),
-                    _buildInfoCard([
-                      _InfoItem(
-                        "الرقم السوري",
-                        userData['phoneSyria']?.toString(),
-                        Icons.phone,
-                      ),
-                      _InfoItem(
-                        "واتس اب",
-                        userData['whatsapp']?.toString(),
-                        Icons.chat,
-                      ),
-                      _InfoItem(
-                        "تلغرام",
-                        userData['telegram']?.toString(),
-                        Icons.send,
-                      ),
-                    ]),
-
-                    const SizedBox(height: 24),
-                    _buildSectionTitle(
-                      "إضافي",
-                      Icons.folder_special,
-                      Colors.purpleAccent,
-                    ),
-                    _buildInfoCard([
-                      _InfoItem(
-                        "التزكية",
-                        userData['recommendation']?.toString(),
-                        Icons.thumb_up,
-                      ),
-                    ]),
                   ],
                 ),
-              )
-            else
-              FadeInUp(
-                delay: const Duration(milliseconds: 400),
-                child: Container(
-                  margin: const EdgeInsets.all(20),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: Colors.grey.withValues(alpha: 0.3),
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.lock_outline, color: Colors.grey),
-                      SizedBox(width: 10),
-                      Text(
-                        "باقي المعلومات خاصة",
-                        style: TextStyle(color: Colors.grey),
+              ),
+
+              const SizedBox(height: 30),
+
+              // 3. النبذة
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: FadeInUp(
+                  delay: const Duration(milliseconds: 300),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.05),
                       ),
-                    ],
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.format_quote, color: Colors.grey),
+                        const SizedBox(height: 8),
+                        Text(
+                          bio,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            const SizedBox(height: 40),
-          ],
+
+              const SizedBox(height: 30),
+
+              // 4. التفاصيل الكاملة
+              if (canViewFullDetails)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionTitle(
+                        "المعلومات المهنية",
+                        Icons.work,
+                        primaryColor,
+                      ),
+                      _buildInfoCard([
+                        _InfoItem(
+                          "الرقم العسكري",
+                          userData['militaryNumber']?.toString(),
+                          Icons.badge,
+                        ),
+                        _InfoItem(
+                          "اللقب",
+                          userData['nickname']?.toString(),
+                          Icons.star,
+                        ),
+                        _InfoItem(
+                          "الاختصاص",
+                          userData['specialization']?.toString(),
+                          Icons.engineering,
+                        ),
+                        _InfoItem(
+                          "الصفة",
+                          userData['attribute']?.toString(),
+                          Icons.label,
+                        ),
+                        _InfoItem(
+                          "العمل",
+                          userData['job']?.toString(),
+                          Icons.business,
+                        ),
+                        _InfoItem(
+                          "المجموعة",
+                          userData['groupName']?.toString(),
+                          Icons.group,
+                        ),
+                        // عرض الوحدة
+                        _InfoItem(
+                          "نوع الوحدة",
+                          _unitTypeLabel(userData['unitType']),
+                          Icons.flag,
+                          onTap:
+                              _unitTypeLabel(userData['unitType']) != 'غير محدد'
+                              ? () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => _FilteredUsersScreen(
+                                        title:
+                                            'المستخدمون ضمن ${_unitTypeLabel(userData['unitType'])}',
+                                        filterType: _UserFilterType.unitType,
+                                        filterValue: userData['unitType']
+                                            .toString(),
+                                        filterLabel: _unitTypeLabel(
+                                          userData['unitType'],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              : null,
+                        ),
+                        _InfoItem(
+                          "التبعية",
+                          _divisionLabel(userData),
+                          Icons.account_tree,
+                          onTap: _divisionLabel(userData).isNotEmpty
+                              ? () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => _FilteredUsersScreen(
+                                        title:
+                                            'المستخدمون ضمن ${_divisionLabel(userData)}',
+                                        filterType: _UserFilterType.affiliation,
+                                        filterValue: affiliationFromDivision(
+                                          _divisionLabel(userData),
+                                        ),
+                                        filterLabel: _divisionLabel(userData),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              : null,
+                        ),
+                      ]),
+
+                      const SizedBox(height: 24),
+                      _buildSectionTitle(
+                        "معلومات شخصية",
+                        Icons.person,
+                        Colors.greenAccent,
+                      ),
+                      _buildInfoCard([
+                        _InfoItem(
+                          "العمر",
+                          userData['age']?.toString(),
+                          Icons.cake,
+                        ),
+                        _InfoItem(
+                          "البلد",
+                          userData['country']?.toString(),
+                          Icons.public,
+                        ),
+                        // عرض الحالة الاجتماعية
+                        _InfoItem(
+                          "الحالة الاجتماعية",
+                          userData['maritalStatus'] == 'married'
+                              ? 'متزوج'
+                              : (userData['maritalStatus'] == 'single'
+                                    ? 'أعزب'
+                                    : 'غير محدد'),
+                          Icons.family_restroom,
+                        ),
+                        _InfoItem(
+                          "تاريخ الانضمام",
+                          _formatDate(userData['createdAt']),
+                          Icons.calendar_month,
+                        ),
+                      ]),
+
+                      const SizedBox(height: 24),
+                      _buildSectionTitle(
+                        "التواصل",
+                        Icons.contact_phone,
+                        Colors.blueAccent,
+                      ),
+                      _buildInfoCard([
+                        _InfoItem(
+                          "الرقم السوري",
+                          userData['phoneSyria']?.toString(),
+                          Icons.phone,
+                        ),
+                        _InfoItem(
+                          "واتس اب",
+                          userData['whatsapp']?.toString(),
+                          Icons.chat,
+                        ),
+                        _InfoItem(
+                          "تلغرام",
+                          userData['telegram']?.toString(),
+                          Icons.send,
+                        ),
+                      ]),
+
+                      const SizedBox(height: 24),
+                      _buildSectionTitle(
+                        "إضافي",
+                        Icons.folder_special,
+                        Colors.purpleAccent,
+                      ),
+                      _buildInfoCard([
+                        _InfoItem(
+                          "التزكية",
+                          userData['recommendation']?.toString(),
+                          Icons.thumb_up,
+                        ),
+                      ]),
+                    ],
+                  ),
+                )
+              else
+                FadeInUp(
+                  delay: const Duration(milliseconds: 400),
+                  child: Container(
+                    margin: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Colors.grey.withValues(alpha: 0.3),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.lock_outline, color: Colors.grey),
+                        SizedBox(width: 10),
+                        Text(
+                          "باقي المعلومات خاصة",
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 40),
+            ],
+          ),
         ),
       ),
     );
@@ -558,14 +572,14 @@ class UserDetailsScreen extends StatelessWidget {
     );
   }
 
-  String _formatDate(String? dateString) {
-    if (dateString == null) return '';
-    try {
-      final date = DateTime.parse(dateString);
-      return DateFormat('yyyy/MM/dd').format(date);
-    } catch (e) {
-      return dateString;
-    }
+  String _formatDate(Object? value) {
+    final date = switch (value) {
+      Timestamp timestamp => timestamp.toDate().toUtc(),
+      DateTime date => date,
+      String text => DateTime.tryParse(text.trim()),
+      _ => null,
+    };
+    return date == null ? '' : DateFormat('yyyy/MM/dd').format(date);
   }
 
   static void _showFullscreenImage(BuildContext context, String imageUrl) {
@@ -675,78 +689,78 @@ class _FilteredUsersScreenState extends State<_FilteredUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF111318),
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: const Color(0xFF111318),
-        title: Text(widget.title),
-      ),
-      body: FutureBuilder<List<dynamic>>(
-        future: _usersFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF111318),
+          title: Text(widget.title),
+        ),
+        body: FutureBuilder<List<dynamic>>(
+          future: _usersFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-          final users = snapshot.data ?? [];
-          if (users.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  'لا يوجد مستخدمون ضمن ${widget.filterLabel}',
-                  style: const TextStyle(color: Colors.white70),
-                  textAlign: TextAlign.center,
+            final users = snapshot.data ?? [];
+            if (users.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'لا يوجد مستخدمون ضمن ${widget.filterLabel}',
+                    style: const TextStyle(color: Colors.white70),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
+              );
+            }
+
+            return RefreshIndicator(
+              onRefresh: _onRefresh,
+              child: ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: users.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final user = users[index] as Map<String, dynamic>;
+                  final name = (user['displayName'] ?? 'Unknown').toString();
+                  final email = (user['email'] ?? '').toString();
+
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E2230),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: Colors.grey.shade800,
+                        child: Text(
+                          name.isNotEmpty ? name[0].toUpperCase() : '?',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                      title: Text(
+                        name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: CopyableEmail(
+                        email,
+                        style: const TextStyle(color: Colors.white60),
+                      ),
+                    ),
+                  );
+                },
               ),
             );
-          }
-
-          return RefreshIndicator(
-            onRefresh: _onRefresh,
-            child: ListView.separated(
-              padding: const EdgeInsets.all(12),
-              itemCount: users.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final user = users[index] as Map<String, dynamic>;
-                final name = (user['displayName'] ?? 'Unknown').toString();
-                final email = (user['email'] ?? '').toString();
-
-                return Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E2230),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Colors.grey.shade800,
-                      child: Text(
-                        name.isNotEmpty ? name[0].toUpperCase() : '?',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                    title: Text(
-                      name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      email,
-                      style: const TextStyle(color: Colors.white60),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                );
-              },
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }

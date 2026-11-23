@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // lib/screens/edit_task_screen.dart
 //
 // شاشة إنشاء/تعديل واجب يومي: النوع، الاستهداف، التكرار، الموعد النهائي،
@@ -135,13 +136,27 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      firstDate: DateTime(2000),
       lastDate: DateTime.now().add(const Duration(days: 3650)),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
+      TimeOfDay? startTime;
+      if (isStart) {
+        startTime = await showTimePicker(
+          context: context,
+          initialTime: TimeOfDay.fromDateTime(_startDate ?? DateTime.now()),
+        );
+        if (startTime == null || !mounted) return;
+      }
       setState(() {
         if (isStart) {
-          _startDate = picked;
+          _startDate = DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            startTime!.hour,
+            startTime.minute,
+          );
         } else {
           _endDate = picked;
         }
@@ -215,7 +230,8 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
       'assignUserIds': _assignMode == 'users' ? _selectedUserIds.toList() : [],
       'recurrence': _recurrence,
       'daysOfWeek': _recurrence == 'weekly' ? _daysOfWeek.toList() : [],
-      if (_startDate != null) 'startDate': _startDate!.toIso8601String(),
+      'startDate': _startDate?.toIso8601String(),
+      'startAtMillis': _startDate?.millisecondsSinceEpoch,
       if (_endDate != null) 'endDate': _endDate!.toIso8601String(),
       'dailyDeadlineTime': deadlineTimeStr,
       'priority': _priority,
@@ -297,409 +313,424 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(
-          _isEditing ? 'تعديل الواجب' : 'إنشاء واجب جديد',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+          title: Text(
+            _isEditing ? 'تعديل الواجب' : 'إنشاء واجب جديد',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
+          centerTitle: true,
         ),
-        centerTitle: true,
-      ),
-      body: _isSaving
-          ? Center(child: CircularProgressIndicator(color: _primaryColor))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // العنوان والوصف
-                    _sectionCard(
-                      title: 'تفاصيل الواجب',
-                      child: Column(
-                        children: [
-                          TextFormField(
-                            controller: _titleController,
-                            style: const TextStyle(color: Colors.white),
-                            decoration: const InputDecoration(
-                              labelText: 'عنوان الواجب',
-                              labelStyle: TextStyle(color: Colors.grey),
-                              border: OutlineInputBorder(),
+        body: _isSaving
+            ? Center(child: CircularProgressIndicator(color: _primaryColor))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // العنوان والوصف
+                      _sectionCard(
+                        title: 'تفاصيل الواجب',
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _titleController,
+                              style: const TextStyle(color: Colors.white),
+                              decoration: const InputDecoration(
+                                labelText: 'عنوان الواجب',
+                                labelStyle: TextStyle(color: Colors.grey),
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? 'مطلوب'
+                                  : null,
                             ),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'مطلوب'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _descriptionController,
-                            style: const TextStyle(color: Colors.white),
-                            maxLines: 3,
-                            decoration: const InputDecoration(
-                              labelText: 'الوصف (اختياري)',
-                              labelStyle: TextStyle(color: Colors.grey),
-                              border: OutlineInputBorder(),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _descriptionController,
+                              style: const TextStyle(color: Colors.white),
+                              maxLines: 3,
+                              decoration: const InputDecoration(
+                                labelText: 'الوصف (اختياري)',
+                                labelStyle: TextStyle(color: Colors.grey),
+                                border: OutlineInputBorder(),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
 
-                    // نوع الواجب
-                    _sectionCard(
-                      title: 'نوع الواجب',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _choiceChipsRow<String>(
-                            values: const ['counter', 'checklist', 'boolean'],
-                            selected: _type,
-                            labelBuilder: (v) => v == 'counter'
-                                ? 'رقمي (هدف تراكمي)'
-                                : v == 'checklist'
-                                ? 'قائمة خطوات'
-                                : 'إتمام بسيط',
-                            onSelected: (v) => setState(() => _type = v),
-                          ),
-                          const SizedBox(height: 12),
-                          if (_type == 'counter')
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _targetValueController,
-                                    keyboardType: TextInputType.number,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: const InputDecoration(
-                                      labelText: 'الهدف (مثال: 100)',
-                                      labelStyle: TextStyle(color: Colors.grey),
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _unitController,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: const InputDecoration(
-                                      labelText: 'الوحدة (مثال: ضغطة)',
-                                      labelStyle: TextStyle(color: Colors.grey),
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      // نوع الواجب
+                      _sectionCard(
+                        title: 'نوع الواجب',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _choiceChipsRow<String>(
+                              values: const ['counter', 'checklist', 'boolean'],
+                              selected: _type,
+                              labelBuilder: (v) => v == 'counter'
+                                  ? 'رقمي (هدف تراكمي)'
+                                  : v == 'checklist'
+                                  ? 'قائمة خطوات'
+                                  : 'إتمام بسيط',
+                              onSelected: (v) => setState(() => _type = v),
                             ),
-                          if (_type == 'checklist')
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _newChecklistItemController,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                        ),
-                                        decoration: const InputDecoration(
-                                          labelText: 'عنصر جديد',
-                                          labelStyle: TextStyle(
-                                            color: Colors.grey,
-                                          ),
-                                          border: OutlineInputBorder(),
-                                        ),
-                                        onFieldSubmitted: (_) =>
-                                            _addChecklistItem(),
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: Icon(
-                                        Icons.add_circle,
-                                        color: _primaryColor,
-                                      ),
-                                      onPressed: _addChecklistItem,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                ..._checklistItems.map(
-                                  (item) => ListTile(
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(
-                                      Icons.check_box_outline_blank,
-                                      color: Colors.white54,
-                                      size: 18,
-                                    ),
-                                    title: Text(
-                                      item.text,
+                            const SizedBox(height: 12),
+                            if (_type == 'counter')
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _targetValueController,
+                                      keyboardType: TextInputType.number,
                                       style: const TextStyle(
                                         color: Colors.white,
                                       ),
+                                      decoration: const InputDecoration(
+                                        labelText: 'الهدف (مثال: 100)',
+                                        labelStyle: TextStyle(
+                                          color: Colors.grey,
+                                        ),
+                                        border: OutlineInputBorder(),
+                                      ),
                                     ),
-                                    trailing: IconButton(
-                                      icon: const Icon(
-                                        Icons.close,
-                                        color: Colors.red,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _unitController,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        labelText: 'الوحدة (مثال: ضغطة)',
+                                        labelStyle: TextStyle(
+                                          color: Colors.grey,
+                                        ),
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (_type == 'checklist')
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller:
+                                              _newChecklistItemController,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                          decoration: const InputDecoration(
+                                            labelText: 'عنصر جديد',
+                                            labelStyle: TextStyle(
+                                              color: Colors.grey,
+                                            ),
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          onFieldSubmitted: (_) =>
+                                              _addChecklistItem(),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: Icon(
+                                          Icons.add_circle,
+                                          color: _primaryColor,
+                                        ),
+                                        onPressed: _addChecklistItem,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ..._checklistItems.map(
+                                    (item) => ListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: const Icon(
+                                        Icons.check_box_outline_blank,
+                                        color: Colors.white54,
                                         size: 18,
                                       ),
-                                      onPressed: () => setState(
-                                        () => _checklistItems.remove(item),
+                                      title: Text(
+                                        item.text,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                        ),
                                       ),
+                                      trailing: IconButton(
+                                        icon: const Icon(
+                                          Icons.close,
+                                          color: Colors.red,
+                                          size: 18,
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _checklistItems.remove(item),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (_type == 'boolean')
+                              const Text(
+                                'المستخدم سيحدد هذا الواجب كـ "تم الإنجاز" مباشرة.',
+                                style: TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      // الاستهداف
+                      _sectionCard(
+                        title: 'من هو المستهدف بهذا الواجب؟',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _choiceChipsRow<String>(
+                              values: const ['all', 'role', 'users'],
+                              selected: _assignMode,
+                              labelBuilder: (v) => v == 'all'
+                                  ? 'جميع المستخدمين'
+                                  : v == 'role'
+                                  ? 'دور محدد'
+                                  : 'مستخدمون محددون',
+                              onSelected: (v) {
+                                setState(() => _assignMode = v);
+                                if (v == 'users') _loadUsers();
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            if (_assignMode == 'role')
+                              _choiceChipsRow<String>(
+                                values: _roleOptions,
+                                selected: _assignRole,
+                                labelBuilder: (v) => _roleLabels[v] ?? v,
+                                onSelected: (v) =>
+                                    setState(() => _assignRole = v),
+                              ),
+                            if (_assignMode == 'users') _buildUserPicker(),
+                          ],
+                        ),
+                      ),
+
+                      // التكرار
+                      _sectionCard(
+                        title: 'تكرار الواجب',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _choiceChipsRow<String>(
+                              values: const ['once', 'weekly'],
+                              selected: _recurrence,
+                              labelBuilder: (v) =>
+                                  v == 'once' ? 'مرة واحدة' : 'أسبوعي',
+                              onSelected: (v) =>
+                                  setState(() => _recurrence = v),
+                            ),
+                            const SizedBox(height: 12),
+                            if (_recurrence == 'weekly')
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: List.generate(7, (i) {
+                                  final day = i + 1;
+                                  final isSelected = _daysOfWeek.contains(day);
+                                  return FilterChip(
+                                    label: Text(TaskModel.weekdayLabels[day]),
+                                    selected: isSelected,
+                                    onSelected: (v) {
+                                      setState(() {
+                                        if (v) {
+                                          _daysOfWeek.add(day);
+                                        } else {
+                                          _daysOfWeek.remove(day);
+                                        }
+                                      });
+                                    },
+                                    selectedColor: _accentColor,
+                                    backgroundColor: _bgColor,
+                                    labelStyle: TextStyle(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : Colors.white70,
+                                    ),
+                                  );
+                                }),
+                              ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _pickDate(isStart: true),
+                                    icon: const Icon(
+                                      Icons.calendar_today,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      _startDate == null
+                                          ? 'تاريخ ووقت البدء'
+                                          : DateFormat(
+                                              'yyyy-MM-dd HH:mm',
+                                            ).format(_startDate!),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _pickDate(isStart: false),
+                                    icon: const Icon(
+                                      Icons.event_busy,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      _endDate == null
+                                          ? 'تاريخ الانتهاء'
+                                          : DateFormat(
+                                              'yyyy-MM-dd',
+                                            ).format(_endDate!),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                          if (_type == 'boolean')
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _pickDeadlineTime,
+                              icon: const Icon(Icons.access_time, size: 16),
+                              label: Text(
+                                'الموعد النهائي اليومي: ${_dailyDeadlineTime.format(context)}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // الأولوية والتذكير والصورة
+                      _sectionCard(
+                        title: 'إعدادات إضافية',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             const Text(
-                              'المستخدم سيحدد هذا الواجب كـ "تم الإنجاز" مباشرة.',
+                              'الأولوية',
                               style: TextStyle(
-                                color: Colors.white54,
+                                color: Colors.white70,
                                 fontSize: 12,
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-
-                    // الاستهداف
-                    _sectionCard(
-                      title: 'من هو المستهدف بهذا الواجب؟',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _choiceChipsRow<String>(
-                            values: const ['all', 'role', 'users'],
-                            selected: _assignMode,
-                            labelBuilder: (v) => v == 'all'
-                                ? 'جميع المستخدمين'
-                                : v == 'role'
-                                ? 'دور محدد'
-                                : 'مستخدمون محددون',
-                            onSelected: (v) {
-                              setState(() => _assignMode = v);
-                              if (v == 'users') _loadUsers();
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          if (_assignMode == 'role')
+                            const SizedBox(height: 8),
                             _choiceChipsRow<String>(
-                              values: _roleOptions,
-                              selected: _assignRole,
-                              labelBuilder: (v) => _roleLabels[v] ?? v,
-                              onSelected: (v) =>
-                                  setState(() => _assignRole = v),
+                              values: const ['low', 'medium', 'high'],
+                              selected: _priority,
+                              labelBuilder: (v) => v == 'low'
+                                  ? 'منخفضة'
+                                  : v == 'high'
+                                  ? 'عالية'
+                                  : 'متوسطة',
+                              onSelected: (v) => setState(() => _priority = v),
                             ),
-                          if (_assignMode == 'users') _buildUserPicker(),
-                        ],
-                      ),
-                    ),
-
-                    // التكرار
-                    _sectionCard(
-                      title: 'تكرار الواجب',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _choiceChipsRow<String>(
-                            values: const ['once', 'weekly'],
-                            selected: _recurrence,
-                            labelBuilder: (v) =>
-                                v == 'once' ? 'مرة واحدة' : 'أسبوعي',
-                            onSelected: (v) => setState(() => _recurrence = v),
-                          ),
-                          const SizedBox(height: 12),
-                          if (_recurrence == 'weekly')
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: List.generate(7, (i) {
-                                final day = i + 1;
-                                final isSelected = _daysOfWeek.contains(day);
-                                return FilterChip(
-                                  label: Text(TaskModel.weekdayLabels[day]),
-                                  selected: isSelected,
-                                  onSelected: (v) {
-                                    setState(() {
-                                      if (v) {
-                                        _daysOfWeek.add(day);
-                                      } else {
-                                        _daysOfWeek.remove(day);
-                                      }
-                                    });
-                                  },
-                                  selectedColor: _accentColor,
-                                  backgroundColor: _bgColor,
-                                  labelStyle: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : Colors.white70,
-                                  ),
-                                );
-                              }),
-                            ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _pickDate(isStart: true),
-                                  icon: const Icon(
-                                    Icons.calendar_today,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    _startDate == null
-                                        ? 'تاريخ البدء'
-                                        : DateFormat(
-                                            'yyyy-MM-dd',
-                                          ).format(_startDate!),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _pickDate(isStart: false),
-                                  icon: const Icon(Icons.event_busy, size: 16),
-                                  label: Text(
-                                    _endDate == null
-                                        ? 'تاريخ الانتهاء'
-                                        : DateFormat(
-                                            'yyyy-MM-dd',
-                                          ).format(_endDate!),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: _pickDeadlineTime,
-                            icon: const Icon(Icons.access_time, size: 16),
-                            label: Text(
-                              'الموعد النهائي اليومي: ${_dailyDeadlineTime.format(context)}',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // الأولوية والتذكير والصورة
-                    _sectionCard(
-                      title: 'إعدادات إضافية',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'الأولوية',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _choiceChipsRow<String>(
-                            values: const ['low', 'medium', 'high'],
-                            selected: _priority,
-                            labelBuilder: (v) => v == 'low'
-                                ? 'منخفضة'
-                                : v == 'high'
-                                ? 'عالية'
-                                : 'متوسطة',
-                            onSelected: (v) => setState(() => _priority = v),
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'سياسة إرفاق الصورة',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _choiceChipsRow<String>(
-                            values: const ['off', 'optional', 'required'],
-                            selected: _photoRequirement,
-                            labelBuilder: (v) => v == 'off'
-                                ? 'بدون صورة'
-                                : v == 'required'
-                                ? 'إلزامية'
-                                : 'اختيارية',
-                            onSelected: (v) =>
-                                setState(() => _photoRequirement = v),
-                          ),
-                          const SizedBox(height: 8),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: _reminderEnabled,
-                            activeThumbColor: _primaryColor,
-                            title: const Text(
-                              'تفعيل تذكير المستخدم عند التأخر',
+                            const SizedBox(height: 16),
+                            const Text(
+                              'سياسة إرفاق الصورة',
                               style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
+                                color: Colors.white70,
+                                fontSize: 12,
                               ),
                             ),
-                            onChanged: (v) =>
-                                setState(() => _reminderEnabled = v),
-                          ),
-                          if (_isEditing)
+                            const SizedBox(height: 8),
+                            _choiceChipsRow<String>(
+                              values: const ['off', 'optional', 'required'],
+                              selected: _photoRequirement,
+                              labelBuilder: (v) => v == 'off'
+                                  ? 'بدون صورة'
+                                  : v == 'required'
+                                  ? 'إلزامية'
+                                  : 'اختيارية',
+                              onSelected: (v) =>
+                                  setState(() => _photoRequirement = v),
+                            ),
+                            const SizedBox(height: 8),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              value: _isActive,
-                              activeThumbColor: Colors.green,
+                              value: _reminderEnabled,
+                              activeThumbColor: _primaryColor,
                               title: const Text(
-                                'الواجب نشط',
+                                'تفعيل تذكير المستخدم عند التأخر',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
                                 ),
                               ),
-                              onChanged: (v) => setState(() => _isActive = v),
+                              onChanged: (v) =>
+                                  setState(() => _reminderEnabled = v),
                             ),
-                        ],
+                            if (_isEditing)
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _isActive,
+                                activeThumbColor: Colors.green,
+                                title: const Text(
+                                  'الواجب نشط',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                onChanged: (v) => setState(() => _isActive = v),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
 
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton.icon(
-                        onPressed: _save,
-                        icon: const Icon(Icons.save, color: Colors.black),
-                        label: Text(
-                          _isEditing ? 'حفظ التعديلات' : 'إنشاء الواجب',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton.icon(
+                          onPressed: _save,
+                          icon: const Icon(Icons.save, color: Colors.black),
+                          label: Text(
+                            _isEditing ? 'حفظ التعديلات' : 'إنشاء الواجب',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
                           ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _primaryColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primaryColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 30),
-                  ],
+                      const SizedBox(height: 30),
+                    ],
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 

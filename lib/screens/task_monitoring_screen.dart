@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // lib/screens/task_monitoring_screen.dart
 //
 // لوحة متابعة واجب معيّن (للأونر/الأدمن): إحصائيات، قائمة المستهدفين مع
@@ -138,195 +139,198 @@ class _TaskMonitoringScreenState extends State<TaskMonitoringScreen> {
   @override
   Widget build(BuildContext context) {
     final task = widget.task;
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(
-          task.title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+          title: Text(
+            task.title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        actions: [
-          PopupMenuButton<String>(
-            icon: _isGeneratingReport
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.picture_as_pdf, color: Colors.white),
-            onSelected: (value) => _generateReport(asCsv: value == 'csv'),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'pdf', child: Text('تقرير PDF')),
-              PopupMenuItem(value: 'csv', child: Text('تصدير CSV')),
-            ],
-          ),
-        ],
-      ),
-      body: StreamBuilder<List<dynamic>>(
-        stream: _apiService.streamTaskProgressForTask(task.id),
-        builder: (context, snapshot) {
-          final progressList = (snapshot.data ?? [])
-              .map(
-                (m) => TaskProgressModel.fromMap(Map<String, dynamic>.from(m)),
-              )
-              .toList();
-
-          final completedCount = progressList
-              .where((p) => p.isCompleted)
-              .length;
-          final overdueCount = progressList.where((p) => p.isOverdue).length;
-          final inProgressCount = progressList
-              .where((p) => p.isInProgress)
-              .length;
-          final pendingCount = progressList.where((p) => p.isPending).length;
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (task.description.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          task.description,
-                          style: const TextStyle(color: Colors.white70),
-                        ),
+          actions: [
+            PopupMenuButton<String>(
+              icon: _isGeneratingReport
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
-                    _infoRow(Icons.category, task.typeLabel),
-                    _infoRow(Icons.groups, task.assignmentLabel),
-                    _infoRow(Icons.repeat, task.recurrenceLabel),
-                    _infoRow(Icons.flag, 'الأولوية: ${task.priorityLabel}'),
-                    _infoRow(Icons.camera_alt, task.photoRequirementLabel),
+                    )
+                  : const Icon(Icons.picture_as_pdf, color: Colors.white),
+              onSelected: (value) => _generateReport(asCsv: value == 'csv'),
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'pdf', child: Text('تقرير PDF')),
+                PopupMenuItem(value: 'csv', child: Text('تصدير CSV')),
+              ],
+            ),
+          ],
+        ),
+        body: StreamBuilder<List<dynamic>>(
+          stream: _apiService.streamTaskProgressForTask(task.id),
+          builder: (context, snapshot) {
+            final progressList = (snapshot.data ?? [])
+                .map(
+                  (m) =>
+                      TaskProgressModel.fromMap(Map<String, dynamic>.from(m)),
+                )
+                .toList();
+
+            final completedCount = progressList
+                .where((p) => p.isCompleted)
+                .length;
+            final overdueCount = progressList.where((p) => p.isOverdue).length;
+            final inProgressCount = progressList
+                .where((p) => p.isInProgress)
+                .length;
+            final pendingCount = progressList.where((p) => p.isPending).length;
+
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: _cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (task.description.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            task.description,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                      _infoRow(Icons.category, task.typeLabel),
+                      _infoRow(Icons.groups, task.assignmentLabel),
+                      _infoRow(Icons.repeat, task.recurrenceLabel),
+                      _infoRow(Icons.flag, 'الأولوية: ${task.priorityLabel}'),
+                      _infoRow(Icons.camera_alt, task.photoRequirementLabel),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _statCard('منجز', completedCount, Colors.green),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _statCard(
+                        'قيد التنفيذ',
+                        inProgressCount,
+                        Colors.blueAccent,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _statCard('منجز', completedCount, Colors.green),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _statCard(
-                      'قيد التنفيذ',
-                      inProgressCount,
-                      Colors.blueAccent,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _statCard('متأخر', overdueCount, Colors.redAccent),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _statCard('متأخر', overdueCount, Colors.redAccent),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _statCard('لم يبدأ', pendingCount, Colors.grey),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'المستخدمون المستهدفون',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _statCard('لم يبدأ', pendingCount, Colors.grey),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              if (progressList.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 30),
-                  child: Center(
-                    child: Text(
-                      'لا يوجد تقدم مسجل بعد',
-                      style: TextStyle(color: Colors.white38),
-                    ),
+                const SizedBox(height: 20),
+                const Text(
+                  'المستخدمون المستهدفون',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
                   ),
-                )
-              else
-                ...progressList.map(
-                  (progress) => Card(
-                    color: _cardColor,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      onTap: () => _showProgressDetails(progress),
-                      title: Text(
-                        progress.userName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
+                ),
+                const SizedBox(height: 8),
+                if (progressList.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 30),
+                    child: Center(
+                      child: Text(
+                        'لا يوجد تقدم مسجل بعد',
+                        style: TextStyle(color: Colors.white38),
                       ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: progress.percent / 100,
-                              minHeight: 6,
-                              backgroundColor: Colors.white12,
-                              color: _statusColor(progress.status),
-                            ),
+                    ),
+                  )
+                else
+                  ...progressList.map(
+                    (progress) => Card(
+                      color: _cardColor,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        onTap: () => _showProgressDetails(progress),
+                        title: Text(
+                          progress.userName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            progress.progressLabel,
-                            style: const TextStyle(
-                              color: Colors.white54,
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: progress.percent / 100,
+                                minHeight: 6,
+                                backgroundColor: Colors.white12,
+                                color: _statusColor(progress.status),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              progress.progressLabel,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _statusColor(
+                              progress.status,
+                            ).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            progress.statusLabel,
+                            style: TextStyle(
+                              color: _statusColor(progress.status),
                               fontSize: 11,
                             ),
                           ),
-                        ],
-                      ),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _statusColor(
-                            progress.status,
-                          ).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          progress.statusLabel,
-                          style: TextStyle(
-                            color: _statusColor(progress.status),
-                            fontSize: 11,
-                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -429,6 +433,11 @@ class _ProgressDetailSheetState extends State<_ProgressDetailSheet> {
                                       width: 48,
                                       height: 48,
                                       fit: BoxFit.cover,
+                                      errorWidget: (_, _, _) => const Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                        ),
+                                      ),
                                     ),
                                   )
                                 : const CircleAvatar(child: Icon(Icons.update)),

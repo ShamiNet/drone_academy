@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
@@ -76,133 +77,141 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.createNewAccount),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Image.asset('assets/images/logo.png', height: 100),
-              const SizedBox(height: 32),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.createNewAccount),
+          elevation: 0,
+          backgroundColor: Colors.transparent,
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Image.asset('assets/images/logo.png', height: 100),
+                const SizedBox(height: 32),
 
-              // الاسم الكامل
-              TextFormField(
-                controller: _displayNameController,
-                decoration: InputDecoration(
-                  labelText: l10n.fullName,
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                // الاسم الكامل
+                TextFormField(
+                  controller: _displayNameController,
+                  decoration: InputDecoration(
+                    labelText: l10n.fullName,
+                    prefixIcon: const Icon(Icons.person_outline),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // البريد الإلكتروني
-              TextFormField(
-                controller: _emailController,
-                decoration: InputDecoration(
-                  labelText: l10n.email,
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  border: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                // البريد الإلكتروني
+                TextFormField(
+                  controller: _emailController,
+                  decoration: InputDecoration(
+                    labelText: l10n.email,
+                    prefixIcon: const Icon(Icons.email_outlined),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // كلمة المرور
-              TextFormField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: l10n.password,
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  border: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                // كلمة المرور
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.password,
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
+                const SizedBox(height: 20),
 
-              // 🆕 حقل اختيار التبعية الموحد والمطابق لقاعدة البيانات وشاشة التحكم الاستراتيجي
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: "التبعية الحالية أو اللواء",
-                  prefixIcon: Icon(Icons.flag_outlined),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                // 🆕 حقل اختيار التبعية الموحد والمطابق لقاعدة البيانات وشاشة التحكم الاستراتيجي
+                DropdownButtonFormField<String>(
+                  decoration: const InputDecoration(
+                    labelText: "التبعية الحالية أو اللواء",
+                    prefixIcon: Icon(Icons.flag_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                    ),
+                  ),
+                  initialValue: _selectedDivision,
+                  dropdownColor: const Color(0xFF1E2230),
+                  style: const TextStyle(color: Colors.white),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'اللواء الأول',
+                      child: Text('اللواء الأول'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'اللواء الثاني',
+                      child: Text('اللواء الثاني'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'اللواء الثالث',
+                      child: Text('اللواء الثالث'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'اللواء الرابع',
+                      child: Text('اللواء الرابع'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'المدفعية',
+                      child: Text('المدفعية'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'المركزية',
+                      child: Text('المركزية'),
+                    ),
+                  ],
+                  onChanged: (val) => setState(() => _selectedDivision = val),
+                ),
+                const SizedBox(height: 24),
+
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'التسجيل الذاتي ينشئ حساب متدرب فقط. حسابات المدربين والإدارة تُنشأ بواسطة الإدارة المخولة.',
+                    ),
                   ),
                 ),
-                initialValue: _selectedDivision,
-                dropdownColor: const Color(0xFF1E2230),
-                style: const TextStyle(color: Colors.white),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'اللواء الأول',
-                    child: Text('اللواء الأول'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'اللواء الثاني',
-                    child: Text('اللواء الثاني'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'اللواء الثالث',
-                    child: Text('اللواء الثالث'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'اللواء الرابع',
-                    child: Text('اللواء الرابع'),
-                  ),
-                  DropdownMenuItem(value: 'المدفعية', child: Text('المدفعية')),
-                  DropdownMenuItem(value: 'المركزية', child: Text('المركزية')),
-                ],
-                onChanged: (val) => setState(() => _selectedDivision = val),
-              ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'التسجيل الذاتي ينشئ حساب متدرب فقط. حسابات المدربين والإدارة تُنشأ بواسطة الإدارة المخولة.',
+                // زر التسجيل
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _signUp,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Text(l10n.signUp, style: const TextStyle(fontSize: 18)),
                 ),
-              ),
-              const SizedBox(height: 24),
 
-              // زر التسجيل
-              ElevatedButton(
-                onPressed: _isLoading ? null : _signUp,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Text(l10n.signUp, style: const TextStyle(fontSize: 18)),
-              ),
+                const SizedBox(height: 30),
 
-              const SizedBox(height: 30),
-
-              // اختيار اللغة
-              const LanguageSelector(showTitle: false, isCompact: true),
-            ],
+                // اختيار اللغة
+                const LanguageSelector(showTitle: false, isCompact: true),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,9 +1,7 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'dart:async';
 import 'package:animate_do/animate_do.dart'; // تأكد أن المكتبة مضافة، أو يمكننا استخدام حركات Flutter العادية
-import 'package:drone_academy/screens/app_status_wrapper.dart';
-import 'package:drone_academy/screens/home_screen.dart';
-import 'package:drone_academy/screens/login_screen.dart';
-import 'package:drone_academy/services/api_service.dart';
+import 'package:drone_academy/screens/auth_gate.dart';
 import 'package:drone_academy/services/app_update_service.dart';
 import 'package:drone_academy/services/notification_service.dart';
 import 'package:flutter/material.dart';
@@ -81,152 +79,147 @@ class _SplashScreenState extends State<SplashScreen> {
     // ⚡ تقليل التأخير من 4 ثواني إلى 2 ثانية فقط (اللحد الأدنى لعرض الـ Splash)
     await Future.delayed(const Duration(seconds: 2));
 
-    final isLoggedIn = await ApiService().tryAutoLogin();
-
     if (!mounted) return;
-
-    if (isLoggedIn) {
-      // الكود الجديد ✅
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => AppStatusWrapper(
-            // نمرر الـ HomeScreen كـ child داخل الغلاف
-            child: HomeScreen(
-              setLocale: widget.setLocale,
-              setThemeMode: widget.setThemeMode,
-            ),
-          ),
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => AuthGate(
+          setLocale: widget.setLocale,
+          setThemeMode: widget.setThemeMode,
         ),
-      );
-    } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
-      );
-    }
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // خلفية متدرجة جميلة
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0F172A), // كحلي غامق
-              Color(0xFF1E293B), // افتح قليلاً
-            ],
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        // خلفية متدرجة جميلة
+        body: Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF0F172A), // كحلي غامق
+                Color(0xFF1E293B), // افتح قليلاً
+              ],
+            ),
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Spacer(flex: 2),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Spacer(flex: 2),
 
-            // 1. الشعار مع حركة نبض
-            FadeInDown(
-              duration: const Duration(seconds: 1),
-              child: Container(
-                width: 160,
-                height: 160,
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF9800).withValues(alpha: 0.2),
-                      blurRadius: 30,
-                      spreadRadius: 5,
+              // 1. الشعار مع حركة نبض
+              FadeInDown(
+                duration: const Duration(seconds: 1),
+                child: Container(
+                  width: 160,
+                  height: 160,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black.withValues(alpha: 0.3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF9800).withValues(alpha: 0.2),
+                        blurRadius: 30,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                    border: Border.all(
+                      color: const Color(0xFFFF9800),
+                      width: 2,
                     ),
-                  ],
-                  border: Border.all(color: const Color(0xFFFF9800), width: 2),
-                ),
-                child: Image.asset(
-                  'assets/images/logo.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            // 2. اسم التطبيق
-            FadeInUp(
-              duration: const Duration(seconds: 1),
-              child: const Text(
-                'أكاديمية الدرون',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  fontFamily: 'Cairo',
-                  letterSpacing: 1.5,
+                  ),
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
-            ),
 
-            const Spacer(),
+              const SizedBox(height: 30),
 
-            // 3. منطقة المعلومات المتغيرة (AnimatedSwitcher)
-            SizedBox(
-              height: 80,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 30),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 500),
-                  transitionBuilder:
-                      (Widget child, Animation<double> animation) {
-                        return FadeTransition(opacity: animation, child: child);
-                      },
-                  child: Text(
-                    _droneTips[_currentTipIndex],
-                    key: ValueKey<int>(_currentTipIndex), // مهم للحركة
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 16,
-                      height: 1.5,
-                      fontStyle: FontStyle.italic,
+              // 2. اسم التطبيق
+              FadeInUp(
+                duration: const Duration(seconds: 1),
+                child: const Text(
+                  'أكاديمية الدرون',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    fontFamily: 'Cairo',
+                    letterSpacing: 1.5,
+                  ),
+                ),
+              ),
+
+              const Spacer(),
+
+              // 3. منطقة المعلومات المتغيرة (AnimatedSwitcher)
+              SizedBox(
+                height: 80,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 30),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 500),
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          );
+                        },
+                    child: Text(
+                      _droneTips[_currentTipIndex],
+                      key: ValueKey<int>(_currentTipIndex), // مهم للحركة
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                        height: 1.5,
+                        fontStyle: FontStyle.italic,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            // 4. مؤشر التحميل
-            const SizedBox(
-              width: 30,
-              height: 30,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                color: Color(0xFFFF9800),
+              // 4. مؤشر التحميل
+              const SizedBox(
+                width: 30,
+                height: 30,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Color(0xFFFF9800),
+                ),
               ),
-            ),
 
-            const SizedBox(height: 10),
+              const SizedBox(height: 10),
 
-            const Text(
-              "جاري تجهيز قمرة القيادة...",
-              style: TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-
-            const Spacer(),
-
-            // رقم الإصدار في الأسفل
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Text(
-                'v$_appVersion',
-                style: const TextStyle(color: Colors.white24, fontSize: 12),
+              const Text(
+                "جاري تجهيز قمرة القيادة...",
+                style: TextStyle(color: Colors.grey, fontSize: 12),
               ),
-            ),
-          ],
+
+              const Spacer(),
+
+              // رقم الإصدار في الأسفل
+              Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Text(
+                  'v$_appVersion',
+                  style: const TextStyle(color: Colors.white24, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

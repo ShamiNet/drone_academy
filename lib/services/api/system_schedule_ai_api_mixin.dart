@@ -603,12 +603,26 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
 
   Future<void> deleteAllErrorLogs() async {
     try {
-      final snapshot = await _firestore.collection('system_errors').get();
-      final batch = _firestore.batch();
-      for (var doc in snapshot.docs) {
-        batch.delete(doc.reference);
+      final page = _firestore
+          .collection('system_errors')
+          .orderBy(FieldPath.documentId)
+          .limit(100);
+      String? lastId;
+      while (true) {
+        final query = lastId == null ? page : page.startAfter([lastId]);
+        final snapshot = await query.get(
+          const GetOptions(source: Source.server),
+        );
+        if (snapshot.docs.isEmpty) return;
+
+        final batch = _firestore.batch();
+        for (final doc in snapshot.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        lastId = snapshot.docs.last.id;
+        if (snapshot.docs.length < 100) return;
       }
-      await batch.commit();
     } catch (e) {
       throw Exception('خطأ أثناء حذف السجلات: $e');
     }

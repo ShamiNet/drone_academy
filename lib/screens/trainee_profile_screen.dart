@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // للتوافق فقط
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/models/pdf_report_data.dart';
@@ -416,241 +417,251 @@ class _TraineeProfileScreenState extends State<TraineeProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _traineeName,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              l10n.trainees,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _traineeName,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                l10n.trainees,
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFF1E293B),
+                ),
+                icon: const Icon(
+                  Icons.picture_as_pdf,
+                  color: Color(0xFFFF9800),
+                ),
+                onPressed: _generateSingleReport,
+              ),
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: IconButton(
-              style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF1E293B),
-              ),
-              icon: const Icon(Icons.picture_as_pdf, color: Color(0xFFFF9800)),
-              onPressed: _generateSingleReport,
-            ),
-          ),
-        ],
-      ),
-      body: _isLoadingStats || _isLoadingTrainings
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. الإحصائيات
-                  Row(
-                    children: [
-                      _buildGradientStatCard(
-                        title: l10n.trainingsCompleted,
-                        value: '$_completedTrainings',
-                        subtitle: '/ $_totalTrainings Total',
-                        colors: [
-                          const Color(0xFF2196F3),
-                          const Color(0xFF1976D2),
-                        ],
-                        icon: Icons.check_circle_outline,
-                        percent: _progressPercentage,
-                      ),
-                      const SizedBox(width: 16),
-                      _buildGradientStatCard(
-                        title: l10n.mastery,
-                        value:
-                            '${_averageMasteryPercentage.toStringAsFixed(0)}%',
-                        subtitle: 'Average Score',
-                        colors: [
-                          const Color(0xFFFF9800),
-                          const Color(0xFFF57C00),
-                        ],
-                        icon: Icons.star_border,
-                        percent: _averageMasteryPercentage / 100,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 2. الشارت
-                  if (_chartableTrainings.isNotEmpty) ...[
-                    Text(
-                      l10n.scoreEvolution,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+        body: _isLoadingStats || _isLoadingTrainings
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. الإحصائيات
+                    Row(
+                      children: [
+                        _buildGradientStatCard(
+                          title: l10n.trainingsCompleted,
+                          value: '$_completedTrainings',
+                          subtitle: '/ $_totalTrainings Total',
+                          colors: [
+                            const Color(0xFF2196F3),
+                            const Color(0xFF1976D2),
+                          ],
+                          icon: Icons.check_circle_outline,
+                          percent: _progressPercentage,
+                        ),
+                        const SizedBox(width: 16),
+                        _buildGradientStatCard(
+                          title: l10n.mastery,
+                          value:
+                              '${_averageMasteryPercentage.toStringAsFixed(0)}%',
+                          subtitle: 'Average Score',
+                          colors: [
+                            const Color(0xFFFF9800),
+                            const Color(0xFFF57C00),
+                          ],
+                          icon: Icons.star_border,
+                          percent: _averageMasteryPercentage / 100,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
-                        borderRadius: BorderRadius.circular(20),
+                    const SizedBox(height: 24),
+
+                    // 2. الشارت
+                    if (_chartableTrainings.isNotEmpty) ...[
+                      Text(
+                        l10n.scoreEvolution,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      child: Column(
-                        children: [
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedTrainingIdForChart,
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(
-                                Icons.show_chart,
-                                color: Colors.grey,
-                              ),
-                              border: InputBorder.none,
-                              filled: false,
-                            ),
-                            dropdownColor: const Color(0xFF1E293B),
-                            items: _chartableTrainings
-                                .map(
-                                  (doc) => DropdownMenuItem<String>(
-                                    value: doc['id'],
-                                    child: Text(doc['title']),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (String? value) {
-                              if (value != null) _generateChartData(value);
-                            },
-                          ),
-                          const Divider(color: Colors.white10),
-                          if (_chartData.isNotEmpty)
-                            SizedBox(
-                              height: 200,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 20.0,
-                                  right: 10,
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E293B),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Column(
+                          children: [
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedTrainingIdForChart,
+                              decoration: const InputDecoration(
+                                prefixIcon: Icon(
+                                  Icons.show_chart,
+                                  color: Colors.grey,
                                 ),
-                                child: LineChart(
-                                  LineChartData(
-                                    lineBarsData: [
-                                      LineChartBarData(
-                                        spots: _chartData,
-                                        isCurved: true,
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFFFF9800),
-                                            Color(0xFFFFD54F),
-                                          ],
-                                        ),
-                                        barWidth: 4,
-                                        isStrokeCapRound: true,
-                                        belowBarData: BarAreaData(
-                                          show: true,
-                                          gradient: LinearGradient(
+                                border: InputBorder.none,
+                                filled: false,
+                              ),
+                              dropdownColor: const Color(0xFF1E293B),
+                              items: _chartableTrainings
+                                  .map(
+                                    (doc) => DropdownMenuItem<String>(
+                                      value: doc['id'],
+                                      child: Text(doc['title']),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (String? value) {
+                                if (value != null) _generateChartData(value);
+                              },
+                            ),
+                            const Divider(color: Colors.white10),
+                            if (_chartData.isNotEmpty)
+                              SizedBox(
+                                height: 200,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 20.0,
+                                    right: 10,
+                                  ),
+                                  child: LineChart(
+                                    LineChartData(
+                                      lineBarsData: [
+                                        LineChartBarData(
+                                          spots: _chartData,
+                                          isCurved: true,
+                                          gradient: const LinearGradient(
                                             colors: [
-                                              const Color(
-                                                0xFFFF9800,
-                                              ).withValues(alpha: 0.3),
-                                              Colors.transparent,
+                                              Color(0xFFFF9800),
+                                              Color(0xFFFFD54F),
                                             ],
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
+                                          ),
+                                          barWidth: 4,
+                                          isStrokeCapRound: true,
+                                          belowBarData: BarAreaData(
+                                            show: true,
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                const Color(
+                                                  0xFFFF9800,
+                                                ).withValues(alpha: 0.3),
+                                                Colors.transparent,
+                                              ],
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      titlesData: const FlTitlesData(
+                                        leftTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        bottomTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        topTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        rightTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: true,
                                           ),
                                         ),
                                       ),
-                                    ],
-                                    titlesData: const FlTitlesData(
-                                      leftTitles: AxisTitles(
-                                        sideTitles: SideTitles(
-                                          showTitles: false,
-                                        ),
-                                      ),
-                                      bottomTitles: AxisTitles(
-                                        sideTitles: SideTitles(
-                                          showTitles: false,
-                                        ),
-                                      ),
-                                      topTitles: AxisTitles(
-                                        sideTitles: SideTitles(
-                                          showTitles: false,
-                                        ),
-                                      ),
-                                      rightTitles: AxisTitles(
-                                        sideTitles: SideTitles(
-                                          showTitles: true,
-                                        ),
-                                      ),
+                                      gridData: const FlGridData(show: true),
+                                      borderData: FlBorderData(show: false),
                                     ),
-                                    gridData: const FlGridData(show: true),
-                                    borderData: FlBorderData(show: false),
                                   ),
                                 ),
                               ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+
+                    // 3. الذكاء الاصطناعي
+                    _buildAiSummaryCard(), // الدالة المصححة موجودة الآن في الأسفل
+                    const SizedBox(height: 24),
+
+                    // 4. التبويبات
+                    DefaultTabController(
+                      length: 3,
+                      child: Column(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1E293B),
+                              borderRadius: BorderRadius.circular(12),
                             ),
+                            child: TabBar(
+                              indicatorSize: TabBarIndicatorSize.tab,
+                              indicator: BoxDecoration(
+                                color: const Color(0xFFFF9800),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              labelColor: Colors.black,
+                              unselectedLabelColor: Colors.grey,
+                              dividerColor: Colors.transparent,
+                              tabs: [
+                                Tab(
+                                  text: l10n.results,
+                                  icon: const Icon(Icons.emoji_events_outlined),
+                                ),
+                                Tab(
+                                  text: l10n.dailyNotes,
+                                  icon: const Icon(Icons.note_alt_outlined),
+                                ),
+                                Tab(
+                                  text: l10n.schedule,
+                                  icon: const Icon(
+                                    Icons.calendar_month_outlined,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            height: 550,
+                            child: TabBarView(
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                _buildResultsTab(), // التبويب المحدث مع الأزرار
+                                _buildNotesTab(),
+                                ScheduleScreen(traineeId: _traineeId),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
-
-                  // 3. الذكاء الاصطناعي
-                  _buildAiSummaryCard(), // الدالة المصححة موجودة الآن في الأسفل
-                  const SizedBox(height: 24),
-
-                  // 4. التبويبات
-                  DefaultTabController(
-                    length: 3,
-                    child: Column(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E293B),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: TabBar(
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            indicator: BoxDecoration(
-                              color: const Color(0xFFFF9800),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            labelColor: Colors.black,
-                            unselectedLabelColor: Colors.grey,
-                            dividerColor: Colors.transparent,
-                            tabs: [
-                              Tab(
-                                text: l10n.results,
-                                icon: const Icon(Icons.emoji_events_outlined),
-                              ),
-                              Tab(
-                                text: l10n.dailyNotes,
-                                icon: const Icon(Icons.note_alt_outlined),
-                              ),
-                              Tab(
-                                text: l10n.schedule,
-                                icon: const Icon(Icons.calendar_month_outlined),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          height: 550,
-                          child: TabBarView(
-                            physics: const NeverScrollableScrollPhysics(),
-                            children: [
-                              _buildResultsTab(), // التبويب المحدث مع الأزرار
-                              _buildNotesTab(),
-                              ScheduleScreen(traineeId: _traineeId),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 

@@ -1,3 +1,5 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../widgets/safe_image_avatar.dart';
 import '../utils/admin_access.dart';
 // lib/screens/profile_screen.dart
 
@@ -149,31 +151,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final Uint8List? croppedBytes = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
+        builder: (context) => ScrollAwareScaffold(
+          child: Scaffold(
             backgroundColor: Colors.black,
-            title: Text(
-              l10n.cropImage,
-              style: const TextStyle(color: Colors.white),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.check, color: Colors.white),
-                onPressed: () async {
-                  final c = await Cropper.crop(cropperKey: _cropKey);
-                  if (!context.mounted) return;
-                  Navigator.pop(context, c);
-                },
+            appBar: AppBar(
+              backgroundColor: Colors.black,
+              title: Text(
+                l10n.cropImage,
+                style: const TextStyle(color: Colors.white),
               ),
-            ],
-          ),
-          body: Center(
-            child: Cropper(
-              cropperKey: _cropKey,
-              image: Image.memory(imageBytes),
-              overlayType: OverlayType.circle,
-              aspectRatio: 1.0,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.check, color: Colors.white),
+                  onPressed: () async {
+                    final c = await Cropper.crop(cropperKey: _cropKey);
+                    if (!context.mounted) return;
+                    Navigator.pop(context, c);
+                  },
+                ),
+              ],
+            ),
+            body: Center(
+              child: Cropper(
+                cropperKey: _cropKey,
+                image: Image.memory(imageBytes),
+                overlayType: OverlayType.circle,
+                aspectRatio: 1.0,
+              ),
             ),
           ),
         ),
@@ -337,286 +341,295 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .toString()
         .toLowerCase();
 
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        title: Text(
-          l10n.editProfile,
-          style: const TextStyle(color: Colors.white),
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          title: Text(
+            l10n.editProfile,
+            style: const TextStyle(color: Colors.white),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
+          ),
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // --- الصورة ---
-            Center(
-              child: Stack(
-                children: [
-                  GestureDetector(
-                    onTap: (_photoUrl != null && _photoUrl!.isNotEmpty)
-                        ? () => _showFullscreenImage()
-                        : null,
-                    child: CircleAvatar(
-                      radius: 60,
-                      backgroundColor: _cardColor,
-                      backgroundImage:
-                          (_photoUrl != null && _photoUrl!.isNotEmpty)
-                          ? CachedNetworkImageProvider(_photoUrl!)
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // --- الصورة ---
+              Center(
+                child: Stack(
+                  children: [
+                    GestureDetector(
+                      onTap: (_photoUrl != null && _photoUrl!.isNotEmpty)
+                          ? () => _showFullscreenImage()
                           : null,
-                      child: (_photoUrl == null)
-                          ? const Icon(
-                              Icons.person,
-                              size: 60,
-                              color: Colors.grey,
-                            )
-                          : null,
-                    ),
-                  ),
-                  if (_isUploading)
-                    const Positioned.fill(child: CircularProgressIndicator()),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: GestureDetector(
-                      onTap: _pickAndUploadImage,
-                      child: CircleAvatar(
-                        backgroundColor: _primaryColor,
-                        radius: 18,
-                        child: const Icon(
-                          Icons.camera_alt,
-                          size: 18,
-                          color: Colors.white,
+                      child: SafeImageAvatar(
+                        radius: 60,
+                        backgroundColor: _cardColor,
+                        image: (_photoUrl != null && _photoUrl!.isNotEmpty)
+                            ? CachedNetworkImageProvider(_photoUrl!)
+                            : null,
+                        placeholder: const Icon(
+                          Icons.person,
+                          size: 60,
+                          color: Colors.grey,
                         ),
                       ),
                     ),
+                    if (_isUploading)
+                      const Positioned.fill(child: CircularProgressIndicator()),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: _pickAndUploadImage,
+                        child: CircleAvatar(
+                          backgroundColor: _primaryColor,
+                          radius: 18,
+                          child: const Icon(
+                            Icons.camera_alt,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 30),
+
+              // اختيار اللغة
+              const LanguageSelector(showTitle: true, isCompact: false),
+              const SizedBox(height: 30),
+
+              _buildSectionTitle("المعلومات الأساسية"),
+              _buildTextField(
+                icon: Icons.person,
+                label: l10n.fullName,
+                controller: _nameController,
+              ),
+              _buildTextField(
+                icon: Icons.badge,
+                label: "الرقم العسكري",
+                controller: _militaryNumController,
+              ),
+              _buildTextField(
+                icon: Icons.person_pin,
+                label: "اللقب",
+                controller: _nicknameController,
+              ),
+
+              _buildDropdownField(
+                icon: Icons.group_work,
+                label: "التبعية",
+                value: _selectedAffiliation,
+                items: const [
+                  DropdownMenuItem(value: 'first', child: Text('الأول')),
+                  DropdownMenuItem(value: 'second', child: Text('الثاني')),
+                  DropdownMenuItem(value: 'third', child: Text('الثالث')),
+                  DropdownMenuItem(value: 'fourth', child: Text('الرابع')),
+                  DropdownMenuItem(value: 'artillery', child: Text('المدفعية')),
+                  DropdownMenuItem(value: 'central', child: Text('المركزية')),
+                ],
+                onChanged: _isSupervisor
+                    ? (val) => setState(() => _selectedAffiliation = val)
+                    : null,
+              ),
+
+              _buildDropdownField(
+                icon: Icons.flag,
+                label: l10n.unitType,
+                value: _selectedUnitType,
+                items: [
+                  DropdownMenuItem(value: 'liwa', child: Text(l10n.liwa)),
+                  DropdownMenuItem(
+                    value: 'markazia',
+                    child: Text(l10n.markazia),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 30),
-
-            // اختيار اللغة
-            const LanguageSelector(showTitle: true, isCompact: false),
-            const SizedBox(height: 30),
-
-            _buildSectionTitle("المعلومات الأساسية"),
-            _buildTextField(
-              icon: Icons.person,
-              label: l10n.fullName,
-              controller: _nameController,
-            ),
-            _buildTextField(
-              icon: Icons.badge,
-              label: "الرقم العسكري",
-              controller: _militaryNumController,
-            ),
-            _buildTextField(
-              icon: Icons.person_pin,
-              label: "اللقب",
-              controller: _nicknameController,
-            ),
-
-            _buildDropdownField(
-              icon: Icons.group_work,
-              label: "التبعية",
-              value: _selectedAffiliation,
-              items: const [
-                DropdownMenuItem(value: 'first', child: Text('الأول')),
-                DropdownMenuItem(value: 'second', child: Text('الثاني')),
-                DropdownMenuItem(value: 'third', child: Text('الثالث')),
-                DropdownMenuItem(value: 'fourth', child: Text('الرابع')),
-                DropdownMenuItem(value: 'artillery', child: Text('المدفعية')),
-                DropdownMenuItem(value: 'central', child: Text('المركزية')),
-              ],
-              onChanged: _isSupervisor
-                  ? (val) => setState(() => _selectedAffiliation = val)
-                  : null,
-            ),
-
-            _buildDropdownField(
-              icon: Icons.flag,
-              label: l10n.unitType,
-              value: _selectedUnitType,
-              items: [
-                DropdownMenuItem(value: 'liwa', child: Text(l10n.liwa)),
-                DropdownMenuItem(value: 'markazia', child: Text(l10n.markazia)),
-              ],
-              onChanged: _isSupervisor
-                  ? (val) => setState(() => _selectedUnitType = val)
-                  : null,
-            ),
-
-            if (_isSupervisor)
-              _buildLevelDropdownField(
-                label: l10n.traineeLevel,
-                value: _selectedLevel,
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _selectedLevel = value);
-                  }
-                },
-                level1Text: l10n.level1Beginner,
-                level2Text: l10n.level2Intermediate,
-                level3Text: l10n.level3Advanced,
+                onChanged: _isSupervisor
+                    ? (val) => setState(() => _selectedUnitType = val)
+                    : null,
               ),
 
-            const SizedBox(height: 20),
-            _buildSectionTitle("المعلومات المهنية"),
-            _buildTextField(
-              icon: Icons.work,
-              label: "الاختصاص",
-              controller: _specializationController,
-            ),
-            _buildTextField(
-              icon: Icons.label,
-              label: "الصفة",
-              controller: _attributeController,
-            ),
-            _buildTextField(
-              icon: Icons.work_outline,
-              label: "العمل",
-              controller: _jobController,
-            ),
-            _buildTextField(
-              icon: Icons.group,
-              label: "اسم المجموعة",
-              controller: _groupNameController,
-            ),
+              if (_isSupervisor)
+                _buildLevelDropdownField(
+                  label: l10n.traineeLevel,
+                  value: _selectedLevel,
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedLevel = value);
+                    }
+                  },
+                  level1Text: l10n.level1Beginner,
+                  level2Text: l10n.level2Intermediate,
+                  level3Text: l10n.level3Advanced,
+                ),
 
-            const SizedBox(height: 20),
-            _buildSectionTitle("معلومات شخصية"),
-            _buildTextField(
-              icon: Icons.cake,
-              label: "العمر",
-              controller: _ageController,
-              isNumber: true,
-            ),
+              const SizedBox(height: 20),
+              _buildSectionTitle("المعلومات المهنية"),
+              _buildTextField(
+                icon: Icons.work,
+                label: "الاختصاص",
+                controller: _specializationController,
+              ),
+              _buildTextField(
+                icon: Icons.label,
+                label: "الصفة",
+                controller: _attributeController,
+              ),
+              _buildTextField(
+                icon: Icons.work_outline,
+                label: "العمل",
+                controller: _jobController,
+              ),
+              _buildTextField(
+                icon: Icons.group,
+                label: "اسم المجموعة",
+                controller: _groupNameController,
+              ),
 
-            _buildDropdownField(
-              icon: Icons.family_restroom,
-              label: "الحالة الاجتماعية",
-              value: _selectedMaritalStatus,
-              items: const [
-                DropdownMenuItem(value: 'single', child: Text('أعزب')),
-                DropdownMenuItem(value: 'married', child: Text('متزوج')),
+              const SizedBox(height: 20),
+              _buildSectionTitle("معلومات شخصية"),
+              _buildTextField(
+                icon: Icons.cake,
+                label: "العمر",
+                controller: _ageController,
+                isNumber: true,
+              ),
+
+              _buildDropdownField(
+                icon: Icons.family_restroom,
+                label: "الحالة الاجتماعية",
+                value: _selectedMaritalStatus,
+                items: const [
+                  DropdownMenuItem(value: 'single', child: Text('أعزب')),
+                  DropdownMenuItem(value: 'married', child: Text('متزوج')),
+                ],
+                onChanged: (val) =>
+                    setState(() => _selectedMaritalStatus = val),
+              ),
+
+              _buildTextField(
+                icon: Icons.public,
+                label: "البلد",
+                controller: _countryController,
+              ),
+              _buildTextField(
+                icon: Icons.info_outline,
+                label: "النبذة (Bio)",
+                controller: _bioController,
+                maxLines: 3,
+              ),
+
+              const SizedBox(height: 20),
+              _buildSectionTitle("التواصل"),
+              _buildTextField(
+                icon: Icons.phone,
+                label: "الرقم السوري",
+                controller: _phoneSyriaController,
+                isNumber: true,
+              ),
+              _buildTextField(
+                icon: Icons.chat,
+                label: "الواتس اب",
+                controller: _whatsappController,
+                isNumber: true,
+              ),
+              _buildTextField(
+                icon: Icons.send,
+                label: "التلغرام",
+                controller: _telegramController,
+              ),
+
+              const SizedBox(height: 20),
+              _buildSectionTitle("إضافي"),
+              _buildTextField(
+                icon: Icons.recommend,
+                label: "التزكية",
+                controller: _recommendationController,
+              ),
+
+              const SizedBox(height: 30),
+
+              // زر معالج التقارير المتقدم المدمج تكتيكياً وهندسيًا داخل البروفايل
+              if (_isSupervisor && targetRole == 'trainee') ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(
+                        color: Colors.redAccent,
+                        width: 1.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.picture_as_pdf),
+                    label: const Text(
+                      'إصدار تقرير الأداء الفني (PDF)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    onPressed: () {
+                      TraineeReportWizard.openReportWizard(
+                        context: context,
+                        traineeUid: (_user!['uid'] ?? _user!['id']).toString(),
+                        traineeName:
+                            (_nameController.text.isNotEmpty
+                                    ? _nameController.text
+                                    : 'مطلب تقييم')
+                                .toString(),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
               ],
-              onChanged: (val) => setState(() => _selectedMaritalStatus = val),
-            ),
 
-            _buildTextField(
-              icon: Icons.public,
-              label: "البلد",
-              controller: _countryController,
-            ),
-            _buildTextField(
-              icon: Icons.info_outline,
-              label: "النبذة (Bio)",
-              controller: _bioController,
-              maxLines: 3,
-            ),
-
-            const SizedBox(height: 20),
-            _buildSectionTitle("التواصل"),
-            _buildTextField(
-              icon: Icons.phone,
-              label: "الرقم السوري",
-              controller: _phoneSyriaController,
-              isNumber: true,
-            ),
-            _buildTextField(
-              icon: Icons.chat,
-              label: "الواتس اب",
-              controller: _whatsappController,
-              isNumber: true,
-            ),
-            _buildTextField(
-              icon: Icons.send,
-              label: "التلغرام",
-              controller: _telegramController,
-            ),
-
-            const SizedBox(height: 20),
-            _buildSectionTitle("إضافي"),
-            _buildTextField(
-              icon: Icons.recommend,
-              label: "التزكية",
-              controller: _recommendationController,
-            ),
-
-            const SizedBox(height: 30),
-
-            // زر معالج التقارير المتقدم المدمج تكتيكياً وهندسيًا داخل البروفايل
-            if (_isSupervisor && targetRole == 'trainee') ...[
               SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent, width: 1.5),
+                child: ElevatedButton(
+                  onPressed: _saveProfile,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryColor,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: const Icon(Icons.picture_as_pdf),
-                  label: const Text(
-                    'إصدار تقرير الأداء الفني (PDF)',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  child: Text(
+                    l10n.saveChanges,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  onPressed: () {
-                    TraineeReportWizard.openReportWizard(
-                      context: context,
-                      traineeUid: (_user!['uid'] ?? _user!['id']).toString(),
-                      traineeName:
-                          (_nameController.text.isNotEmpty
-                                  ? _nameController.text
-                                  : 'مطلب تقييم')
-                              .toString(),
-                    );
-                  },
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: _logout,
+                icon: const Icon(Icons.logout, color: Colors.red),
+                label: Text(
+                  l10n.logout,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
+              const SizedBox(height: 40),
             ],
-
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _saveProfile,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  l10n.saveChanges,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: _logout,
-              icon: const Icon(Icons.logout, color: Colors.red),
-              label: Text(
-                l10n.logout,
-                style: const TextStyle(color: Colors.red),
-              ),
-            ),
-            const SizedBox(height: 40),
-          ],
+          ),
         ),
       ),
     );

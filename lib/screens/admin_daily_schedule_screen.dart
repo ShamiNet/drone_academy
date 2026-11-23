@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:drone_academy/screens/daily_schedule_form_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -168,61 +169,68 @@ class _AdminDailyScheduleScreenState extends State<AdminDailyScheduleScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
-        title: const Text(
-          "البرنامج الميداني الشامل",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-        ),
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.tealAccent),
-            onPressed: () => _loadAllData(forceRefresh: true),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: _bgColor,
+        appBar: AppBar(
+          title: const Text(
+            "البرنامج الميداني الشامل",
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.tealAccent,
-          labelColor: Colors.tealAccent,
-          unselectedLabelColor: Colors.white60,
-          tabs: const [
-            Tab(icon: Icon(Icons.calendar_month), text: "البرنامج اليومي"),
-            Tab(icon: Icon(Icons.cleaning_services), text: "الخدمات والنظافة"),
-            Tab(icon: Icon(Icons.shield), text: "نوبات الرباط"),
+          backgroundColor: const Color(0xFF1E293B),
+          elevation: 0,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.tealAccent),
+              onPressed: () => _loadAllData(forceRefresh: true),
+            ),
+          ],
+          bottom: TabBar(
+            controller: _tabController,
+            indicatorColor: Colors.tealAccent,
+            labelColor: Colors.tealAccent,
+            unselectedLabelColor: Colors.white60,
+            tabs: const [
+              Tab(icon: Icon(Icons.calendar_month), text: "البرنامج اليومي"),
+              Tab(
+                icon: Icon(Icons.cleaning_services),
+                text: "الخدمات والنظافة",
+              ),
+              Tab(icon: Icon(Icons.shield), text: "نوبات الرباط"),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: Colors.teal,
+          foregroundColor: Colors.white,
+          onPressed: () => _openFullFormScreen(),
+          icon: const Icon(Icons.add_task),
+          label: const Text(
+            "إضافة موعد / خدمة",
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        body: Column(
+          children: [
+            _buildDateSelector(),
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.tealAccent,
+                      ),
+                    )
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildScheduleTab(),
+                        _buildDutiesTab(),
+                        _buildGuardsTab(),
+                      ],
+                    ),
+            ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.teal,
-        foregroundColor: Colors.white,
-        onPressed: () => _openFullFormScreen(),
-        icon: const Icon(Icons.add_task),
-        label: const Text(
-          "إضافة موعد / خدمة",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Column(
-        children: [
-          _buildDateSelector(),
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.tealAccent),
-                  )
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildScheduleTab(),
-                      _buildDutiesTab(),
-                      _buildGuardsTab(),
-                    ],
-                  ),
-          ),
-        ],
       ),
     );
   }

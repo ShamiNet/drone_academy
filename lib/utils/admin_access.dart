@@ -26,6 +26,9 @@ class AdminAccess {
           ['trainee', 'trainer'].contains(target['role']));
 
   static const ownerRoutes = {
+    '/drawer_settings',
+    '/urgent_call',
+    '/civil_training_planner',
     '/owner_hub',
     '/owner_control',
     '/user_blocking',

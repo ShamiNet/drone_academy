@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'dart:typed_data';
 import 'package:animate_do/animate_do.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -98,28 +99,30 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
     final Uint8List? croppedBytes = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            title: const Text('قص الصورة'),
+        builder: (context) => ScrollAwareScaffold(
+          child: Scaffold(
             backgroundColor: Colors.black,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.check, color: Colors.white),
-                onPressed: () async {
-                  final c = await Cropper.crop(cropperKey: _cropKey);
-                  if (!context.mounted) return;
-                  Navigator.pop(context, c);
-                },
+            appBar: AppBar(
+              title: const Text('قص الصورة'),
+              backgroundColor: Colors.black,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.check, color: Colors.white),
+                  onPressed: () async {
+                    final c = await Cropper.crop(cropperKey: _cropKey);
+                    if (!context.mounted) return;
+                    Navigator.pop(context, c);
+                  },
+                ),
+              ],
+            ),
+            body: Center(
+              child: Cropper(
+                cropperKey: _cropKey,
+                image: Image.memory(imageBytes),
+                aspectRatio: 1.0,
+                overlayType: OverlayType.rectangle,
               ),
-            ],
-          ),
-          body: Center(
-            child: Cropper(
-              cropperKey: _cropKey,
-              image: Image.memory(imageBytes),
-              aspectRatio: 1.0,
-              overlayType: OverlayType.rectangle,
             ),
           ),
         ),
@@ -216,352 +219,368 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
   Widget build(BuildContext context) {
     final optimizedUrl = _getOptimizedImageUrl(_imageUrl);
 
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          _isEditing ? l10n.editEquipment : l10n.addEquipment,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
           ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save, color: Colors.green),
-            onPressed: _saveEquipment,
+          title: Text(
+            _isEditing ? l10n.editEquipment : l10n.addEquipment,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              // 1. صورة المعدة
-              FadeInDown(
-                duration: const Duration(milliseconds: 800),
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    Container(
-                      height: 200,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.05),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 5),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.save, color: Colors.green),
+              onPressed: _saveEquipment,
+            ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                // 1. صورة المعدة
+                FadeInDown(
+                  duration: const Duration(milliseconds: 800),
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Container(
+                        height: 200,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: _cardColor,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.05),
                           ),
-                        ],
-                        image: (optimizedUrl.isNotEmpty)
-                            ? DecorationImage(
-                                image: CachedNetworkImageProvider(optimizedUrl),
-                                fit: BoxFit.contain,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: optimizedUrl.isNotEmpty
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image(
+                                  image: CachedNetworkImageProvider(
+                                    optimizedUrl,
+                                  ),
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, _, _) => Center(
+                                    child: Icon(
+                                      Icons.precision_manufacturing_outlined,
+                                      size: 60,
+                                      color: Colors.grey.withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                ),
                               )
-                            : null,
-                      ),
-                      child: (optimizedUrl.isEmpty)
-                          ? Center(
-                              child: Icon(
-                                Icons.precision_manufacturing_outlined,
-                                size: 60,
-                                color: Colors.grey.withValues(alpha: 0.3),
+                            : Center(
+                                child: Icon(
+                                  Icons.precision_manufacturing_outlined,
+                                  size: 60,
+                                  color: Colors.grey.withValues(alpha: 0.3),
+                                ),
                               ),
-                            )
-                          : null,
-                    ),
-                    if (_isUploading)
-                      const Positioned.fill(
-                        child: Center(child: CircularProgressIndicator()),
                       ),
+                      if (_isUploading)
+                        const Positioned.fill(
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
 
-                    Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: GestureDetector(
-                        onTap: _pickAndUploadImage,
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: _primaryColor,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.3),
-                                blurRadius: 5,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            color: Colors.white,
-                            size: 20,
+                      Padding(
+                        padding: const EdgeInsets.all(12.0),
+                        child: GestureDetector(
+                          onTap: _pickAndUploadImage,
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: _primaryColor,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 5,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 30),
+                const SizedBox(height: 30),
 
-              // 💥 2. حقل الباركود المطور مع زر الكاميرا (تمت إضافته هنا تكتيكياً)[cite: 13]
-              FadeInUp(
-                delay: const Duration(milliseconds: 100),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildInputCard(
-                        icon: Icons.qr_code,
-                        label: "باركود / QR القطعة",
-                        child: TextFormField(
-                          controller: _barcodeController,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: "اضغط على الزر الجانبي للمسح الضوئي",
-                            hintStyle: TextStyle(color: Colors.grey.shade600),
+                // 💥 2. حقل الباركود المطور مع زر الكاميرا (تمت إضافته هنا تكتيكياً)[cite: 13]
+                FadeInUp(
+                  delay: const Duration(milliseconds: 100),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildInputCard(
+                          icon: Icons.qr_code,
+                          label: "باركود / QR القطعة",
+                          child: TextFormField(
+                            controller: _barcodeController,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: "اضغط على الزر الجانبي للمسح الضوئي",
+                              hintStyle: TextStyle(color: Colors.grey.shade600),
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 12),
+                      IconButton.filled(
+                        style: IconButton.styleFrom(
+                          backgroundColor: _primaryColor,
+                          padding: const EdgeInsets.all(16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.qr_code_scanner,
+                          color: Colors.black,
+                        ),
+                        onPressed: _openBarcodeScanner,
+                        tooltip: 'تصوير الكود والتقريب المتقدم',
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // 3. البيانات الأساسية
+                FadeInUp(
+                  delay: const Duration(milliseconds: 200),
+                  child: _buildInputCard(
+                    icon: Icons.label,
+                    label: l10n.equipmentName,
+                    child: TextFormField(
+                      controller: _nameController,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        hintText: "مثال: طائرة مافيك 3",
+                        hintStyle: TextStyle(color: Colors.grey.shade600),
+                      ),
+                      validator: (v) => v!.isEmpty ? 'هذا الحقل مطلوب' : null,
                     ),
-                    const SizedBox(width: 12),
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // النوع والحالة
+                FadeInUp(
+                  delay: const Duration(milliseconds: 300),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildInputCard(
+                          icon: Icons.category,
+                          label: l10n.equipmentType,
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedType,
+                              dropdownColor: const Color(0xFF2C2C2C),
+                              style: const TextStyle(color: Colors.white),
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down,
+                                color: Colors.grey,
+                              ),
+                              isExpanded: true,
+                              items: ['drone', 'battery', 'controller', 'other']
+                                  .map((t) {
+                                    String label = t;
+                                    if (t == 'drone') label = 'طائرة درون';
+                                    if (t == 'battery') label = 'بطارية';
+                                    if (t == 'controller') label = 'وحدة تحكم';
+                                    if (t == 'other') label = 'أخرى';
+                                    return DropdownMenuItem(
+                                      value: t,
+                                      child: Text(label),
+                                    );
+                                  })
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _selectedType = v!),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildInputCard(
+                          icon: Icons.info_outline,
+                          label: l10n.status,
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedStatus,
+                              dropdownColor: const Color(0xFF2C2C2C),
+                              style: TextStyle(
+                                color: _getStatusColor(_selectedStatus),
+                                fontWeight: FontWeight.bold,
+                              ),
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down,
+                                color: Colors.grey,
+                              ),
+                              isExpanded: true,
+                              items: ['available', 'inUse', 'inMaintenance']
+                                  .map((s) {
+                                    String label = s;
+                                    if (s == 'available') label = 'متاح';
+                                    if (s == 'inUse') label = 'قيد الاستخدام';
+                                    if (s == 'inMaintenance') {
+                                      label = 'في الصيانة';
+                                    }
+                                    return DropdownMenuItem(
+                                      value: s,
+                                      child: Text(label),
+                                    );
+                                  })
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _selectedStatus = v!),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // حقول ديناميكية
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 300),
+                  child: Column(
+                    children: [
+                      if (_selectedType == 'drone')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: FadeInUp(
+                            child: _buildInputCard(
+                              icon: Icons.access_time,
+                              label: l10n.totalFlightHours,
+                              child: TextFormField(
+                                controller: _flightHoursController,
+                                style: const TextStyle(color: Colors.white),
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  hintText: "0",
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_selectedType == 'battery')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: FadeInUp(
+                            child: _buildInputCard(
+                              icon: Icons.battery_charging_full,
+                              label: l10n.totalChargeCycles,
+                              child: TextFormField(
+                                controller: _chargeCyclesController,
+                                style: const TextStyle(color: Colors.white),
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  hintText: "0",
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Mلاحظات
+                FadeInUp(
+                  delay: const Duration(milliseconds: 400),
+                  child: _buildInputCard(
+                    icon: Icons.note,
+                    label: l10n.notes,
+                    child: TextFormField(
+                      controller: _notesController,
+                      style: const TextStyle(color: Colors.white),
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        hintText: "أي ملاحظات إضافية حول الحالة...",
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 40),
+
+                // زر الحفظ الشامل
+                FadeInUp(
+                  delay: const Duration(milliseconds: 500),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton.icon(
+                      onPressed: _saveEquipment,
+                      style: ElevatedButton.styleFrom(
                         backgroundColor: _primaryColor,
-                        padding: const EdgeInsets.all(16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
+                        elevation: 8,
                       ),
                       icon: const Icon(
-                        Icons.qr_code_scanner,
+                        Icons.save_outlined,
                         color: Colors.black,
                       ),
-                      onPressed: _openBarcodeScanner,
-                      tooltip: 'تصوير الكود والتقريب المتقدم',
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 3. البيانات الأساسية
-              FadeInUp(
-                delay: const Duration(milliseconds: 200),
-                child: _buildInputCard(
-                  icon: Icons.label,
-                  label: l10n.equipmentName,
-                  child: TextFormField(
-                    controller: _nameController,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      hintText: "مثال: طائرة مافيك 3",
-                      hintStyle: TextStyle(color: Colors.grey.shade600),
-                    ),
-                    validator: (v) => v!.isEmpty ? 'هذا الحقل مطلوب' : null,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // النوع والحالة
-              FadeInUp(
-                delay: const Duration(milliseconds: 300),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildInputCard(
-                        icon: Icons.category,
-                        label: l10n.equipmentType,
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _selectedType,
-                            dropdownColor: const Color(0xFF2C2C2C),
-                            style: const TextStyle(color: Colors.white),
-                            icon: const Icon(
-                              Icons.keyboard_arrow_down,
-                              color: Colors.grey,
-                            ),
-                            isExpanded: true,
-                            items: ['drone', 'battery', 'controller', 'other']
-                                .map((t) {
-                                  String label = t;
-                                  if (t == 'drone') label = 'طائرة درون';
-                                  if (t == 'battery') label = 'بطارية';
-                                  if (t == 'controller') label = 'وحدة تحكم';
-                                  if (t == 'other') label = 'أخرى';
-                                  return DropdownMenuItem(
-                                    value: t,
-                                    child: Text(label),
-                                  );
-                                })
-                                .toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedType = v!),
-                          ),
+                      label: Text(
+                        l10n.save,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildInputCard(
-                        icon: Icons.info_outline,
-                        label: l10n.status,
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _selectedStatus,
-                            dropdownColor: const Color(0xFF2C2C2C),
-                            style: TextStyle(
-                              color: _getStatusColor(_selectedStatus),
-                              fontWeight: FontWeight.bold,
-                            ),
-                            icon: const Icon(
-                              Icons.keyboard_arrow_down,
-                              color: Colors.grey,
-                            ),
-                            isExpanded: true,
-                            items: ['available', 'inUse', 'inMaintenance'].map((
-                              s,
-                            ) {
-                              String label = s;
-                              if (s == 'available') label = 'متاح';
-                              if (s == 'inUse') label = 'قيد الاستخدام';
-                              if (s == 'inMaintenance') label = 'في الصيانة';
-                              return DropdownMenuItem(
-                                value: s,
-                                child: Text(label),
-                              );
-                            }).toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedStatus = v!),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // حقول ديناميكية
-              AnimatedSize(
-                duration: const Duration(milliseconds: 300),
-                child: Column(
-                  children: [
-                    if (_selectedType == 'drone')
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: FadeInUp(
-                          child: _buildInputCard(
-                            icon: Icons.access_time,
-                            label: l10n.totalFlightHours,
-                            child: TextFormField(
-                              controller: _flightHoursController,
-                              style: const TextStyle(color: Colors.white),
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                hintText: "0",
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (_selectedType == 'battery')
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: FadeInUp(
-                          child: _buildInputCard(
-                            icon: Icons.battery_charging_full,
-                            label: l10n.totalChargeCycles,
-                            child: TextFormField(
-                              controller: _chargeCyclesController,
-                              style: const TextStyle(color: Colors.white),
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                hintText: "0",
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Mلاحظات
-              FadeInUp(
-                delay: const Duration(milliseconds: 400),
-                child: _buildInputCard(
-                  icon: Icons.note,
-                  label: l10n.notes,
-                  child: TextFormField(
-                    controller: _notesController,
-                    style: const TextStyle(color: Colors.white),
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      hintText: "أي ملاحظات إضافية حول الحالة...",
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 40),
-
-              // زر الحفظ الشامل
-              FadeInUp(
-                delay: const Duration(milliseconds: 500),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 55,
-                  child: ElevatedButton.icon(
-                    onPressed: _saveEquipment,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 8,
-                    ),
-                    icon: const Icon(Icons.save_outlined, color: Colors.black),
-                    label: Text(
-                      l10n.save,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -652,78 +671,83 @@ class _BarcodeScannerPageState extends State<_BarcodeScannerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('امسح باركود / QR القطعة'),
-        backgroundColor: const Color(0xFF111318),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.flash_on, color: Colors.amber),
-            onPressed: () => _scannerController.toggleTorch(),
-          ),
-        ],
-      ),
-      body: Stack(
-        alignment: Alignment.center,
-        children: [
-          MobileScanner(
-            controller: _scannerController,
-            onDetect: (capture) {
-              final List<Barcode> barcodes = capture.barcodes;
-              if (barcodes.isNotEmpty) {
-                widget.onBarcodeScanned(barcodes.first.rawValue);
-              }
-            },
-          ),
-          // مؤشر شريط التقريب المطور لقطع الداتا ماتركس الصغيرة[cite: 13]
-          Positioned(
-            bottom: 40,
-            left: 20,
-            right: 20,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Icon(Icons.zoom_out, color: Colors.white70),
-                      Text(
-                        'مستوى التقريب: ${(_zoomScale * 100).toInt()}%',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('امسح باركود / QR القطعة'),
+          backgroundColor: const Color(0xFF111318),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.flash_on, color: Colors.amber),
+              onPressed: () => _scannerController.toggleTorch(),
+            ),
+          ],
+        ),
+        body: Stack(
+          alignment: Alignment.center,
+          children: [
+            MobileScanner(
+              controller: _scannerController,
+              onDetect: (capture) {
+                final List<Barcode> barcodes = capture.barcodes;
+                if (barcodes.isNotEmpty) {
+                  widget.onBarcodeScanned(barcodes.first.rawValue);
+                }
+              },
+            ),
+            // مؤشر شريط التقريب المطور لقطع الداتا ماتركس الصغيرة[cite: 13]
+            Positioned(
+              bottom: 40,
+              left: 20,
+              right: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Icon(Icons.zoom_out, color: Colors.white70),
+                        Text(
+                          'مستوى التقريب: ${(_zoomScale * 100).toInt()}%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
-                      ),
-                      const Icon(Icons.zoom_in, color: Colors.white70),
-                    ],
-                  ),
-                  Slider(
-                    value: _zoomScale,
-                    min: 0.0,
-                    max: 1.0,
-                    activeColor: const Color(0xFFFF9800),
-                    inactiveColor: Colors.white24,
-                    onChanged: (value) {
-                      setState(() {
-                        _zoomScale = value;
-                        _scannerController.setZoomScale(
-                          value,
-                        ); // دفع مستوى التكبير للعدسة[cite: 13]
-                      });
-                    },
-                  ),
-                ],
+                        const Icon(Icons.zoom_in, color: Colors.white70),
+                      ],
+                    ),
+                    Slider(
+                      value: _zoomScale,
+                      min: 0.0,
+                      max: 1.0,
+                      activeColor: const Color(0xFFFF9800),
+                      inactiveColor: Colors.white24,
+                      onChanged: (value) {
+                        setState(() {
+                          _zoomScale = value;
+                          _scannerController.setZoomScale(
+                            value,
+                          ); // دفع مستوى التكبير للعدسة[cite: 13]
+                        });
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

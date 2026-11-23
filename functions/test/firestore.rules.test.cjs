@@ -1,7 +1,7 @@
 const {test,before,after,beforeEach} = require('node:test');
 const fs=require('node:fs');
 const {initializeTestEnvironment,assertSucceeds:ok,assertFails:no}=require('@firebase/rules-unit-testing');
-const {doc,setDoc,getDoc,updateDoc,deleteDoc,collection,getDocs,query,where,writeBatch,setLogLevel,deleteField}=require('firebase/firestore');
+const {doc,setDoc,getDoc,updateDoc,deleteDoc,collection,getDocs,query,where,writeBatch,setLogLevel,deleteField,serverTimestamp}=require('firebase/firestore');
 setLogLevel('silent');
 let env;
 const allPerms={canViewTrainings:true,canViewTasks:true,canViewProgress:true,canViewQuizzes:true,canViewCompetitions:true,canViewTerminology:true,canViewSchedule:true,canCheckoutEquipment:true,canViewInventory:true,canConsumeInventory:true};
@@ -183,4 +183,91 @@ test('revoked account may detach own push token but cannot replace it or regain 
  await ok(updateDoc(doc(db('student'),'academy_users/student'),{fcmToken:deleteField()}));
  await no(getDoc(doc(db('student'),'tasks/assigned')));
  await no(updateDoc(doc(db('student'),'academy_users/student'),{isBlocked:false}));
+});
+
+
+test('future task start prevents progress and history writes, while owner retains access',async()=>{
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),'tasks/assigned'),{startAtMillis:Date.now()+86400000,startDate:'2099-01-01T00:00:00Z'}));
+ await no(updateDoc(doc(db('student'),'task_progress/own'),{currentValue:2,percent:20}));
+ await no(setDoc(doc(db('student'),'task_progress/new'),{taskId:'assigned',userId:'student',currentValue:2,percent:20}));
+ await no(setDoc(doc(db('student'),'task_progress/own/updates/early'),{createdByUid:'student',updatedBy:'student'}));
+ await ok(updateDoc(doc(db('owner'),'task_progress/own'),{currentValue:2,percent:20}));
+});
+test('past task start allows assigned users and legacy dates fail closed without a server timestamp',async()=>{
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),'tasks/assigned'),{startAtMillis:Date.now()-60000,startDate:'2020-01-01T00:00:00Z'}));
+ await ok(updateDoc(doc(db('student'),'task_progress/own'),{currentValue:2,percent:20}));
+ await ok(setDoc(doc(db('student'),'task_progress/own/updates/started'),{createdByUid:'student',updatedBy:'student'}));
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),'tasks/assigned'),{startAtMillis:deleteField()}));
+ await no(updateDoc(doc(db('student'),'task_progress/own'),{currentValue:3,percent:30}));
+});
+
+async function seedChat(data={}){
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'academy_chats','room'),{
+ type:'group',title:'QA',members:['owner','student','trainer'],memberMap:{owner:true,student:true,trainer:true},moderators:['trainer'],createdBy:'owner',...data}));
+}
+test('chat membership protects rooms and messages from outsiders and blocked users',async()=>{
+ await seedChat();
+ await ok(getDoc(doc(db('student'),'academy_chats','room')));
+ await no(getDoc(doc(db('other'),'academy_chats','room')));
+ await no(getDoc(doc(db(),'academy_chats','room')));
+ await no(setDoc(doc(db('student'),'academy_chats','forged'),{type:'group',title:'forged',members:['student','other'],moderators:[],createdBy:'student',createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+ await no(setDoc(doc(db('student'),'academy_chats','dm'),{type:'direct',title:'DM',members:['student','other'],moderators:[],createdBy:'student',createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+});
+test('moderator may manage members but cannot promote, rename or remove group creator',async()=>{
+ await seedChat();
+ await ok(updateDoc(doc(db('trainer'),'academy_chats','room'),{members:['owner','student','trainer','other'],memberMap:{owner:true,student:true,trainer:true,other:true},updatedAt:serverTimestamp()}));
+ await no(updateDoc(doc(db('trainer'),'academy_chats','room'),{moderators:['trainer','other']}));
+ await no(updateDoc(doc(db('trainer'),'academy_chats','room'),{members:['student','trainer'],updatedAt:serverTimestamp()}));
+ await no(updateDoc(doc(db('student'),'academy_chats','room'),{members:['owner','student','trainer','other'],memberMap:{owner:true,student:true,trainer:true,other:true},updatedAt:serverTimestamp()}));
+ await ok(updateDoc(doc(db('owner'),'academy_chats','room'),{moderators:['student']}));
+});
+test('chat messages bind sender identity and reject cross-room photos, invalid location and outsider reads',async()=>{
+ await seedChat();
+ const message={senderId:'student',senderName:'مستخدم',kind:'text',text:'QA',createdAt:serverTimestamp()};
+ await ok(setDoc(doc(db('student'),'academy_chats','room','messages','m'),message));
+ await no(setDoc(doc(db('student'),'academy_chats','room','messages','spoof'),{...message,senderId:'other'}));
+ await no(setDoc(doc(db('student'),'academy_chats','room','messages','name'),{...message,senderName:'forged'}));
+ await no(setDoc(doc(db('student'),'academy_chats','room','messages','badphoto'),{...message,kind:'image',imagePath:'academy_chat_media/other/student/x'}));
+ await ok(setDoc(doc(db('student'),'academy_chats','room','messages','photo'),{...message,kind:'image',imagePath:'academy_chat_media/room/student/photo'}));
+ await no(setDoc(doc(db('student'),'academy_chats','room','messages','badgeo'),{...message,kind:'location',location:{latitude:91,longitude:0}}));
+ await ok(setDoc(doc(db('student'),'academy_chats','room','messages','geo'),{...message,kind:'location',location:{latitude:0,longitude:0}}));
+ await no(getDocs(collection(db('other'),'academy_chats','room','messages')));
+ await no(updateDoc(doc(db('student'),'academy_chats','room','messages','m'),{text:'rewrite'}));
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),'academy_chats','room'),{members:['owner','trainer']}));
+ await no(getDoc(doc(db('student'),'academy_chats','room','messages','m')));
+});
+
+test('chat own edits, moderator deletion and replies preserve sender and original timestamp',async()=>{
+ await seedChat();
+ const message={senderId:'student',senderName:'مستخدم',kind:'text',text:'original',createdAt:serverTimestamp()};
+ await ok(setDoc(doc(db('student'),'academy_chats','room','messages','original'),message));
+ await ok(updateDoc(doc(db('student'),'academy_chats','room','messages','original'),{text:'edited',editedAt:serverTimestamp()}));
+ await no(updateDoc(doc(db('trainer'),'academy_chats','room','messages','original'),{text:'forged edit',editedAt:serverTimestamp()}));
+ await no(updateDoc(doc(db('student'),'academy_chats','room','messages','original'),{senderId:'trainer',text:'forged',editedAt:serverTimestamp()}));
+ await ok(setDoc(doc(db('trainer'),'academy_chats','room','messages','reply'),{...message,senderId:'trainer',replyToId:'original'}));
+ await no(setDoc(doc(db('trainer'),'academy_chats','room','messages','unknownreply'),{...message,senderId:'trainer',replyToId:'missing'}));
+ await ok(updateDoc(doc(db('trainer'),'academy_chats','room','messages','original'),{kind:'deleted',text:'',deleted:true,deletedBy:'trainer',deletedAt:serverTimestamp()}));
+ await no(updateDoc(doc(db('student'),'academy_chats','room','messages','original'),{text:'resurrect',editedAt:serverTimestamp()}));
+ await ok(getDoc(doc(db('student'),'academy_chats','room','messages','reply')));
+});
+test('inbox preview cannot be forged and tracks atomic message creation and edits',async()=>{
+ await seedChat();
+ const student=db('student');
+ await no(updateDoc(doc(student,'academy_chats','room'),{lastMessageId:'missing',lastMessage:'fake',lastSenderId:'student',updatedAt:serverTimestamp()}));
+ const write=writeBatch(student);
+ write.set(doc(student,'academy_chats','room','messages','last'),{senderId:'student',senderName:'مستخدم',kind:'text',text:'first',createdAt:serverTimestamp()});
+ write.update(doc(student,'academy_chats','room'),{lastMessageId:'last',lastMessage:'first',lastSenderId:'student',updatedAt:serverTimestamp()});
+ await ok(write.commit());
+ const edit=writeBatch(student);edit.update(doc(student,'academy_chats','room','messages','last'),{text:'second',editedAt:serverTimestamp()});
+ edit.update(doc(student,'academy_chats','room'),{lastMessage:'second',updatedAt:serverTimestamp()});await ok(edit.commit());
+ const moderator=db('trainer'),remove=writeBatch(moderator);
+ remove.update(doc(moderator,'academy_chats','room','messages','last'),{kind:'deleted',text:'',deleted:true,deletedBy:'trainer',deletedAt:serverTimestamp()});
+ remove.update(doc(moderator,'academy_chats','room'),{lastMessage:'حُذفت الرسالة',updatedAt:serverTimestamp()});await ok(remove.commit());
+});
+
+test('group membership rejects malformed IDs that could break clients or notification paths',async()=>{
+ await seedChat();
+ for(const bad of [42,'bad/path','x'.repeat(129),'']) {
+  await no(updateDoc(doc(db('trainer'),'academy_chats','room'),{members:['owner','student','trainer',bad],memberMap:Object.fromEntries(['owner','student','trainer',bad].filter(id=>id!=='').map(id=>[id,true])),updatedAt:serverTimestamp()}));
+ }
 });

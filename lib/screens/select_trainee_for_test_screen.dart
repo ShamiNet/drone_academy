@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/screens/competition_timer_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -167,588 +168,601 @@ class _SelectTraineeForTestScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
-        title: const Text(
-          'اختيار متدرب للاختبار',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: Column(
-        children: [
-          // Header section with gradient
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [_accentColor, _bgColor],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(30),
-                bottomRight: Radius.circular(30),
-              ),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.person_search,
-                    size: 40,
-                    color: _primaryColor,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  "اختر المتدرب المناسب",
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  "استخدم الفلاتر للعثور على المتدرب المطلوب",
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
-            ),
+        appBar: AppBar(
+          title: const Text(
+            'اختيار متدرب للاختبار',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 20),
-
-          // Search and filters section
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refreshTrainees,
-              color: _primaryColor,
-              backgroundColor: _cardColor,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Search field
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _accentColor.withValues(alpha: 0.1),
-                            blurRadius: 10,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                      child: TextField(
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'البحث بالاسم...',
-                          hintStyle: TextStyle(color: Colors.grey[400]),
-                          prefixIcon: Icon(Icons.search, color: _primaryColor),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.all(16),
-                        ),
-                        onChanged: (value) {
-                          _searchQuery = value;
-                          _filterTrainees();
-                        },
-                      ),
+          backgroundColor: _bgColor,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: Column(
+          children: [
+            // Header section with gradient
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_accentColor, _bgColor],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(30),
+                  bottomRight: Radius.circular(30),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 16),
-
-                    // Filters row
-                    const Text(
-                      'الفلاتر',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Level filter
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _accentColor.withValues(alpha: 0.1),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _selectedLevel,
-                        dropdownColor: _cardColor,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          labelText: 'فلترة حسب المستوى',
-                          labelStyle: TextStyle(color: Colors.grey[400]),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'All',
-                            child: Text(
-                              'جميع المستويات',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: '1',
-                            child: Text(
-                              'المستوى 1',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: '2',
-                            child: Text(
-                              'المستوى 2',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: '3',
-                            child: Text(
-                              'المستوى 3',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: '4',
-                            child: Text(
-                              'المستوى 4',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: '5',
-                            child: Text(
-                              'المستوى 5',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          _selectedLevel = value ?? 'All';
-                          _filterTrainees();
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Unit filter
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _accentColor.withValues(alpha: 0.1),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _selectedUnit,
-                        dropdownColor: _cardColor,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          labelText: 'فلترة حسب الوحدة',
-                          labelStyle: TextStyle(color: Colors.grey[400]),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'All',
-                            child: Text(
-                              'جميع الوحدات',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'markazia',
-                            child: Text(
-                              'مركزية',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'liwa',
-                            child: Text(
-                              'الوية',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          _selectedUnit = value ?? 'All';
-                          _filterTrainees();
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Division filter
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _accentColor.withValues(alpha: 0.1),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _selectedDivision,
-                        dropdownColor: _cardColor,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          labelText: 'فلترة حسب اللواء',
-                          labelStyle: TextStyle(color: Colors.grey[400]),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'All',
-                            child: Text(
-                              'جميع الالوية',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'اللواء الأول',
-                            child: Text(
-                              'اللواء الأول',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'اللواء الثاني',
-                            child: Text(
-                              'اللواء الثاني',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'اللواء الثالث',
-                            child: Text(
-                              'اللواء الثالث',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'اللواء الرابع',
-                            child: Text(
-                              'اللواء الرابع',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'المدفعية',
-                            child: Text(
-                              'المدفعية',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'المركزية',
-                            child: Text(
-                              'المركزية',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          _selectedDivision = value ?? 'All';
-                          _filterTrainees();
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Trainees list
-                    Text(
-                      'المتدربون (${_filteredTrainees.length})',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    RefreshIndicator(
-                      onRefresh: _refreshTrainees,
+                    child: Icon(
+                      Icons.person_search,
+                      size: 40,
                       color: _primaryColor,
-                      backgroundColor: _cardColor,
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _filteredTrainees.length,
-                        itemBuilder: (context, index) {
-                          final trainee =
-                              _filteredTrainees[index] as Map<String, dynamic>;
-                          final divisionLabel = _getNormalizedDivisionLabel(
-                            trainee,
-                          );
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: _cardColor,
-                              borderRadius: BorderRadius.circular(15),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _accentColor.withValues(alpha: 0.1),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 5),
-                                ),
-                              ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "اختر المتدرب المناسب",
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "استخدم الفلاتر للعثور على المتدرب المطلوب",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Search and filters section
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refreshTrainees,
+                color: _primaryColor,
+                backgroundColor: _cardColor,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Search field
+                      Container(
+                        decoration: BoxDecoration(
+                          color: _cardColor,
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _accentColor.withValues(alpha: 0.1),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5),
                             ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(16),
-                              leading: Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: _primaryColor.withValues(alpha: 0.3),
-                                    width: 2,
+                          ],
+                        ),
+                        child: TextField(
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            hintText: 'البحث بالاسم...',
+                            hintStyle: TextStyle(color: Colors.grey[400]),
+                            prefixIcon: Icon(
+                              Icons.search,
+                              color: _primaryColor,
+                            ),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.all(16),
+                          ),
+                          onChanged: (value) {
+                            _searchQuery = value;
+                            _filterTrainees();
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Filters row
+                      const Text(
+                        'الفلاتر',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Level filter
+                      Container(
+                        decoration: BoxDecoration(
+                          color: _cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _accentColor.withValues(alpha: 0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _selectedLevel,
+                          dropdownColor: _cardColor,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            labelText: 'فلترة حسب المستوى',
+                            labelStyle: TextStyle(color: Colors.grey[400]),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                          ),
+                          items: [
+                            const DropdownMenuItem(
+                              value: 'All',
+                              child: Text(
+                                'جميع المستويات',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: '1',
+                              child: Text(
+                                'المستوى 1',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: '2',
+                              child: Text(
+                                'المستوى 2',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: '3',
+                              child: Text(
+                                'المستوى 3',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: '4',
+                              child: Text(
+                                'المستوى 4',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: '5',
+                              child: Text(
+                                'المستوى 5',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            _selectedLevel = value ?? 'All';
+                            _filterTrainees();
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Unit filter
+                      Container(
+                        decoration: BoxDecoration(
+                          color: _cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _accentColor.withValues(alpha: 0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _selectedUnit,
+                          dropdownColor: _cardColor,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            labelText: 'فلترة حسب الوحدة',
+                            labelStyle: TextStyle(color: Colors.grey[400]),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                          ),
+                          items: [
+                            const DropdownMenuItem(
+                              value: 'All',
+                              child: Text(
+                                'جميع الوحدات',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'markazia',
+                              child: Text(
+                                'مركزية',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'liwa',
+                              child: Text(
+                                'الوية',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            _selectedUnit = value ?? 'All';
+                            _filterTrainees();
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Division filter
+                      Container(
+                        decoration: BoxDecoration(
+                          color: _cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _accentColor.withValues(alpha: 0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _selectedDivision,
+                          dropdownColor: _cardColor,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            labelText: 'فلترة حسب اللواء',
+                            labelStyle: TextStyle(color: Colors.grey[400]),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                          ),
+                          items: [
+                            const DropdownMenuItem(
+                              value: 'All',
+                              child: Text(
+                                'جميع الالوية',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'اللواء الأول',
+                              child: Text(
+                                'اللواء الأول',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'اللواء الثاني',
+                              child: Text(
+                                'اللواء الثاني',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'اللواء الثالث',
+                              child: Text(
+                                'اللواء الثالث',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'اللواء الرابع',
+                              child: Text(
+                                'اللواء الرابع',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'المدفعية',
+                              child: Text(
+                                'المدفعية',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'المركزية',
+                              child: Text(
+                                'المركزية',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            _selectedDivision = value ?? 'All';
+                            _filterTrainees();
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Trainees list
+                      Text(
+                        'المتدربون (${_filteredTrainees.length})',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      RefreshIndicator(
+                        onRefresh: _refreshTrainees,
+                        color: _primaryColor,
+                        backgroundColor: _cardColor,
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _filteredTrainees.length,
+                          itemBuilder: (context, index) {
+                            final trainee =
+                                _filteredTrainees[index]
+                                    as Map<String, dynamic>;
+                            final divisionLabel = _getNormalizedDivisionLabel(
+                              trainee,
+                            );
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: _cardColor,
+                                borderRadius: BorderRadius.circular(15),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _accentColor.withValues(alpha: 0.1),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 5),
                                   ),
-                                ),
-                                child: ClipOval(
-                                  child:
-                                      trainee['photoUrl'] != null &&
-                                          trainee['photoUrl']
-                                              .toString()
-                                              .isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: trainee['photoUrl'],
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) =>
-                                              Container(
-                                                color: _cardColor,
-                                                child: const Center(
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
+                                ],
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.all(16),
+                                leading: Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: _primaryColor.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: ClipOval(
+                                    child:
+                                        trainee['photoUrl'] != null &&
+                                            trainee['photoUrl']
+                                                .toString()
+                                                .isNotEmpty
+                                        ? CachedNetworkImage(
+                                            imageUrl: trainee['photoUrl'],
+                                            fit: BoxFit.cover,
+                                            placeholder: (context, url) =>
+                                                Container(
+                                                  color: _cardColor,
+                                                  child: const Center(
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                  ),
                                                 ),
-                                              ),
-                                          errorWidget: (context, url, error) =>
-                                              Container(
-                                                color: _cardColor,
-                                                child: Center(
-                                                  child: Text(
-                                                    trainee['displayName']?[0]
-                                                            ?.toUpperCase() ??
-                                                        '?',
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 20,
+                                            errorWidget:
+                                                (
+                                                  context,
+                                                  url,
+                                                  error,
+                                                ) => Container(
+                                                  color: _cardColor,
+                                                  child: Center(
+                                                    child: Text(
+                                                      trainee['displayName']?[0]
+                                                              ?.toUpperCase() ??
+                                                          '?',
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 20,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
-                                              ),
-                                        )
-                                      : Container(
-                                          color: _cardColor,
-                                          child: Center(
-                                            child: Text(
-                                              trainee['displayName']?[0]
-                                                      ?.toUpperCase() ??
-                                                  '?',
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 20,
+                                          )
+                                        : Container(
+                                            color: _cardColor,
+                                            child: Center(
+                                              child: Text(
+                                                trainee['displayName']?[0]
+                                                        ?.toUpperCase() ??
+                                                    '?',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 20,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                ),
-                              ),
-                              title: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Tooltip(
-                                    message:
-                                        (trainee['displayName'] ?? 'Unknown')
-                                            .toString(),
-                                    child: Text(
-                                      trainee['displayName'] ?? 'Unknown',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
                                   ),
-                                  if (trainee['nickname'] != null &&
-                                      trainee['nickname']
-                                          .toString()
-                                          .trim()
-                                          .isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Tooltip(
-                                        message: trainee['nickname'].toString(),
-                                        child: Text(
-                                          trainee['nickname'],
-                                          style: TextStyle(
-                                            color: _primaryColor,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                ),
+                                title: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Tooltip(
+                                      message:
+                                          (trainee['displayName'] ?? 'Unknown')
+                                              .toString(),
+                                      child: Text(
+                                        trainee['displayName'] ?? 'Unknown',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
                                         ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                ],
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: RichText(
-                                  text: TextSpan(
-                                    children: [
-                                      const TextSpan(
-                                        text: 'المستوى: ',
-                                        style: TextStyle(
-                                          color: Colors.grey,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text:
-                                            '${trainee['level'] ?? 'غير محدد'}',
-                                        style: TextStyle(
-                                          color: _getLevelColor(
-                                            trainee['level'],
+                                    if (trainee['nickname'] != null &&
+                                        trainee['nickname']
+                                            .toString()
+                                            .trim()
+                                            .isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Tooltip(
+                                          message: trainee['nickname']
+                                              .toString(),
+                                          child: Text(
+                                            trainee['nickname'],
+                                            style: TextStyle(
+                                              color: _primaryColor,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
                                         ),
                                       ),
-                                      const TextSpan(
-                                        text: ' | الوحدة: ',
-                                        style: TextStyle(
-                                          color: Colors.grey,
-                                          fontSize: 12,
+                                  ],
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: RichText(
+                                    text: TextSpan(
+                                      children: [
+                                        const TextSpan(
+                                          text: 'المستوى: ',
+                                          style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 12,
+                                          ),
                                         ),
-                                      ),
-                                      TextSpan(
-                                        text: _getUnitDisplayName(
-                                          trainee['unitType'],
+                                        TextSpan(
+                                          text:
+                                              '${trainee['level'] ?? 'غير محدد'}',
+                                          style: TextStyle(
+                                            color: _getLevelColor(
+                                              trainee['level'],
+                                            ),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
-                                        style: TextStyle(
-                                          color: _getUnitColor(
+                                        const TextSpan(
+                                          text: ' | الوحدة: ',
+                                          style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: _getUnitDisplayName(
                                             trainee['unitType'],
                                           ),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const TextSpan(
-                                        text: ' | الالوية: ',
-                                        style: TextStyle(
-                                          color: Colors.grey,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text: divisionLabel.isNotEmpty
-                                            ? divisionLabel
-                                            : 'غير محدد',
-                                        style: TextStyle(
-                                          color: _getDivisionColor(
-                                            divisionLabel,
+                                          style: TextStyle(
+                                            color: _getUnitColor(
+                                              trainee['unitType'],
+                                            ),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
                                           ),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
                                         ),
-                                      ),
-                                    ],
+                                        const TextSpan(
+                                          text: ' | الالوية: ',
+                                          style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: divisionLabel.isNotEmpty
+                                              ? divisionLabel
+                                              : 'غير محدد',
+                                          style: TextStyle(
+                                            color: _getDivisionColor(
+                                              divisionLabel,
+                                            ),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
+                                trailing: Icon(
+                                  Icons.arrow_forward_ios,
+                                  color: _primaryColor,
+                                  size: 20,
+                                ),
+                                onTap: () {
+                                  final traineeDoc = {
+                                    'id': trainee['uid'] ?? trainee['id'],
+                                    'displayName':
+                                        trainee['displayName'] ?? 'Unknown',
+                                  };
+                                  Navigator.pushReplacement(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          CompetitionTimerScreen(
+                                            competition: widget.competition,
+                                            traineeDoc: traineeDoc,
+                                          ),
+                                    ),
+                                  );
+                                },
                               ),
-                              trailing: Icon(
-                                Icons.arrow_forward_ios,
-                                color: _primaryColor,
-                                size: 20,
-                              ),
-                              onTap: () {
-                                final traineeDoc = {
-                                  'id': trainee['uid'] ?? trainee['id'],
-                                  'displayName':
-                                      trainee['displayName'] ?? 'Unknown',
-                                };
-                                Navigator.pushReplacement(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        CompetitionTimerScreen(
-                                          competition: widget.competition,
-                                          traineeDoc: traineeDoc,
-                                        ),
-                                  ),
-                                );
-                              },
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

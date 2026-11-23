@@ -1,3 +1,5 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'dart:async';
 // lib/screens/task_progress_screen.dart
 //
 // شاشة تنفيذ الواجب من طرف المستخدم: إدخال القيمة/العناصر المنجزة أو تأكيد
@@ -38,6 +40,8 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
   late bool _isDoneLocal;
   late int _currentValueLocal;
 
+  Timer? _startTimer;
+  bool get _locked => !widget.task.hasStarted(DateTime.now());
   String? _photoUrl;
   bool _isUploadingPhoto = false;
   bool _isSaving = false;
@@ -57,10 +61,20 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
     _checkedItemIds = Set.of(widget.progress.checkedItemIds);
     _isDoneLocal = widget.progress.isDone;
     _loadHistory();
+    final start = widget.task.startDate;
+    if (start != null && start.isAfter(DateTime.now())) {
+      _startTimer = Timer(
+        start.difference(DateTime.now()) + const Duration(milliseconds: 100),
+        () {
+          if (mounted) setState(() {});
+        },
+      );
+    }
   }
 
   @override
   void dispose() {
+    _startTimer?.cancel();
     _valueController.dispose();
     _noteController.dispose();
     super.dispose();
@@ -81,6 +95,7 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
   }
 
   Future<void> _pickAndUploadPhoto() async {
+    if (_locked) return;
     final picker = ImagePicker();
     final picked = await picker.pickImage(
       source: ImageSource.gallery,
@@ -126,6 +141,10 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
   }
 
   Future<void> _submit() async {
+    if (_locked) {
+      AppNotifications.showError(context, 'لم يحن موعد بدء الواجب بعد.');
+      return;
+    }
     final task = widget.task;
 
     if (task.photoRequirement == 'required' &&
@@ -185,116 +204,71 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
   Widget build(BuildContext context) {
     final task = widget.task;
     final percent = _computeLocalPercent();
-
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(
-          task.title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (task.description.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  task.description,
-                  style: const TextStyle(color: Colors.white70),
-                ),
-              ),
-
-            // نسبة التقدم
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
+    if (_locked) {
+      return ScrollAwareScaffold(
+        child: Scaffold(
+          backgroundColor: _bgColor,
+          appBar: AppBar(title: Text(task.title)),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 90,
-                        height: 90,
-                        child: CircularProgressIndicator(
-                          value: percent / 100,
-                          strokeWidth: 8,
-                          backgroundColor: Colors.white12,
-                          color: percent >= 100 ? Colors.green : _primaryColor,
-                        ),
-                      ),
-                      Text(
-                        '$percent%',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ],
+                  const Icon(
+                    Icons.lock_clock_outlined,
+                    size: 56,
+                    color: Colors.amber,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'لم يحن موعد بدء الواجب بعد',
+                    style: TextStyle(fontSize: 20, color: Colors.white),
+                  ),
+                  const SizedBox(height: 10),
                   Text(
-                    widget.progress.deadlineAt != null
-                        ? 'الموعد النهائي: ${DateFormat('yyyy-MM-dd HH:mm').format(widget.progress.deadlineAt!)}'
-                        : 'بدون موعد نهائي محدد',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    'متاح ابتداءً من ${DateFormat('yyyy-MM-dd HH:mm').format(task.startDate!)}',
+                    style: const TextStyle(color: Colors.white70),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+          ),
+        ),
+      );
+    }
 
-            // حقل الإدخال بحسب نوع الواجب
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: _buildInputSection(task),
-              ),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: _bgColor,
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+          title: Text(
+            task.title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 16),
-
-            // الملاحظة
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: TextField(
-                controller: _noteController,
-                style: const TextStyle(color: Colors.white),
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'ملاحظة (اختياري)',
-                  labelStyle: TextStyle(color: Colors.grey),
-                  border: InputBorder.none,
+          ),
+          centerTitle: true,
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (task.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    task.description,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
 
-            // الصورة
-            if (task.photoRequirement != 'off')
+              // نسبة التقدم
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -302,147 +276,242 @@ class _TaskProgressScreenState extends State<TaskProgressScreen> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      task.photoRequirement == 'required'
-                          ? 'إرفاق صورة (إلزامي)'
-                          : 'إرفاق صورة (اختياري)',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 90,
+                          height: 90,
+                          child: CircularProgressIndicator(
+                            value: percent / 100,
+                            strokeWidth: 8,
+                            backgroundColor: Colors.white12,
+                            color: percent >= 100
+                                ? Colors.green
+                                : _primaryColor,
+                          ),
+                        ),
+                        Text(
+                          '$percent%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
-                    if (_photoUrl != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: CachedNetworkImage(
-                          imageUrl: _photoUrl!,
-                          height: 150,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _isUploadingPhoto ? null : _pickAndUploadPhoto,
-                      icon: _isUploadingPhoto
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.camera_alt, size: 16),
-                      label: Text(
-                        _photoUrl == null ? 'اختيار صورة' : 'تغيير الصورة',
+                    Text(
+                      widget.progress.deadlineAt != null
+                          ? 'الموعد النهائي: ${DateFormat('yyyy-MM-dd HH:mm').format(widget.progress.deadlineAt!)}'
+                          : 'بدون موعد نهائي محدد',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
               ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _submit,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.black,
-                        ),
-                      )
-                    : const Icon(Icons.check_circle, color: Colors.black),
-                label: const Text(
-                  'حفظ التقدم',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            const Text(
-              'سجل التحديثات السابقة',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_isLoadingHistory)
-              const Center(child: CircularProgressIndicator())
-            else if (_history.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'لا يوجد سجل تحديثات بعد',
-                  style: TextStyle(color: Colors.white38),
-                ),
-              )
-            else
-              ..._history.map(
-                (update) => Card(
+              // حقل الإدخال بحسب نوع الواجب
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
                   color: _cardColor,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: update.photoUrl.isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: CachedNetworkImage(
-                              imageUrl: update.photoUrl,
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.cover,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: _buildInputSection(task),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // الملاحظة
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: TextField(
+                  controller: _noteController,
+                  style: const TextStyle(color: Colors.white),
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'ملاحظة (اختياري)',
+                    labelStyle: TextStyle(color: Colors.grey),
+                    border: InputBorder.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // الصورة
+              if (task.photoRequirement != 'off')
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: _cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.photoRequirement == 'required'
+                            ? 'إرفاق صورة (إلزامي)'
+                            : 'إرفاق صورة (اختياري)',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_photoUrl != null)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CachedNetworkImage(
+                            imageUrl: _photoUrl!,
+                            height: 150,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, _, _) => const Center(
+                              child: Icon(Icons.broken_image_outlined),
                             ),
-                          )
-                        : const CircleAvatar(child: Icon(Icons.update)),
-                    title: Text(
-                      '${update.value} (${update.percent}%)',
-                      style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _isUploadingPhoto
+                            ? null
+                            : _pickAndUploadPhoto,
+                        icon: _isUploadingPhoto
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.camera_alt, size: 16),
+                        label: Text(
+                          _photoUrl == null ? 'اختيار صورة' : 'تغيير الصورة',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 20),
+
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: _isSaving ? null : _submit,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.black,
+                          ),
+                        )
+                      : const Icon(Icons.check_circle, color: Colors.black),
+                  label: const Text(
+                    'حفظ التقدم',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
                     ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (update.note.isNotEmpty)
-                          Text(
-                            update.note,
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 12,
-                            ),
-                          ),
-                        if (update.createdAt != null)
-                          Text(
-                            DateFormat(
-                              'yyyy-MM-dd HH:mm',
-                            ).format(update.createdAt!),
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 10,
-                            ),
-                          ),
-                      ],
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                 ),
               ),
-            const SizedBox(height: 20),
-          ],
+              const SizedBox(height: 24),
+
+              const Text(
+                'سجل التحديثات السابقة',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_isLoadingHistory)
+                const Center(child: CircularProgressIndicator())
+              else if (_history.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'لا يوجد سجل تحديثات بعد',
+                    style: TextStyle(color: Colors.white38),
+                  ),
+                )
+              else
+                ..._history.map(
+                  (update) => Card(
+                    color: _cardColor,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: update.photoUrl.isNotEmpty
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: CachedNetworkImage(
+                                imageUrl: update.photoUrl,
+                                width: 44,
+                                height: 44,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => const Center(
+                                  child: Icon(Icons.broken_image_outlined),
+                                ),
+                              ),
+                            )
+                          : const CircleAvatar(child: Icon(Icons.update)),
+                      title: Text(
+                        '${update.value} (${update.percent}%)',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (update.note.isNotEmpty)
+                            Text(
+                              update.note,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                          if (update.createdAt != null)
+                            Text(
+                              DateFormat(
+                                'yyyy-MM-dd HH:mm',
+                              ).format(update.createdAt!),
+                              style: const TextStyle(
+                                color: Colors.white38,
+                                fontSize: 10,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
       ),
     );

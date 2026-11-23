@@ -104,3 +104,29 @@ test('a banned academy device denies managed creation while native owner and sha
  assert.equal((await auth.getUser(actor.uid)).disabled,false);
  await db.collection('blocked_devices').doc(id).delete();
 });
+
+test('only an academy owner may update a member password', async () => {
+ const adminSession = await session('password-admin@qa.example', 'admin');
+ const member = await session('password-member@qa.example', 'trainee');
+ const foreign = await auth.createUser({email: 'password-foreign@qa.example'});
+ const password = 'QA-new-password-54321';
+ const signIn = (email, password) => fetch(
+  'http://127.0.0.1:9098/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=qa-emulator-only',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})},
+ ).then(r => r.json());
+ const owner = await signIn('kloklop8@gmail.com', 'QA-password-12345');
+ assert.ok(owner.idToken);
+ const change = (token, uid) => fetch(
+  'http://127.0.0.1:5005/'+projectId+'/us-central1/academychangeuserpassword',
+  {method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({data:{uid,password}})},
+ ).then(r => r.json());
+
+ assert.equal((await change(null, member.localId)).error.status, 'UNAUTHENTICATED');
+ assert.equal((await change(adminSession.idToken, member.localId)).error.status, 'PERMISSION_DENIED');
+ assert.equal((await change(owner.idToken, foreign.uid)).error.status, 'NOT_FOUND');
+ assert.equal((await change(owner.idToken, member.localId)).result?.ok, true);
+ assert.ok((await signIn('password-member@qa.example', password)).idToken);
+ assert.equal((await signIn('password-member@qa.example', 'QA-password-12345')).error.message, 'INVALID_PASSWORD');
+ const stored = (await db.collection('academy_users').doc(member.localId).get()).data();
+ assert.equal(Object.hasOwn(stored, 'password'), false);
+});

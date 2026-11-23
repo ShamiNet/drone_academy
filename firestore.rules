@@ -25,9 +25,15 @@ service cloud.firestore {
       return data.get('role', '') in ['owner', 'admin'] || data.get('email', '').lower() == 'kloklop8@gmail.com';
     }
     function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function taskHasStarted(task) {
+      let start = task.get('startAtMillis', null);
+      return start == null
+        ? task.get('startDate', null) == null || task.get('startDate', '') == ''
+        : start is number && request.time.toMillis() >= start;
+    }
     function assigned(taskId) {
       let task = get(/databases/$(database)/documents/tasks/$(taskId)).data;
-      return task.get('isActive', false) == true &&
+      return task.get('isActive', false) == true && taskHasStarted(task) &&
         (task.get('assignMode', '') == 'all' ||
          (task.get('assignMode', '') == 'users' && request.auth.uid in task.get('assignUserIds', [])) ||
          (task.get('assignMode', '') == 'role' && task.get('assignRole', '') == profile().get('role', '')));
@@ -59,6 +65,63 @@ service cloud.firestore {
     match /{collection}/{document=**} {
       allow read, write: if (academyCollection(collection) && owner()) ||
         (!academyCollection(collection) && signedIn());
+    }
+
+    function chatMember(chatId) {
+      return active() && request.auth.uid in get(/databases/$(database)/documents/academy_chats/$(chatId)).data.members;
+    }
+    function chatModerator(chat) {
+      return active() && chat.type == 'group' && request.auth.uid in chat.get('moderators', []);
+    }
+    function validChatMembers(data) {
+      return data.members is list && data.members.size() >= 2 && data.members.size() <= 500 &&
+        data.memberMap is map && data.memberMap.keys().toSet() == data.members.toSet() && data.memberMap.size() == data.members.size() && data.memberMap.values().toSet() == [true].toSet() &&
+        data.members.join('/').matches('^[^/]{1,128}(/[^/]{1,128}){1,499}$') && data.members.join('/').split('/').size() == data.members.size() &&
+        data.moderators is list && data.members.hasAll(data.moderators);
+    }
+    function validChatPreview(chatId) {
+      let msg = getAfter(/databases/$(database)/documents/academy_chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data;
+      return request.resource.data.lastSenderId == msg.senderId &&
+        (msg.createdAt == request.time || request.resource.data.lastMessageId == resource.data.get('lastMessageId','')) &&
+        ((msg.senderId == request.auth.uid && (msg.createdAt == request.time || msg.get('editedAt',null) == request.time)) ||
+         (msg.get('deletedBy','') == request.auth.uid && msg.get('deletedAt',null) == request.time)) &&
+        request.resource.data.lastMessage == (msg.kind == 'image' ? '📷 صورة' : msg.kind == 'location' ? '📍 موقع' : msg.kind == 'deleted' ? 'حُذفت الرسالة' : msg.text);
+    }
+    match /academy_chats/{chatId} {
+      allow get: if active() && (!exists(/databases/$(database)/documents/academy_chats/$(chatId)) || request.auth.uid in resource.data.members);
+      allow list: if active() && request.auth.uid in resource.data.members;
+      // Canonical direct IDs are reserved by the verified callable only.
+      // Groups remain covered by the existing absolute owner grant.
+      allow create: if false;
+      allow update: if (chatModerator(resource.data) && changedOnly(['members','memberMap','updatedAt']) &&
+          validChatMembers(request.resource.data) && request.resource.data.members.hasAll(resource.data.moderators) &&
+          resource.data.createdBy in request.resource.data.members && request.resource.data.updatedAt == request.time) ||
+        (chatMember(chatId) && changedOnly(['lastMessageId','lastMessage','lastSenderId','updatedAt']) &&
+          request.resource.data.updatedAt == request.time && validChatPreview(chatId));
+      match /messages/{messageId} {
+        allow read: if chatMember(chatId);
+        allow create: if chatMember(chatId) && request.resource.data.keys().hasOnly(['senderId','senderName','kind','text','createdAt','imagePath','location','replyToId']) &&
+          request.resource.data.senderId == request.auth.uid && request.resource.data.createdAt == request.time &&
+          (!('replyToId' in request.resource.data) || (request.resource.data.replyToId is string && request.resource.data.replyToId.matches('^[a-zA-Z0-9_-]{1,128}$') &&
+            exists(/databases/$(database)/documents/academy_chats/$(chatId)/messages/$(request.resource.data.replyToId)))) &&
+          request.resource.data.senderName == profile().get('displayName','مستخدم') &&
+          request.resource.data.text is string && request.resource.data.text.size() <= 4000 &&
+          ((request.resource.data.kind == 'text' && request.resource.data.text.size() > 0 && !('imagePath' in request.resource.data) && !('location' in request.resource.data)) ||
+           (request.resource.data.kind == 'image' && request.resource.data.imagePath == 'academy_chat_media/'+chatId+'/'+request.auth.uid+'/'+messageId && !('location' in request.resource.data)) ||
+           (request.resource.data.kind == 'location' && !('imagePath' in request.resource.data) && request.resource.data.location is map &&
+            request.resource.data.location.keys().hasOnly(['latitude','longitude']) &&
+            request.resource.data.location.latitude is number && request.resource.data.location.latitude >= -90 && request.resource.data.location.latitude <= 90 &&
+            request.resource.data.location.longitude is number && request.resource.data.location.longitude >= -180 && request.resource.data.location.longitude <= 180));
+        allow update: if chatMember(chatId) && resource.data.get('deleted',false) != true && (
+          (resource.data.senderId == request.auth.uid && resource.data.kind == 'text' && changedOnly(['text','editedAt']) &&
+           request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000 && request.resource.data.editedAt == request.time) ||
+          ((resource.data.senderId == request.auth.uid || chatModerator(get(/databases/$(database)/documents/academy_chats/$(chatId)).data)) &&
+           changedOnly(['kind','text','imagePath','location','deleted','deletedBy','deletedAt']) &&
+           request.resource.data.kind == 'deleted' && request.resource.data.text == '' && request.resource.data.deleted == true &&
+           request.resource.data.deletedBy == request.auth.uid && request.resource.data.deletedAt == request.time &&
+           !('imagePath' in request.resource.data) && !('location' in request.resource.data)));
+
+      }
     }
 
     match /academy_users/{uid} {
@@ -122,7 +185,8 @@ service cloud.firestore {
         allow list: if staff() || (permitted('canViewTasks') && own(progress(), 'userId'));
         allow create: if admin() || (permitted('canViewTasks') && own(request.resource.data, 'createdByUid') &&
           own(request.resource.data, 'updatedBy') &&
-          own(getAfter(/databases/$(database)/documents/task_progress/$(id)).data, 'userId'));
+          own(getAfter(/databases/$(database)/documents/task_progress/$(id)).data, 'userId') &&
+          assigned(getAfter(/databases/$(database)/documents/task_progress/$(id)).data.taskId));
         allow update, delete: if admin();
       }
     }

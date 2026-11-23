@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // lib/screens/terminology_screen.dart
 
 import 'dart:async';
@@ -86,22 +87,24 @@ class _TerminologyScreenState extends State<TerminologyScreen>
   @override
   Widget build(BuildContext context) {
     if (!AppPermissions.has(AppPermissions.viewTerminology)) {
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
-        appBar: AppBar(
-          title: const Text('عدم الوصول'),
-          backgroundColor: const Color(0xFF1E293B),
-        ),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'ليس لديك صلاحية الدخول إلى قاموس المصطلحات وتحدي السرعة.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+      return ScrollAwareScaffold(
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0F172A),
+          appBar: AppBar(
+            title: const Text('عدم الوصول'),
+            backgroundColor: const Color(0xFF1E293B),
+          ),
+          body: const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'ليس لديك صلاحية الدخول إلى قاموس المصطلحات وتحدي السرعة.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -109,66 +112,68 @@ class _TerminologyScreenState extends State<TerminologyScreen>
       );
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        title: Row(
-          children: const [
-            Icon(Icons.translate, color: Color(0xFFFF9800)),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'قاموس المصطلحات والأوامر',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                overflow: TextOverflow.ellipsis,
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          title: Row(
+            children: const [
+              Icon(Icons.translate, color: Color(0xFFFF9800)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'قاموس المصطلحات والأوامر',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          if (ApiService.currentUser?['role'] == 'owner') ...[
-            IconButton(
-              icon: const Icon(Icons.tune, color: Color(0xFFFF9800)),
-              tooltip: 'إعدادات التحدي',
-              onPressed: () =>
-                  Navigator.pushNamed(context, '/owner_challenge_settings'),
-            ),
-            IconButton(
-              icon: const Icon(
-                Icons.analytics_outlined,
-                color: Color(0xFFFF9800),
+            ],
+          ),
+          actions: [
+            if (ApiService.currentUser?['role'] == 'owner') ...[
+              IconButton(
+                icon: const Icon(Icons.tune, color: Color(0xFFFF9800)),
+                tooltip: 'إعدادات التحدي',
+                onPressed: () =>
+                    Navigator.pushNamed(context, '/owner_challenge_settings'),
               ),
-              tooltip: 'سجلات المتدربين',
-              onPressed: () =>
-                  Navigator.pushNamed(context, '/owner_challenge_reports'),
-            ),
+              IconButton(
+                icon: const Icon(
+                  Icons.analytics_outlined,
+                  color: Color(0xFFFF9800),
+                ),
+                tooltip: 'سجلات المتدربين',
+                onPressed: () =>
+                    Navigator.pushNamed(context, '/owner_challenge_reports'),
+              ),
+            ],
           ],
-        ],
-        backgroundColor: const Color(0xFF1E293B),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: const Color(0xFFFF9800),
-          labelColor: const Color(0xFFFF9800),
-          unselectedLabelColor: Colors.white60,
-          tabs: const [
-            Tab(icon: Icon(Icons.menu_book), text: 'القاموس المبوب'),
-            Tab(icon: Icon(Icons.flip), text: 'البطاقات الذكية'),
-            Tab(icon: Icon(Icons.flash_on), text: 'تحدي السرعة'),
-          ],
+          backgroundColor: const Color(0xFF1E293B),
+          bottom: TabBar(
+            controller: _tabController,
+            indicatorColor: const Color(0xFFFF9800),
+            labelColor: const Color(0xFFFF9800),
+            unselectedLabelColor: Colors.white60,
+            tabs: const [
+              Tab(icon: Icon(Icons.menu_book), text: 'القاموس المبوب'),
+              Tab(icon: Icon(Icons.flip), text: 'البطاقات الذكية'),
+              Tab(icon: Icon(Icons.flash_on), text: 'تحدي السرعة'),
+            ],
+          ),
         ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFF9800)),
+              )
+            : TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildGlossaryView(),
+                  _buildFlashcardsView(),
+                  _buildQuizView(),
+                ],
+              ),
       ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFF9800)),
-            )
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildGlossaryView(),
-                _buildFlashcardsView(),
-                _buildQuizView(),
-              ],
-            ),
     );
   }
 

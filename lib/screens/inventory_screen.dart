@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 // lib/screens/inventory_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -193,89 +194,91 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('inventory')
-            .orderBy('name')
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return EmptyStateWidget(
-              message: l10n.noInventoryItems,
-              imagePath: 'assets/illustrations/no_data.svg',
-            );
-          }
-
-          final items = snapshot.data!.docs;
-
-          return ListView.builder(
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final data = item.data() as Map<String, dynamic>;
-              final available = data['availableQuantity'];
-              final total = data['totalQuantity'];
-              final double percent = (total > 0) ? (available / total) : 0.0;
-
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        title: Text(
-                          item['name'],
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${l10n.available}: $available / $total',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ElevatedButton(
-                              onPressed: () => _showCheckoutDialog(item),
-                              child: Text(l10n.checkOut),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton(
-                              onPressed: () => _showCheckInDialog(item),
-                              child: Text(l10n.checkIn),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 8.0,
-                        ),
-                        child: LinearProgressIndicator(
-                          value: percent,
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
-                          backgroundColor: Colors.grey.shade300,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            percent > 0.5
-                                ? Colors.green
-                                : (percent > 0.2 ? Colors.amber : Colors.red),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        body: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('inventory')
+              .orderBy('name')
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+              return EmptyStateWidget(
+                message: l10n.noInventoryItems,
+                imagePath: 'assets/illustrations/no_data.svg',
               );
-            },
-          );
-        },
+            }
+
+            final items = snapshot.data!.docs;
+
+            return ListView.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final data = item.data() as Map<String, dynamic>;
+                final available = data['availableQuantity'];
+                final total = data['totalQuantity'];
+                final double percent = (total > 0) ? (available / total) : 0.0;
+
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: Text(
+                            item['name'],
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${l10n.available}: $available / $total',
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ElevatedButton(
+                                onPressed: () => _showCheckoutDialog(item),
+                                child: Text(l10n.checkOut),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton(
+                                onPressed: () => _showCheckInDialog(item),
+                                child: Text(l10n.checkIn),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 8.0,
+                          ),
+                          child: LinearProgressIndicator(
+                            value: percent,
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(4),
+                            backgroundColor: Colors.grey.shade300,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              percent > 0.5
+                                  ? Colors.green
+                                  : (percent > 0.2 ? Colors.amber : Colors.red),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

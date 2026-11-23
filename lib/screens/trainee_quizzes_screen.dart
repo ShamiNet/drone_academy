@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'dart:async'; // 🟢 تمت الإضافة للتعامل مع المؤقت الزمني
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -73,68 +74,79 @@ class _TraineeQuizzesScreenState extends State<TraineeQuizzesScreen> {
         isStaff || AppPermissions.has(AppPermissions.viewQuizzes);
 
     if (!canViewQuizzes) {
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
-        appBar: AppBar(backgroundColor: const Color(0xFF0F172A), elevation: 0),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                size: 100,
-                color: Colors.redAccent.withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'السجل السري',
-                style: TextStyle(
-                  color: Colors.redAccent,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
+      return ScrollAwareScaffold(
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0F172A),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF0F172A),
+            elevation: 0,
+          ),
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.shield_outlined,
+                  size: 100,
+                  color: Colors.redAccent.withValues(alpha: 0.6),
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 40),
-                child: Text(
-                  'نتائج وتقييمات مهامك محجوبة حالياً. يتطلب الوصول لهذا القسم تصريحاً مباشراً من القيادة (Owner).',
-                  textAlign: TextAlign.center,
+                const SizedBox(height: 20),
+                const Text(
+                  'السجل السري',
                   style: TextStyle(
-                    color: Colors.white60,
-                    fontSize: 14,
-                    height: 1.5,
+                    color: Colors.redAccent,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 40),
+                  child: Text(
+                    'نتائج وتقييمات مهامك محجوبة حالياً. يتطلب الوصول لهذا القسم تصريحاً مباشراً من القيادة (Owner).',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white60,
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        title: const Text(
-          'الاختبارات النظرية',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-        ),
-        centerTitle: true,
-        elevation: 0,
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: bgDark,
-        iconTheme: const IconThemeData(color: Colors.white),
+        appBar: AppBar(
+          title: const Text(
+            'الاختبارات النظرية',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          ),
+          centerTitle: true,
+          elevation: 0,
+          backgroundColor: bgDark,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
+              )
+            : _quizzes.isEmpty
+            ? _buildEmptyState()
+            : ListView.builder(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                itemCount: _quizzes.length,
+                itemBuilder: (context, index) =>
+                    _buildQuizCard(_quizzes[index]),
+              ),
       ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
-            )
-          : _quizzes.isEmpty
-          ? _buildEmptyState()
-          : ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              itemCount: _quizzes.length,
-              itemBuilder: (context, index) => _buildQuizCard(_quizzes[index]),
-            ),
     );
   }
 
@@ -345,164 +357,171 @@ class _TakeQuizScreenState extends State<TakeQuizScreen> {
         isStaff || AppPermissions.has(AppPermissions.viewQuizzes);
 
     if (!canViewQuizzes) {
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.lock_person,
-                size: 100,
-                color: Colors.orangeAccent,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'القسم مغلق',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+      return ScrollAwareScaffold(
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0F172A),
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.lock_person,
+                  size: 100,
+                  color: Colors.orangeAccent,
                 ),
-              ),
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'الوصول للاختبارات النظرية يتطلب تصريحاً خاصاً من الإدارة.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white60),
+                const SizedBox(height: 20),
+                const Text(
+                  'القسم مغلق',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'الوصول للاختبارات النظرية يتطلب تصريحاً خاصاً من الإدارة.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white60),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        title: Text(
-          widget.quiz['title'] ?? 'اختبار',
-          style: const TextStyle(color: Colors.white),
-        ),
-        elevation: 0,
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: bgDark,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          // ⏱️ 🟢 عرض المؤقت في الشريط العلوي
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: _remainingSeconds < 60
-                    ? Colors.red.withValues(alpha: 0.2)
-                    : Colors.white10,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: _remainingSeconds < 60
-                      ? Colors.redAccent
-                      : Colors.white24,
+        appBar: AppBar(
+          title: Text(
+            widget.quiz['title'] ?? 'اختبار',
+            style: const TextStyle(color: Colors.white),
+          ),
+          elevation: 0,
+          backgroundColor: bgDark,
+          iconTheme: const IconThemeData(color: Colors.white),
+          actions: [
+            // ⏱️ 🟢 عرض المؤقت في الشريط العلوي
+            Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.timer,
-                    size: 16,
+                decoration: BoxDecoration(
+                  color: _remainingSeconds < 60
+                      ? Colors.red.withValues(alpha: 0.2)
+                      : Colors.white10,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
                     color: _remainingSeconds < 60
                         ? Colors.redAccent
-                        : Colors.white,
+                        : Colors.white24,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _formattedTime,
-                    style: TextStyle(
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.timer,
+                      size: 16,
                       color: _remainingSeconds < 60
                           ? Colors.redAccent
                           : Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      fontFamily: 'Courier', // خط مناسب للأرقام
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      _formattedTime,
+                      style: TextStyle(
+                        color: _remainingSeconds < 60
+                            ? Colors.redAccent
+                            : Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        fontFamily: 'Courier', // خط مناسب للأرقام
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(
-            value: progress,
-            backgroundColor: Colors.white10,
-            color: accentColor,
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              backgroundColor: Colors.white10,
+              color: accentColor,
+            ),
           ),
         ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'السؤال ${_currentIndex + 1} من ${_questions.length}',
-                  style: TextStyle(
-                    color: accentColor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (!_isMultipleChoice(_currentIndex))
-                  const Chip(
-                    label: Text(
-                      'سؤال كتابي',
-                      style: TextStyle(fontSize: 10, color: Colors.white),
+        body: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'السؤال ${_currentIndex + 1} من ${_questions.length}',
+                    style: TextStyle(
+                      color: accentColor,
+                      fontWeight: FontWeight.bold,
                     ),
-                    backgroundColor: Colors.orange,
                   ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              question['questionText'] ?? '',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                height: 1.4,
+                  if (!_isMultipleChoice(_currentIndex))
+                    const Chip(
+                      label: Text(
+                        'سؤال كتابي',
+                        style: TextStyle(fontSize: 10, color: Colors.white),
+                      ),
+                      backgroundColor: Colors.orange,
+                    ),
+                ],
               ),
-            ),
-
-            // ✅ إضافة ميزة عرض الصورة الاختيارية هنا
-            if (question['imageUrl'] != null &&
-                question['imageUrl'].toString().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16.0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    question['imageUrl'],
-                    width: double.infinity,
-                    height: 200,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox.shrink(),
-                  ),
+              const SizedBox(height: 20),
+              Text(
+                question['questionText'] ?? '',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  height: 1.4,
                 ),
               ),
 
-            const SizedBox(height: 20),
-            Expanded(
-              child: _isMultipleChoice(_currentIndex)
-                  ? _buildMultipleChoice(question)
-                  : _buildWrittenAnswer(),
-            ),
-            _buildNavigationButtons(),
-          ],
+              // ✅ إضافة ميزة عرض الصورة الاختيارية هنا
+              if (question['imageUrl'] != null &&
+                  question['imageUrl'].toString().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      question['imageUrl'],
+                      width: double.infinity,
+                      height: 200,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+
+              const SizedBox(height: 20),
+              Expanded(
+                child: _isMultipleChoice(_currentIndex)
+                    ? _buildMultipleChoice(question)
+                    : _buildWrittenAnswer(),
+              ),
+              _buildNavigationButtons(),
+            ],
+          ),
         ),
       ),
     );

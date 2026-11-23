@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'dart:typed_data';
 import 'package:animate_do/animate_do.dart'; // مكتبة الحركات
 import 'package:cached_network_image/cached_network_image.dart';
@@ -63,27 +64,29 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
     final Uint8List? croppedBytes = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            title: Text(l10n.cropImage),
+        builder: (context) => ScrollAwareScaffold(
+          child: Scaffold(
             backgroundColor: Colors.black,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.check, color: Colors.white),
-                onPressed: () async {
-                  final c = await Cropper.crop(cropperKey: _cropKey);
-                  if (!context.mounted) return;
-                  Navigator.pop(context, c);
-                },
+            appBar: AppBar(
+              title: Text(l10n.cropImage),
+              backgroundColor: Colors.black,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.check, color: Colors.white),
+                  onPressed: () async {
+                    final c = await Cropper.crop(cropperKey: _cropKey);
+                    if (!context.mounted) return;
+                    Navigator.pop(context, c);
+                  },
+                ),
+              ],
+            ),
+            body: Center(
+              child: Cropper(
+                cropperKey: _cropKey,
+                image: Image.memory(imageBytes),
+                aspectRatio: 16 / 9,
               ),
-            ],
-          ),
-          body: Center(
-            child: Cropper(
-              cropperKey: _cropKey,
-              image: Image.memory(imageBytes),
-              aspectRatio: 16 / 9,
             ),
           ),
         ),
@@ -506,309 +509,319 @@ class _EditTrainingScreenState extends State<EditTrainingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        title: Text(
-          _isEditing ? l10n.editTraining : l10n.addNewTraining,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          title: Text(
+            _isEditing ? l10n.editTraining : l10n.addNewTraining,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          if (_currentTrainingId != null)
-            IconButton(
-              icon: const Icon(Icons.visibility, color: Colors.white),
-              onPressed: () {
-                if (mounted) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => TrainingDetailsScreen(
-                        training:
-                            widget.training ??
-                            {
-                              'id': _currentTrainingId,
-                              'title': _titleController.text,
-                              'description': _descriptionController.text,
-                            },
-                        imageUrl: _imageUrl ?? '',
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
-          IconButton(
-            icon: const Icon(Icons.save, color: Colors.green),
-            onPressed: _saveTraining,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
           ),
-        ],
-      ),
-
-      floatingActionButton: _currentTrainingId != null
-          ? FloatingActionButton.extended(
-              onPressed: _showAddStepDialog,
-              label: Text(
-                l10n.addStep,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-              icon: const Icon(Icons.add, color: Colors.black),
-              backgroundColor: _primaryColor,
-            )
-          : null,
-
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. صورة التدريب (Header)
-            FadeInDown(
-              duration: const Duration(milliseconds: 800),
-              child: Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  Container(
-                    height: 220,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: _cardColor,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 10,
-                          offset: const Offset(0, 5),
+          actions: [
+            if (_currentTrainingId != null)
+              IconButton(
+                icon: const Icon(Icons.visibility, color: Colors.white),
+                onPressed: () {
+                  if (mounted) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TrainingDetailsScreen(
+                          training:
+                              widget.training ??
+                              {
+                                'id': _currentTrainingId,
+                                'title': _titleController.text,
+                                'description': _descriptionController.text,
+                              },
+                          imageUrl: _imageUrl ?? '',
                         ),
-                      ],
-                      image: (_imageUrl != null && _imageUrl!.isNotEmpty)
-                          ? DecorationImage(
-                              image: CachedNetworkImageProvider(_imageUrl!),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: (_imageUrl == null || _imageUrl!.isEmpty)
-                        ? Center(
-                            child: Icon(
-                              Icons.image_outlined,
-                              size: 60,
-                              color: Colors.grey.withValues(alpha: 0.3),
-                            ),
-                          )
-                        : null,
-                  ),
-                  if (_isUploading)
-                    const Positioned.fill(
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-
-                  // زر التعديل العائم
-                  Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: GestureDetector(
-                      onTap: _pickAndUploadImage,
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _primaryColor,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 5,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            // 2. بيانات التدريب (Form)
-            FadeInUp(
-              duration: const Duration(milliseconds: 800),
-              delay: const Duration(milliseconds: 200),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    _buildInputCard(
-                      icon: Icons.title,
-                      label: l10n.title,
-                      child: TextFormField(
-                        controller: _titleController,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: l10n.enterTitle,
-                          hintStyle: TextStyle(color: Colors.grey.shade600),
-                        ),
-                        validator: (v) => v!.isEmpty ? 'Required' : null,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildInputCard(
-                      icon: Icons.description_outlined,
-                      label: l10n.description,
-                      child: TextFormField(
-                        controller: _descriptionController,
-                        style: const TextStyle(color: Colors.white),
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: l10n.enterDescription,
-                          hintStyle: TextStyle(color: Colors.grey.shade600),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildInputCard(
-                      icon: Icons.layers_outlined,
-                      label: l10n.level,
-                      child: TextFormField(
-                        controller: _levelController,
-                        style: const TextStyle(color: Colors.white),
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: l10n.enterLevel,
-                          hintStyle: TextStyle(color: Colors.grey.shade600),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            if (_currentTrainingId != null) ...[
-              const SizedBox(height: 40),
-              FadeInUp(
-                delay: const Duration(milliseconds: 400),
-                child: Row(
-                  children: [
-                    Icon(Icons.format_list_bulleted, color: _primaryColor),
-                    const SizedBox(width: 10),
-                    Text(
-                      l10n.manageSteps,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // 3. قائمة الخطوات
-              StreamBuilder<List<dynamic>>(
-                stream: _apiService.streamSteps(_currentTrainingId!),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final steps = _stepsDraft ?? _copySteps(snapshot.data ?? []);
-
-                  if (steps.isEmpty) {
-                    return Container(
-                      padding: const EdgeInsets.all(30),
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: _cardColor.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white10,
-                          style: BorderStyle.solid,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.add_task,
-                            size: 40,
-                            color: Colors.grey.shade700,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            l10n.noStepsYet,
-                            style: TextStyle(color: Colors.grey.shade500),
-                          ),
-                        ],
                       ),
                     );
                   }
+                },
+              ),
+            IconButton(
+              icon: const Icon(Icons.save, color: Colors.green),
+              onPressed: _saveTraining,
+            ),
+          ],
+        ),
 
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _isSavingStepOrder
-                              ? 'جارٍ حفظ ترتيب الخطوات...'
-                              : 'اسحب من أيقونة الترتيب لتغيير ترتيب الخطوات.',
-                          style: TextStyle(
-                            color: _isSavingStepOrder
-                                ? Colors.amber
-                                : Colors.white60,
-                            fontSize: 12,
+        floatingActionButton: _currentTrainingId != null
+            ? FloatingActionButton.extended(
+                onPressed: _showAddStepDialog,
+                label: Text(
+                  l10n.addStep,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+                icon: const Icon(Icons.add, color: Colors.black),
+                backgroundColor: _primaryColor,
+              )
+            : null,
+
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. صورة التدريب (Header)
+              FadeInDown(
+                duration: const Duration(milliseconds: 800),
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    Container(
+                      height: 220,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: _cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: _imageUrl != null && _imageUrl!.isNotEmpty
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image(
+                                image: CachedNetworkImageProvider(_imageUrl!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Center(
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    size: 60,
+                                    color: Colors.grey.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Icon(
+                                Icons.image_outlined,
+                                size: 60,
+                                color: Colors.grey.withValues(alpha: 0.3),
+                              ),
+                            ),
+                    ),
+                    if (_isUploading)
+                      const Positioned.fill(
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+
+                    // زر التعديل العائم
+                    Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: GestureDetector(
+                        onTap: _pickAndUploadImage,
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _primaryColor,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.3),
+                                blurRadius: 5,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 20,
                           ),
                         ),
                       ),
-                      if (_isSavingStepOrder)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              // 2. بيانات التدريب (Form)
+              FadeInUp(
+                duration: const Duration(milliseconds: 800),
+                delay: const Duration(milliseconds: 200),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      _buildInputCard(
+                        icon: Icons.title,
+                        label: l10n.title,
+                        child: TextFormField(
+                          controller: _titleController,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: l10n.enterTitle,
+                            hintStyle: TextStyle(color: Colors.grey.shade600),
+                          ),
+                          validator: (v) => v!.isEmpty ? 'Required' : null,
                         ),
-                      ReorderableListView.builder(
-                        shrinkWrap: true,
-                        buildDefaultDragHandles: false,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: steps.length,
-                        onReorderItem: (oldIndex, newIndex) =>
-                            _reorderSteps(steps, oldIndex, newIndex),
-                        itemBuilder: (context, index) {
-                          final step = steps[index];
-                          return FadeInLeft(
-                            key: ValueKey('step_anim_${step['id']}'),
-                            delay: Duration(milliseconds: index * 100),
-                            child: _buildReorderableStepTile(step, index),
-                          );
-                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _buildInputCard(
+                        icon: Icons.description_outlined,
+                        label: l10n.description,
+                        child: TextFormField(
+                          controller: _descriptionController,
+                          style: const TextStyle(color: Colors.white),
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: l10n.enterDescription,
+                            hintStyle: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildInputCard(
+                        icon: Icons.layers_outlined,
+                        label: l10n.level,
+                        child: TextFormField(
+                          controller: _levelController,
+                          style: const TextStyle(color: Colors.white),
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: l10n.enterLevel,
+                            hintStyle: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ),
                       ),
                     ],
-                  );
-                },
+                  ),
+                ),
               ),
-              const SizedBox(height: 80), // مسافة للزر العائم
+
+              if (_currentTrainingId != null) ...[
+                const SizedBox(height: 40),
+                FadeInUp(
+                  delay: const Duration(milliseconds: 400),
+                  child: Row(
+                    children: [
+                      Icon(Icons.format_list_bulleted, color: _primaryColor),
+                      const SizedBox(width: 10),
+                      Text(
+                        l10n.manageSteps,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 3. قائمة الخطوات
+                StreamBuilder<List<dynamic>>(
+                  stream: _apiService.streamSteps(_currentTrainingId!),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final steps =
+                        _stepsDraft ?? _copySteps(snapshot.data ?? []);
+
+                    if (steps.isEmpty) {
+                      return Container(
+                        padding: const EdgeInsets.all(30),
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: _cardColor.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white10,
+                            style: BorderStyle.solid,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.add_task,
+                              size: 40,
+                              color: Colors.grey.shade700,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              l10n.noStepsYet,
+                              style: TextStyle(color: Colors.grey.shade500),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            _isSavingStepOrder
+                                ? 'جارٍ حفظ ترتيب الخطوات...'
+                                : 'اسحب من أيقونة الترتيب لتغيير ترتيب الخطوات.',
+                            style: TextStyle(
+                              color: _isSavingStepOrder
+                                  ? Colors.amber
+                                  : Colors.white60,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        if (_isSavingStepOrder)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: LinearProgressIndicator(minHeight: 2),
+                          ),
+                        ReorderableListView.builder(
+                          shrinkWrap: true,
+                          buildDefaultDragHandles: false,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: steps.length,
+                          onReorderItem: (oldIndex, newIndex) =>
+                              _reorderSteps(steps, oldIndex, newIndex),
+                          itemBuilder: (context, index) {
+                            final step = steps[index];
+                            return FadeInLeft(
+                              key: ValueKey('step_anim_${step['id']}'),
+                              delay: Duration(milliseconds: index * 100),
+                              child: _buildReorderableStepTile(step, index),
+                            );
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 80), // مسافة للزر العائم
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

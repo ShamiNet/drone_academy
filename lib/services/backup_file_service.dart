@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/app_backup.dart';
 
@@ -10,13 +11,14 @@ class BackupFileService {
       RegExp('[:.]'),
       '-',
     );
+    final fileName = '${prefix}_$date.json';
     final uri = await FilePicker.saveFile(
-      fileName: '${prefix}_$date.json',
+      fileName: fileName,
       bytes: backup.toBytes(),
       mimeType: 'application/json',
       dialogTitle: 'حفظ النسخة الاحتياطية',
     );
-    return uri?.toString();
+    return kIsWeb ? fileName : uri?.toString();
   }
 
   Future<List<int>?> pick() async {

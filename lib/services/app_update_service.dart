@@ -1,7 +1,10 @@
+import '../utils/update_delivery.dart';
+import '../utils/app_version.dart';
 // lib/services/app_update_service.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -10,13 +13,21 @@ class AppUpdateService {
     BuildContext context, {
     bool silent = true,
   }) async {
+    if (kIsWeb) {
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('حدّث الصفحة لتحميل أحدث نسخة ويب.')),
+        );
+      }
+      return;
+    }
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final String currentVersion = packageInfo.version;
 
       final configDoc = await FirebaseFirestore.instance
-          .collection('app_status')
-          .doc('config')
+          .collection('app_config')
+          .doc('general_config')
           .get();
       if (!configDoc.exists) {
         if (!silent && context.mounted) {
@@ -33,11 +44,14 @@ class AppUpdateService {
       final data = configDoc.data() ?? {};
       final String latestVersion = (data['latestVersion'] ?? currentVersion)
           .toString();
-      final String apkUrl = (data['updateUrl'] ?? '').toString();
+      final String apkUrl = UpdateDelivery.memberUrl(data);
       final bool forceUpdate = data['updateRequired'] == true;
-      final bool hasNewVersion =
-          data['hasNewVersion'] == true ||
-          _isVersionGreater(latestVersion, currentVersion);
+      final bool hasNewVersion = AppVersion.below(
+        currentVersion,
+        packageInfo.buildNumber,
+        latestVersion,
+        data['latestBuildNumber'],
+      );
 
       String notes =
           data['updateMessage'] ?? 'تحسينات جديدة وتحديثات أمنية للنظام.';
@@ -59,8 +73,12 @@ class AppUpdateService {
         );
       } else if (!silent && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('أنت تستخدم أحدث إصدار من التطبيق بالفعل.'),
+          SnackBar(
+            content: Text(
+              hasNewVersion
+                  ? 'يوجد إصدار جديد؛ احصل على ملف التحديث من المشرف.'
+                  : 'أنت تستخدم أحدث إصدار من التطبيق بالفعل.',
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -76,30 +94,6 @@ class AppUpdateService {
         );
       }
     }
-  }
-
-  static bool _isVersionGreater(String newVer, String oldVer) {
-    List<int> newParts = newVer
-        .replaceAll(RegExp(r'[^\d.]'), '')
-        .split('.')
-        .map((e) => int.tryParse(e) ?? 0)
-        .toList();
-    List<int> oldParts = oldVer
-        .replaceAll(RegExp(r'[^\d.]'), '')
-        .split('.')
-        .map((e) => int.tryParse(e) ?? 0)
-        .toList();
-
-    int length = newParts.length > oldParts.length
-        ? newParts.length
-        : oldParts.length;
-    for (int i = 0; i < length; i++) {
-      int n = i < newParts.length ? newParts[i] : 0;
-      int o = i < oldParts.length ? oldParts[i] : 0;
-      if (n > o) return true;
-      if (n < o) return false;
-    }
-    return false;
   }
 
   static void _showUpdateDialog({

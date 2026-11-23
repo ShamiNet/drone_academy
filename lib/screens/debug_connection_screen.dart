@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -48,47 +49,52 @@ class _DebugConnectionScreenState extends State<DebugConnectionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("فحص اتصال Firestore")),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _status,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.blue,
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: _isLoading ? null : _testConnection,
-              icon: _isLoading
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Icon(Icons.cloud_done),
-              label: const Text("افحص الاتصال الآن"),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.all(15),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              "سجل العمليات (Logs):",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const Divider(),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Text(
-                  _logs,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(title: const Text("فحص اتصال Firestore")),
+        body: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _status,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.blue,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: _isLoading ? null : _testConnection,
+                icon: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Icon(Icons.cloud_done),
+                label: const Text("افحص الاتصال الآن"),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.all(15),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                "سجل العمليات (Logs):",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const Divider(),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Text(
+                    _logs,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

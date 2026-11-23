@@ -1,3 +1,4 @@
+import '../models/task_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Computes stored progress from the task definition, never from a caller's %.
@@ -7,6 +8,9 @@ Map<String, dynamic> buildTaskProgressUpdate({
   required Map<String, dynamic> input,
   required DateTime now,
 }) {
+  if (!TaskModel.fromMap(task).hasStarted(now)) {
+    throw const TaskNotStarted();
+  }
   final result = <String, dynamic>{
     'lastUpdateAt': FieldValue.serverTimestamp(),
     'notes': input['note'] ?? input['notes'] ?? '',
@@ -65,4 +69,8 @@ Map<String, dynamic> buildTaskProgressUpdate({
       ? (progress['completedAt'] ?? FieldValue.serverTimestamp())
       : null;
   return result;
+}
+
+class TaskNotStarted implements Exception {
+  const TaskNotStarted();
 }

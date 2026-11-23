@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloudinary_public/cloudinary_public.dart';
@@ -68,49 +69,51 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
   @override
   Widget build(BuildContext context) {
     bool isEdit = widget.quizToEdit != null;
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        title: Text(
-          isEdit ? 'تعديل بيانات المهمة' : 'تصميم مهمة جديدة',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: bgDark,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            _buildHeaderCard(),
-            const SizedBox(height: 30),
-            _buildTacticalLabel('تكوين مصفوفة الأسئلة'),
-            const SizedBox(height: 12),
-            _buildTypeSelector(),
-            const SizedBox(height: 20),
-            ...List.generate(
-              _questions.length,
-              (i) => QuestionEditorItem(
-                key: ObjectKey(_questions[i]),
-                questionData: _questions[i],
-                index: i,
-                onDelete: () {
-                  setState(() {
-                    _questions[i].dispose();
-                    _questions.removeAt(i);
-                  });
-                },
-              ),
+        appBar: AppBar(
+          title: Text(
+            isEdit ? 'تعديل بيانات المهمة' : 'تصميم مهمة جديدة',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
             ),
-            const SizedBox(height: 30),
-            _buildSubmitButton(),
-            const SizedBox(height: 50),
-          ],
+          ),
+          backgroundColor: bgDark,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              _buildHeaderCard(),
+              const SizedBox(height: 30),
+              _buildTacticalLabel('تكوين مصفوفة الأسئلة'),
+              const SizedBox(height: 12),
+              _buildTypeSelector(),
+              const SizedBox(height: 20),
+              ...List.generate(
+                _questions.length,
+                (i) => QuestionEditorItem(
+                  key: ObjectKey(_questions[i]),
+                  questionData: _questions[i],
+                  index: i,
+                  onDelete: () {
+                    setState(() {
+                      _questions[i].dispose();
+                      _questions.removeAt(i);
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(height: 30),
+              _buildSubmitButton(),
+              const SizedBox(height: 50),
+            ],
+          ),
         ),
       ),
     );
@@ -330,7 +333,11 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
     setState(() => _isUploading = true);
     try {
       CloudinaryResponse response = await cloudinary.uploadFile(
-        CloudinaryFile.fromFile(file.path, folder: 'drone_academy_quizzes'),
+        CloudinaryFile.fromBytesData(
+          await file.readAsBytes(),
+          identifier: file.name,
+          folder: 'drone_academy_quizzes',
+        ),
       );
       if (mounted) {
         setState(() {
@@ -442,6 +449,9 @@ class _QuestionEditorItemState extends State<QuestionEditorItem>
                                   q.imageUrlController.text,
                                   width: double.infinity,
                                   fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Center(
+                                    child: Icon(Icons.broken_image_outlined),
+                                  ),
                                 ),
                               ),
                               Positioned(

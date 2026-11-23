@@ -1,9 +1,14 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'personnel_reports_screen.dart';
+import '../utils/admin_access.dart';
 import '../widgets/organization_cluster_canvas.dart';
 import '../models/organization_tree.dart';
 import '../services/organization_repository.dart';
 import '../widgets/organization_move_dialog.dart';
 import '../utils/organization_capture.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
@@ -100,6 +105,14 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
         context,
       ).hideCurrentSnackBar(); // إخفاء أي رسالة سابقة
       final pngBytes = await captureOrganizationChart(_chartKey);
+      if (kIsWeb) {
+        await FilePicker.saveFile(
+          fileName: 'org_chart_${DateTime.now().millisecondsSinceEpoch}.png',
+          bytes: pngBytes,
+          mimeType: 'image/png',
+        );
+        return;
+      }
       final tempDir = await getTemporaryDirectory();
       final file = await File(
         '${tempDir.path}/org_chart_${DateTime.now().millisecondsSinceEpoch}.png',
@@ -127,6 +140,8 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
         ),
       );
       await Printing.layoutPdf(
+        name: 'academy-organization-a4',
+        format: PdfPageFormat.a4.landscape,
         onLayout: (PdfPageFormat format) async => doc.save(),
       );
     } catch (e) {
@@ -140,141 +155,156 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF111318),
-      appBar: AppBar(
-        title: Text(l10n.organizationalStructure),
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: const Color(0xFF111318),
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'قائمة الهيكل ومراجعته',
-            icon: const Icon(Icons.view_list_outlined),
-            onPressed: () =>
-                Navigator.pushNamed(context, '/organization_workspace'),
-          ),
-          IconButton(
-            tooltip: 'بحث في الخريطة',
-            icon: const Icon(Icons.search),
-            onPressed: () => _showSearchDialog(const []),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'التصدير والتحديث',
-            onSelected: (value) {
-              if (value == 'pdf') _captureAndSharePdf();
-              if (value == 'image') _captureAndSaveImage();
-              if (value == 'refresh') _refreshNodes();
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'pdf', child: Text('تصدير PDF')),
-              PopupMenuItem(value: 'image', child: Text('حفظ صورة')),
-              PopupMenuItem(value: 'refresh', child: Text('تحديث البيانات')),
-            ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: FutureBuilder<List<dynamic>>(
-              future: _nodesFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: TextButton(
-                      onPressed: _refreshNodes,
-                      child: const Text('تعذر تحميل الهيكل • إعادة المحاولة'),
-                    ),
-                  );
-                }
-                if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return Center(
-                    child: ElevatedButton(
-                      onPressed: () =>
-                          _showEditOrAddNodeDialog(parentNodeId: ''),
-                      child: Text(l10n.addRootNode),
-                    ),
-                  );
-                }
-
-                final nodes = snapshot.data!;
-                return OrganizationClusterCanvas(
-                  key: _canvasKey,
-                  records: nodes
-                      .map((r) => Map<String, dynamic>.from(r))
-                      .toList(),
-                  people: false,
-                  controller: _transformationController,
-                  captureKey: _chartKey,
-                  contentKey: _graphViewKey,
-                  viewportKey: _viewportKey,
-                  highlightedId: _highlightedNodeId,
-                  layoutKey:
-                      'ORG_CANVAS_V1_${ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'] ?? 'session'}_units',
-                  onNodeTap: (entry) => _showNodeOptionsDialog(entry.data),
-                  onReparent: (tree, entry, parent) async {
-                    final changed = await showOrganizationMove(
-                      context,
-                      tree: tree,
-                      entry: entry,
-                      repository: OrganizationRepository(),
-                      proposedParentId: parent,
-                      startAtPreview: true,
-                    );
-                    if (changed && mounted) _refreshNodes();
-                    return changed;
-                  },
-                );
-              },
-            ),
-          ),
-          Container(
-            color: const Color(0xFF1E2230),
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: _defaultColor,
-                    shape: BoxShape.circle,
+        appBar: AppBar(
+          title: Text(l10n.organizationalStructure),
+          backgroundColor: const Color(0xFF111318),
+          elevation: 0,
+          actions: [
+            if (AdminAccess.isAdmin(ApiService.currentUser))
+              IconButton(
+                tooltip: 'إحصاءات وتقارير المستخدمين',
+                icon: const Icon(Icons.bar_chart_rounded),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PersonnelReportsScreen(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                const Text("قسم / وحدة", style: TextStyle(color: Colors.white)),
-                const SizedBox(height: 8),
+              ),
+            IconButton(
+              tooltip: 'قائمة الهيكل ومراجعته',
+              icon: const Icon(Icons.view_list_outlined),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/organization_workspace'),
+            ),
+            IconButton(
+              tooltip: 'بحث في الخريطة',
+              icon: const Icon(Icons.search),
+              onPressed: () => _showSearchDialog(const []),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'التصدير والتحديث',
+              onSelected: (value) {
+                if (value == 'pdf') _captureAndSharePdf();
+                if (value == 'image') _captureAndSaveImage();
+                if (value == 'refresh') _refreshNodes();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'pdf', child: Text('طباعة الهيكل A4')),
+                PopupMenuItem(value: 'image', child: Text('حفظ صورة')),
+                PopupMenuItem(value: 'refresh', child: Text('تحديث البيانات')),
               ],
             ),
-          ),
-          const SizedBox(height: 20),
-        ],
-      ),
-      floatingActionButton: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        // [تعديل هام] إضافة mainAxisSize.min لإصلاح خطأ SnackBar
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton(
-            mini: true,
-            heroTag: "center",
-            backgroundColor: Colors.grey[800],
-            child: const Icon(Icons.center_focus_strong, color: Colors.white),
-            onPressed: () => _fitToScreen(),
-          ),
-          const SizedBox(height: 10),
-          FloatingActionButton(
-            heroTag: "add",
-            backgroundColor: const Color(0xFFFF9800),
-            child: const Icon(Icons.add, color: Colors.black),
-            onPressed: () => _showEditOrAddNodeDialog(parentNodeId: ''),
-          ),
-        ],
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: FutureBuilder<List<dynamic>>(
+                future: _nodesFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: TextButton(
+                        onPressed: _refreshNodes,
+                        child: const Text('تعذر تحميل الهيكل • إعادة المحاولة'),
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                    return Center(
+                      child: ElevatedButton(
+                        onPressed: () =>
+                            _showEditOrAddNodeDialog(parentNodeId: ''),
+                        child: Text(l10n.addRootNode),
+                      ),
+                    );
+                  }
+
+                  final nodes = snapshot.data!;
+                  return OrganizationClusterCanvas(
+                    key: _canvasKey,
+                    records: nodes
+                        .map((r) => Map<String, dynamic>.from(r))
+                        .toList(),
+                    people: false,
+                    controller: _transformationController,
+                    captureKey: _chartKey,
+                    contentKey: _graphViewKey,
+                    viewportKey: _viewportKey,
+                    highlightedId: _highlightedNodeId,
+                    layoutKey:
+                        'ORG_CANVAS_V1_${ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'] ?? 'session'}_units',
+                    onNodeTap: (entry) => _showNodeOptionsDialog(entry.data),
+                    onReparent: (tree, entry, parent) async {
+                      final changed = await showOrganizationMove(
+                        context,
+                        tree: tree,
+                        entry: entry,
+                        repository: OrganizationRepository(),
+                        proposedParentId: parent,
+                        startAtPreview: true,
+                      );
+                      if (changed && mounted) _refreshNodes();
+                      return changed;
+                    },
+                  );
+                },
+              ),
+            ),
+            Container(
+              color: const Color(0xFF1E2230),
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: _defaultColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "قسم / وحدة",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+        floatingActionButton: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          // [تعديل هام] إضافة mainAxisSize.min لإصلاح خطأ SnackBar
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FloatingActionButton(
+              mini: true,
+              heroTag: "center",
+              backgroundColor: Colors.grey[800],
+              child: const Icon(Icons.center_focus_strong, color: Colors.white),
+              onPressed: () => _fitToScreen(),
+            ),
+            const SizedBox(height: 10),
+            FloatingActionButton(
+              heroTag: "add",
+              backgroundColor: const Color(0xFFFF9800),
+              child: const Icon(Icons.add, color: Colors.black),
+              onPressed: () => _showEditOrAddNodeDialog(parentNodeId: ''),
+            ),
+          ],
+        ),
       ),
     );
   }

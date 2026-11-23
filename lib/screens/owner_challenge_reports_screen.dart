@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
@@ -312,165 +313,169 @@ class _OwnerChallengeReportsScreenState
     int totalArchived = 0;
     archivedGroups.forEach((_, list) => totalArchived += list.length);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E2230),
-        title: const Text(
-          'إدارة وتقارير التحديات',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xFFFF9800)),
-            onPressed: _loadData,
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF1E2230),
+          title: const Text(
+            'إدارة وتقارير التحديات',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFF9800)),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // بطاقة التحكم في الجلسة
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E2230),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.white12),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              isOpen ? Icons.lock_open : Icons.lock,
-                              color: isOpen
-                                  ? Colors.greenAccent
-                                  : Colors.redAccent,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    sessionName,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  Text(
-                                    isOpen
-                                        ? 'حالة الاختبار: متاح للمتدربين الآن'
-                                        : 'حالة الاختبار: مقفل حالياً',
-                                    style: TextStyle(
-                                      color: isOpen
-                                          ? Colors.greenAccent
-                                          : Colors.redAccent,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+          centerTitle: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Color(0xFFFF9800)),
+              onPressed: _loadData,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFF9800)),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // بطاقة التحكم في الجلسة
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E2230),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                isOpen ? Icons.lock_open : Icons.lock,
+                                color: isOpen
+                                    ? Colors.greenAccent
+                                    : Colors.redAccent,
                               ),
-                            ),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isOpen
-                                    ? Colors.red.withValues(alpha: 0.3)
-                                    : Colors.green.withValues(alpha: 0.3),
-                                side: BorderSide(
-                                  color: isOpen
-                                      ? Colors.redAccent
-                                      : Colors.greenAccent,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      sessionName,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    Text(
+                                      isOpen
+                                          ? 'حالة الاختبار: متاح للمتدربين الآن'
+                                          : 'حالة الاختبار: مقفل حالياً',
+                                      style: TextStyle(
+                                        color: isOpen
+                                            ? Colors.greenAccent
+                                            : Colors.redAccent,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              icon: Icon(
-                                isOpen ? Icons.lock : Icons.lock_open,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              label: Text(
-                                isOpen ? 'إقفال' : 'فتح',
-                                style: const TextStyle(
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isOpen
+                                      ? Colors.red.withValues(alpha: 0.3)
+                                      : Colors.green.withValues(alpha: 0.3),
+                                  side: BorderSide(
+                                    color: isOpen
+                                        ? Colors.redAccent
+                                        : Colors.greenAccent,
+                                  ),
+                                ),
+                                icon: Icon(
+                                  isOpen ? Icons.lock : Icons.lock_open,
+                                  size: 16,
                                   color: Colors.white,
-                                  fontSize: 12,
+                                ),
+                                label: Text(
+                                  isOpen ? 'إقفال' : 'فتح',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                onPressed: _toggleSessionLock,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: Color(0xFFFF9800),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              onPressed: _toggleSessionLock,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Color(0xFFFF9800)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.playlist_add_check,
-                              color: Color(0xFFFF9800),
-                            ),
-                            label: const Text(
-                              'بدء اختبار جديد (أرشفة السابقة)',
-                              style: TextStyle(
+                              icon: const Icon(
+                                Icons.playlist_add_check,
                                 color: Color(0xFFFF9800),
-                                fontWeight: FontWeight.bold,
                               ),
+                              label: const Text(
+                                'بدء اختبار جديد (أرشفة السابقة)',
+                                style: TextStyle(
+                                  color: Color(0xFFFF9800),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              onPressed: _startNewSessionDialog,
                             ),
-                            onPressed: _startNewSessionDialog,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // أزرار التبويبات المتجاوبة
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTabButton(
+                            'الاختبار الأخير (${currentList.length})',
+                            0,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildTabButton(
+                            'الأرشيف التاريخي ($totalArchived)',
+                            1,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                  // أزرار التبويبات المتجاوبة
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildTabButton(
-                          'الاختبار الأخير (${currentList.length})',
-                          0,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildTabButton(
-                          'الأرشيف التاريخي ($totalArchived)',
-                          1,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
+                    // شريط خيارات الفرز المتجاوب بالكامل
+                    _buildSortingBar(),
+                    const SizedBox(height: 14),
 
-                  // شريط خيارات الفرز المتجاوب بالكامل
-                  _buildSortingBar(),
-                  const SizedBox(height: 14),
-
-                  // عرض المحتوى بحسب التبويب المختار
-                  if (_selectedTab == 0)
-                    _buildCurrentSessionView(currentList)
-                  else
-                    _buildArchivedGroupedView(archivedGroups, totalArchived),
-                ],
+                    // عرض المحتوى بحسب التبويب المختار
+                    if (_selectedTab == 0)
+                      _buildCurrentSessionView(currentList)
+                    else
+                      _buildArchivedGroupedView(archivedGroups, totalArchived),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 

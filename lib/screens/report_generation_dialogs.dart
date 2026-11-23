@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:collection/collection.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/models/pdf_report_data.dart';
@@ -612,6 +614,15 @@ Future<void> savePdfToDownloads(
 ) async {
   final l10n = AppLocalizations.of(context)!;
   try {
+    if (kIsWeb) {
+      await FilePicker.saveFile(
+        fileName: 'Drone_Report_${DateTime.now().millisecondsSinceEpoch}.pdf',
+        bytes: await pdfDoc.save(),
+        mimeType: 'application/pdf',
+      );
+      if (context.mounted) Navigator.pop(context);
+      return;
+    }
     var status = await Permission.storage.request();
     if (!status.isGranted) {
       status = await Permission.manageExternalStorage.request();

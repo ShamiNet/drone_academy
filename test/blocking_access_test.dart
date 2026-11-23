@@ -166,7 +166,11 @@ void main() {
         firestore: db,
         deviceIdProvider: () async => null,
       );
-      expect(await unknown.tryAutoLogin(), false);
+      await expectLater(
+        unknown.tryAutoLogin(),
+        throwsA(isA<SessionRestoreUnavailable>()),
+      );
+      expect(auth.currentUser?.uid, 'student');
     },
   );
   test(

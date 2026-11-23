@@ -1,12 +1,20 @@
+import 'screens/chat_inbox_screen.dart';
+import 'screens/urgent_call_screen.dart';
+import 'screens/drawer_settings_screen.dart';
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'screens/civil_training_planner_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:drone_academy/screens/org_chart_screen.dart';
 import 'package:drone_academy/screens/user_org_chart_screen.dart';
 import 'package:drone_academy/screens/data_operations_screen.dart';
 import 'package:drone_academy/utils/admin_access.dart';
 import 'package:drone_academy/widgets/admin_route_guard.dart';
+import 'package:drone_academy/widgets/web_keyboard_shortcuts.dart';
 import 'dart:async';
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:toastification/toastification.dart';
@@ -14,7 +22,7 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
-import 'package:drone_academy/services/isar_service.dart';
+import 'package:drone_academy/services/offline_request_store.dart';
 import 'package:drone_academy/services/language_service.dart';
 import 'package:drone_academy/services/offline_sync_service.dart';
 import 'package:drone_academy/services/offline_evaluation_sync_service.dart';
@@ -55,13 +63,27 @@ import 'package:drone_academy/screens/settings/app_settings_screen.dart';
 import 'package:drone_academy/screens/settings/admin_hub_screen.dart';
 import 'package:drone_academy/screens/settings/owner_hub_screen.dart';
 
+final _webNavigationHistory = WebNavigationHistory();
+
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) await BrowserContextMenu.disableContextMenu();
 
   try {
-    await Firebase.initializeApp().timeout(const Duration(seconds: 2));
+    await Firebase.initializeApp(
+      options: kIsWeb
+          ? const FirebaseOptions(
+              apiKey: 'AIzaSyAeVh-WLkdW1jZa5FXxGVGKGNfWBiPnRC0',
+              appId: '1:846586333589:web:e6e2904477f9c4a4154e9c',
+              messagingSenderId: '846586333589',
+              projectId: 'drone-academy-13a5f',
+              authDomain: 'drone-academy-13a5f.firebaseapp.com',
+              storageBucket: 'drone-academy-13a5f.firebasestorage.app',
+            )
+          : null,
+    ).timeout(const Duration(seconds: 12));
   } catch (_) {}
 
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -80,9 +102,9 @@ void main() async {
     return true;
   };
 
-  await IsarService().init();
+  await OfflineRequestStore().init();
   OfflineEvaluationSyncService().listenToNetworkChanges();
-  OfflineEvaluationSyncService().syncPendingEvaluations();
+  if (!kIsWeb) OfflineEvaluationSyncService().syncPendingEvaluations();
 
   runApp(const MyApp());
 }
@@ -98,21 +120,23 @@ Widget _buildPermissionGuard({
     return child;
   }
 
-  return Scaffold(
-    appBar: AppBar(
-      title: const Text('عدم الوصول'),
-      backgroundColor: const Color(0xFF1E293B),
-    ),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          deniedMessage,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+  return ScrollAwareScaffold(
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('عدم الوصول'),
+        backgroundColor: const Color(0xFF1E293B),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            deniedMessage,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),
@@ -174,6 +198,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     return ToastificationWrapper(
       child: MaterialApp(
         navigatorKey: navigatorKey,
+        navigatorObservers: [if (kIsWeb) _webNavigationHistory],
+        builder: (context, child) => AppStatusWrapper(
+          child: kIsWeb
+              ? WebKeyboardShortcuts(
+                  navigatorKey: navigatorKey,
+                  history: _webNavigationHistory,
+                  child: child ?? const SizedBox.shrink(),
+                )
+              : child ?? const SizedBox.shrink(),
+        ),
         title: 'Drone Academy',
         debugShowCheckedModeBanner: false,
         theme: FlexThemeData.light(
@@ -202,16 +236,29 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ],
         routes:
             <String, WidgetBuilder>{
+              '/civil_training_planner': (context) =>
+                  const CivilTrainingPlannerScreen(),
               '/data_operations': (context) => const DataOperationsScreen(),
-              '/trainee_challenge_history': (context) =>
-                  const TraineeChallengeHistoryScreen(
-                    traineeUid: '',
-                    traineeName: '',
-                  ),
+              '/trainee_challenge_history': (context) => _buildPermissionGuard(
+                permissionKey: AppPermissions.viewTerminology,
+                deniedMessage: 'ليس لديك صلاحية عرض سجل التحديات.',
+                child: TraineeChallengeHistoryScreen(
+                  traineeUid:
+                      (ApiService.currentUser?['uid'] ??
+                              ApiService.currentUser?['id'] ??
+                              '')
+                          .toString(),
+                  traineeName: (ApiService.currentUser?['displayName'] ?? '')
+                      .toString(),
+                ),
+              ),
               '/app_settings': (context) => AppSettingsScreen(
                 setLocale: setLocale,
                 setThemeMode: setThemeMode,
               ),
+              '/chats': (context) => const ChatInboxScreen(),
+              '/urgent_call': (context) => const UrgentCallScreen(),
+              '/drawer_settings': (context) => const DrawerSettingsScreen(),
               '/admin_hub': (context) => const AdminHubScreen(),
               '/owner_hub': (context) => const OwnerHubScreen(),
               '/broadcast_control': (context) => const BroadcastControlScreen(),
@@ -242,30 +289,44 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   const AdminReviewResultsScreen(),
               '/admin_progress_access': (context) =>
                   const AdminProgressAccessScreen(),
-              '/manage_access': (context) => Scaffold(
-                appBar: AppBar(title: const Text('الأدوار وصلاحيات الحسابات')),
-                body: const SafeArea(child: ManageUsersScreen()),
+              '/manage_access': (context) => ScrollAwareScaffold(
+                child: Scaffold(
+                  appBar: AppBar(
+                    title: const Text('الأدوار وصلاحيات الحسابات'),
+                  ),
+                  body: const SafeArea(child: ManageUsersScreen()),
+                ),
               ),
-              '/manage_users': (context) => Scaffold(
-                appBar: AppBar(title: const Text('حسابات التدريب')),
-                body: const SafeArea(child: ManageUsersScreen()),
+              '/manage_users': (context) => ScrollAwareScaffold(
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('حسابات التدريب')),
+                  body: const SafeArea(child: ManageUsersScreen()),
+                ),
               ),
-              '/manage_trainings': (context) => Scaffold(
-                appBar: AppBar(title: const Text('إدارة التدريبات والمناهج')),
-                body: const SafeArea(child: ManageTrainingsTab()),
+              '/manage_trainings': (context) => ScrollAwareScaffold(
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('إدارة التدريبات والمناهج')),
+                  body: const SafeArea(child: ManageTrainingsTab()),
+                ),
               ),
-              '/manage_equipment': (context) => Scaffold(
-                appBar: AppBar(title: const Text('إدارة المعدات')),
-                body: const SafeArea(child: ManageEquipmentScreen()),
+              '/manage_equipment': (context) => ScrollAwareScaffold(
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('إدارة المعدات')),
+                  body: const SafeArea(child: ManageEquipmentScreen()),
+                ),
               ),
-              '/manage_inventory': (context) => Scaffold(
-                appBar: AppBar(title: const Text('إدارة المخزون')),
-                body: const SafeArea(child: ManageInventoryScreen()),
+              '/manage_inventory': (context) => ScrollAwareScaffold(
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('إدارة المخزون')),
+                  body: const SafeArea(child: ManageInventoryScreen()),
+                ),
               ),
               '/bulk_task_import': (context) => const BulkTaskImportScreen(),
-              '/manage_competitions': (context) => Scaffold(
-                appBar: AppBar(title: const Text('إدارة المسابقات')),
-                body: const SafeArea(child: ManageCompetitionsTab()),
+              '/manage_competitions': (context) => ScrollAwareScaffold(
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('إدارة المسابقات')),
+                  body: const SafeArea(child: ManageCompetitionsTab()),
+                ),
               ),
               '/manage_tasks': (context) => const ManageTasksScreen(),
               '/my_progress': (context) => _buildPermissionGuard(
@@ -297,9 +358,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     : builder,
               ),
             ),
-        home: AppStatusWrapper(
-          child: SplashScreen(setLocale: setLocale, setThemeMode: setThemeMode),
-        ),
+        home: SplashScreen(setLocale: setLocale, setThemeMode: setThemeMode),
       ),
     );
   }

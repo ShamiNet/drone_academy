@@ -1,3 +1,7 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'dart:async';
+import 'package:intl/intl.dart';
+import '../widgets/context_actions.dart';
 // lib/screens/my_tasks_screen.dart
 
 import 'package:drone_academy/models/task_model.dart';
@@ -24,6 +28,29 @@ class _MyTasksScreenState extends State<MyTasksScreen>
 
   // مفتاح فرعي لإجبار استرجاع البيانات الفوري وتخطي الكاش
   int _refreshCounter = 0;
+  Timer? _startTimer;
+  DateTime? _nextStart;
+  void _scheduleUnlock(List<_TaskEntry> entries) {
+    final future =
+        entries
+            .map((entry) => entry.task.startDate)
+            .whereType<DateTime>()
+            .where((date) => date.isAfter(DateTime.now()))
+            .toList()
+          ..sort();
+    final next = future.isEmpty ? null : future.first;
+    if (next == _nextStart) return;
+    _nextStart = next;
+    _startTimer?.cancel();
+    if (next != null) {
+      _startTimer = Timer(
+        next.difference(DateTime.now()) + const Duration(milliseconds: 100),
+        () {
+          if (mounted) setState(() => _nextStart = null);
+        },
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -33,6 +60,7 @@ class _MyTasksScreenState extends State<MyTasksScreen>
 
   @override
   void dispose() {
+    _startTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -86,100 +114,105 @@ class _MyTasksScreenState extends State<MyTasksScreen>
             ?.toString();
 
     if (uid == null) {
-      return Scaffold(
-        backgroundColor: _bgColor,
-        body: const Center(
-          child: Text(
-            'يجب تسجيل الدخول لعرض الواجبات',
-            style: TextStyle(color: Colors.white70),
+      return ScrollAwareScaffold(
+        child: Scaffold(
+          backgroundColor: _bgColor,
+          body: const Center(
+            child: Text(
+              'يجب تسجيل الدخول لعرض الواجبات',
+              style: TextStyle(color: Colors.white70),
+            ),
           ),
         ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: _bgColor,
-      key: ValueKey(
-        'refresh_key_$_refreshCounter',
-      ), // إجبار الإطار على إعادة البناء الهيكلي عند الضغط
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: _bgColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'واجباتي',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'تحديث البيانات',
-            onPressed: () => _handleManualRefresh(uid),
+        key: ValueKey(
+          'refresh_key_$_refreshCounter',
+        ), // إجبار الإطار على إعادة البناء الهيكلي عند الضغط
+        appBar: AppBar(
+          backgroundColor: _bgColor,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+          title: const Text(
+            'واجباتي',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: _primaryColor,
-          labelColor: _primaryColor,
-          unselectedLabelColor: Colors.white54,
-          tabs: const [
-            Tab(text: 'اليوم'),
-            Tab(text: 'متأخر'),
-            Tab(text: 'منجز'),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.white),
+              tooltip: 'تحديث البيانات',
+              onPressed: () => _handleManualRefresh(uid),
+            ),
           ],
-        ),
-      ),
-      body: StreamBuilder<List<dynamic>>(
-        stream: _apiService.streamMyTasks(uid),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return Center(
-              child: CircularProgressIndicator(color: _primaryColor),
-            );
-          }
-
-          final items = (snapshot.data ?? [])
-              .map((m) => Map<String, dynamic>.from(m))
-              .toList();
-
-          final entries = items.map((item) {
-            final task = TaskModel.fromMap(item);
-            final progress = TaskProgressModel.fromMap(
-              Map<String, dynamic>.from(item['progress'] ?? {}),
-            );
-            return _TaskEntry(task: task, progress: progress);
-          }).toList();
-
-          final todayEntries = entries
-              .where((e) => e.progress.isPending || e.progress.isInProgress)
-              .toList();
-          final overdueEntries = entries
-              .where((e) => e.progress.isOverdue)
-              .toList();
-          final completedEntries = entries
-              .where((e) => e.progress.isCompleted)
-              .toList();
-
-          return TabBarView(
+          bottom: TabBar(
             controller: _tabController,
-            children: [
-              _buildList(
-                todayEntries,
-                emptyLabel: 'لا توجد واجبات مستحقة اليوم 🎉',
-              ),
-              _buildList(
-                overdueEntries,
-                emptyLabel: 'لا توجد واجبات متأخرة، أحسنت!',
-              ),
-              _buildList(
-                completedEntries,
-                emptyLabel: 'لا توجد واجبات منجزة بعد',
-              ),
+            indicatorColor: _primaryColor,
+            labelColor: _primaryColor,
+            unselectedLabelColor: Colors.white54,
+            tabs: const [
+              Tab(text: 'اليوم'),
+              Tab(text: 'متأخر'),
+              Tab(text: 'منجز'),
             ],
-          );
-        },
+          ),
+        ),
+        body: StreamBuilder<List<dynamic>>(
+          stream: _apiService.streamMyTasks(uid),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return Center(
+                child: CircularProgressIndicator(color: _primaryColor),
+              );
+            }
+
+            final items = (snapshot.data ?? [])
+                .map((m) => Map<String, dynamic>.from(m))
+                .toList();
+
+            final entries = items.map((item) {
+              final task = TaskModel.fromMap(item);
+              final progress = TaskProgressModel.fromMap(
+                Map<String, dynamic>.from(item['progress'] ?? {}),
+              );
+              return _TaskEntry(task: task, progress: progress);
+            }).toList();
+
+            _scheduleUnlock(entries);
+            final todayEntries = entries
+                .where((e) => e.progress.isPending || e.progress.isInProgress)
+                .toList();
+            final overdueEntries = entries
+                .where((e) => e.progress.isOverdue)
+                .toList();
+            final completedEntries = entries
+                .where((e) => e.progress.isCompleted)
+                .toList();
+
+            return TabBarView(
+              controller: _tabController,
+              children: [
+                _buildList(
+                  todayEntries,
+                  emptyLabel: 'لا توجد واجبات مستحقة اليوم 🎉',
+                ),
+                _buildList(
+                  overdueEntries,
+                  emptyLabel: 'لا توجد واجبات متأخرة، أحسنت!',
+                ),
+                _buildList(
+                  completedEntries,
+                  emptyLabel: 'لا توجد واجبات منجزة بعد',
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -209,6 +242,7 @@ class _MyTasksScreenState extends State<MyTasksScreen>
         final entry = entries[index];
         final task = entry.task;
         final progress = entry.progress;
+        final locked = !task.hasStarted(DateTime.now());
 
         return Card(
           color: _cardColor,
@@ -218,13 +252,33 @@ class _MyTasksScreenState extends State<MyTasksScreen>
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    TaskProgressScreen(task: task, progress: progress),
-              ),
-            ),
+            onSecondaryTapUp: locked
+                ? null
+                : (details) =>
+                      showContextActions(context, details.globalPosition, [
+                        (
+                          label: 'فتح تقدم الواجب',
+                          icon: Icons.assignment_outlined,
+                          run: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => TaskProgressScreen(
+                                task: task,
+                                progress: progress,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ]),
+            onTap: locked
+                ? null
+                : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          TaskProgressScreen(task: task, progress: progress),
+                    ),
+                  ),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -237,7 +291,9 @@ class _MyTasksScreenState extends State<MyTasksScreen>
                           progress.status,
                         ).withValues(alpha: 0.15),
                         child: Icon(
-                          _typeIcon(task.type),
+                          locked
+                              ? Icons.lock_clock_outlined
+                              : _typeIcon(task.type),
                           color: _statusColor(progress.status),
                           size: 20,
                         ),
@@ -257,7 +313,9 @@ class _MyTasksScreenState extends State<MyTasksScreen>
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              progress.progressLabel,
+                              locked
+                                  ? 'متاح ابتداءً من ${DateFormat('yyyy-MM-dd HH:mm').format(task.startDate!)}'
+                                  : progress.progressLabel,
                               style: const TextStyle(
                                 color: Colors.white54,
                                 fontSize: 12,
@@ -278,7 +336,7 @@ class _MyTasksScreenState extends State<MyTasksScreen>
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          progress.statusLabel,
+                          locked ? 'لم يحن موعده' : progress.statusLabel,
                           style: TextStyle(
                             color: _statusColor(progress.status),
                             fontSize: 11,

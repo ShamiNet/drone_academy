@@ -1,3 +1,8 @@
+import '../utils/drawer_catalog.dart';
+import '../widgets/release_share_dialog.dart';
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/safe_image_avatar.dart';
 import 'package:drone_academy/utils/admin_access.dart';
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -35,6 +40,9 @@ class AdminDashboard extends StatefulWidget {
 
 class _AdminDashboardState extends State<AdminDashboard> {
   final ApiService _apiService = ApiService();
+  bool _showBanner = false;
+  late final Stream<Map<String, dynamic>> _drawerConfig = _apiService
+      .streamAppConfig();
   String? _photoUrl;
   String? _displayName;
   String? _email;
@@ -48,6 +56,27 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void initState() {
     super.initState();
     _fetchProfile();
+    _loadBannerPreference();
+  }
+
+  Future<void> _loadBannerPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(
+          () => _showBanner =
+              prefs.getBool('academy_dashboard_banner_visible') ?? false,
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleBanner() async {
+    setState(() => _showBanner = !_showBanner);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('academy_dashboard_banner_visible', _showBanner);
+    } catch (_) {}
   }
 
   void _fetchProfile() async {
@@ -91,9 +120,34 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   // شريط تنبيه تشغيلي محلي يعبر عبر الـ API دون الاتصال المباشر بـ Firestore
   Widget _buildOperationalStatusBanner() {
+    if (!_showBanner) {
+      return SizedBox(
+        height: 30,
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+            onPressed: _toggleBanner,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 28),
+              visualDensity: VisualDensity.compact,
+            ),
+            icon: const Icon(Icons.expand_more, size: 16),
+            label: const Text(
+              'إظهار بطاقة المنظومة',
+              style: TextStyle(fontSize: 10),
+            ),
+          ),
+        ),
+      );
+    }
+    final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(
+      1.0,
+      2.0,
+    );
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.all(12),
+      height: 54 + 26 * (scale - 1),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: const Color(0xFF1E2230),
         borderRadius: BorderRadius.circular(12),
@@ -131,6 +185,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
               children: [
                 Text(
                   'منظومة إدارة الأكاديمية',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -147,8 +203,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
               ],
             ),
           ),
-          const SizedBox(width: 6),
           IconButton(
+            tooltip: 'إخفاء بطاقة المنظومة',
+            onPressed: _toggleBanner,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 32),
+            icon: const Icon(Icons.close, size: 16, color: Colors.white54),
+          ),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 32),
             icon: const Icon(
               Icons.notifications_rounded,
               color: Colors.white54,
@@ -168,40 +232,47 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final bool isAdmin = AdminAccess.isAdmin(ApiService.currentUser);
 
     // 1. بناء التبويبات والشاشات ديناميكياً بحسب الصلاحيات المفعلة للمستخدم
+    final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(
+      1.0,
+      2.0,
+    );
+    final tabHeight = 44.0 + 18 * (scale - 1);
+    Widget compactTab(String label, IconData icon) => Tab(
+      height: tabHeight,
+      iconMargin: const EdgeInsets.only(bottom: 2),
+      text: label,
+      icon: Icon(icon, size: 18),
+    );
     final List<Widget> tabs = [];
     final List<Widget> tabViews = [];
 
     // أ. المناهج والتدريبات
     if (AppPermissions.has(AppPermissions.viewTrainings)) {
-      tabs.add(
-        Tab(text: l10n.trainings, icon: const Icon(Icons.model_training)),
-      );
+      tabs.add(compactTab(l10n.trainings, Icons.model_training));
       tabViews.add(const ManageTrainingsTab());
     }
 
     // ب. المسابقات الميدانية
     if (AppPermissions.has(AppPermissions.viewCompetitions)) {
-      tabs.add(
-        Tab(text: l10n.competitions, icon: const Icon(Icons.emoji_events)),
-      );
+      tabs.add(compactTab(l10n.competitions, Icons.emoji_events));
       tabViews.add(const ManageCompetitionsTab());
     }
 
     // ج. إدارة المستخدمين (محصورة بالإدارة فقط)
     if (isAdmin) {
-      tabs.add(Tab(text: l10n.users, icon: const Icon(Icons.people)));
+      tabs.add(compactTab(l10n.users, Icons.people));
       tabViews.add(const ManageUsersScreen());
     }
 
     // د. العتاد والمعدات
     if (AppPermissions.has(AppPermissions.viewEquipment)) {
-      tabs.add(Tab(text: l10n.equipment, icon: const Icon(Icons.construction)));
+      tabs.add(compactTab(l10n.equipment, Icons.construction));
       tabViews.add(const ManageEquipmentScreen());
     }
 
     // هـ. المخزون وقطع الغيار
     if (AppPermissions.has(AppPermissions.viewInventory)) {
-      tabs.add(Tab(text: l10n.inventory, icon: const Icon(Icons.inventory_2)));
+      tabs.add(compactTab(l10n.inventory, Icons.inventory_2));
       tabViews.add(const ManageInventoryScreen());
     }
 
@@ -221,324 +292,191 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
     return DefaultTabController(
       length: tabs.length, // يتطابق تلقائياً مع عدد التبويبات المسموحة
-      child: Scaffold(
-        backgroundColor: _bgColor,
-        resizeToAvoidBottomInset: false,
-        drawer: _buildProfessionalDrawer(l10n),
-        appBar: AppBar(
-          backgroundColor: _appBarColor,
-          elevation: 0,
-          centerTitle: true,
-          title: Text(
-            l10n.home,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-              color: Colors.white,
-            ),
-          ),
-          iconTheme: const IconThemeData(color: Colors.white),
-          actions: [
-            // زر الإعدادات محصور بالإدارة فقط
-            if (isAdmin)
-              IconButton(
-                tooltip: 'الإعدادات والضبط العام',
-                icon: const Icon(
-                  Icons.settings_suggest_rounded,
-                  color: Color(0xFFFF9800),
-                  size: 24,
-                ),
-                onPressed: () => Navigator.pushNamed(context, '/app_settings'),
-              ),
-            // 🔒 إظهار زر الواجبات فقط لمن لديه صلاحية الواجبات
-            PermissionGate(
-              permissionKey: AppPermissions.viewTasks,
-              child: IconButton(
-                tooltip: 'واجباتي',
-                icon: const Icon(
-                  Icons.assignment_turned_in,
-                  color: Colors.deepPurpleAccent,
-                ),
-                onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Image.asset('assets/images/logo.png', width: 30),
-            ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(160),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 4.0,
-                  ),
-                  child: Text(
-                    l10n.adminDashboard,
-                    textAlign: TextAlign.center,
+      child: ScrollAwareScaffold(
+        child: Scaffold(
+          backgroundColor: _bgColor,
+          resizeToAvoidBottomInset: false,
+          drawer: _buildProfessionalDrawer(l10n),
+          appBar: AppBar(
+            backgroundColor: _appBarColor,
+            elevation: 0,
+            centerTitle: true,
+            title: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: l10n.home),
+                  TextSpan(
+                    text: ' · ${l10n.adminDashboard}',
                     style: const TextStyle(
-                      color: Colors.white,
                       fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                color: Colors.white,
+              ),
+            ),
+            iconTheme: const IconThemeData(color: Colors.white),
+            actions: [
+              // زر الإعدادات محصور بالإدارة فقط
+              if (isAdmin)
+                IconButton(
+                  tooltip: 'الإعدادات والضبط العام',
+                  icon: const Icon(
+                    Icons.settings_suggest_rounded,
+                    color: Color(0xFFFF9800),
+                    size: 24,
+                  ),
+                  onPressed: () =>
+                      Navigator.pushNamed(context, '/app_settings'),
                 ),
-                _buildOperationalStatusBanner(),
-                TabBar(
-                  isScrollable: true,
-                  labelColor: _primaryColor,
-                  unselectedLabelColor: Colors.grey,
-                  indicatorColor: _primaryColor,
-                  tabs: tabs, // التبويبات الديناميكية
+              // 🔒 إظهار زر الواجبات فقط لمن لديه صلاحية الواجبات
+              PermissionGate(
+                permissionKey: AppPermissions.viewTasks,
+                child: IconButton(
+                  tooltip: 'واجباتي',
+                  icon: const Icon(
+                    Icons.assignment_turned_in,
+                    color: Colors.deepPurpleAccent,
+                  ),
+                  onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
                 ),
-              ],
+              ),
+            ],
+            bottom: PreferredSize(
+              preferredSize: Size.fromHeight(
+                (_showBanner ? 106 : 74) + 56 * (scale - 1),
+              ),
+              child: Column(
+                children: [
+                  _buildOperationalStatusBanner(),
+                  TabBar(
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                    labelStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    unselectedLabelStyle: const TextStyle(fontSize: 11),
+                    dividerHeight: 0,
+                    indicatorWeight: 2,
+                    isScrollable: false,
+                    tabAlignment: TabAlignment.fill,
+                    labelColor: _primaryColor,
+                    unselectedLabelColor: Colors.grey,
+                    indicatorColor: _primaryColor,
+                    tabs: tabs, // التبويبات الديناميكية
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        body: TabBarView(
-          children: tabViews, // الشاشات الديناميكية المطابقة
+          body: TabBarView(
+            children: tabViews, // الشاشات الديناميكية المطابقة
+          ),
         ),
       ),
     );
   }
 
   Widget _buildProfessionalDrawer(AppLocalizations l10n) {
-    final bool isOwner = AdminAccess.isOwner(ApiService.currentUser);
-    final bool isAdmin = AdminAccess.isAdmin(ApiService.currentUser);
-
-    return Drawer(
-      backgroundColor: const Color(0xFF1E2230),
-      child: Material(
-        color: Colors.transparent,
-        child: Column(
-          children: [
-            UserAccountsDrawerHeader(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [_secondaryColor, _bgColor],
-                ),
-              ),
-              currentAccountPicture: GestureDetector(
-                onTap: _goToProfile,
-                child: Container(
+    return StreamBuilder<Map<String, dynamic>>(
+      stream: _drawerConfig,
+      builder: (context, snapshot) {
+        final items = DrawerCatalog.parse(snapshot.data?['drawerItems']);
+        return Theme(
+          data: Theme.of(context).copyWith(
+            textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Cairo'),
+          ),
+          child: Drawer(
+            backgroundColor: const Color(0xFF1E2230),
+            child: Column(
+              children: [
+                UserAccountsDrawerHeader(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _primaryColor, width: 2),
-                  ),
-                  child: CircleAvatar(
-                    backgroundColor: Colors.grey.shade800,
-                    backgroundImage:
-                        (_photoUrl != null && _photoUrl!.isNotEmpty)
-                        ? CachedNetworkImageProvider(_photoUrl!)
-                        : null,
-                    child: (_photoUrl == null)
-                        ? const Icon(Icons.person, color: Colors.white)
-                        : null,
-                  ),
-                ),
-              ),
-              accountName: Text(
-                _displayName ?? 'مشغل جوي',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-              ),
-              accountEmail: Text(
-                _email ?? '',
-                style: TextStyle(color: Colors.grey.shade400),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                children: [
-                  // 👑 مركز السيطرة العليا للمالك
-                  if (isOwner)
-                    _buildHubTile(
-                      title: 'مركز السيطرة العليا (Owner)',
-                      subtitle: 'الصلاحيات، الحظر، حالة النظام، ومحرك الـ AI',
-                      icon: Icons.shield_rounded,
-                      color: const Color(0xFFFF9800),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.pushNamed(context, '/owner_hub');
-                      },
+                    gradient: LinearGradient(
+                      colors: [_secondaryColor, _bgColor],
                     ),
-
-                  // 🎖️ غرفة العمليات الإدارية للأدمن
-                  if (isAdmin)
-                    _buildHubTile(
-                      title: 'غرفة العمليات الإدارية (Admin)',
-                      subtitle: 'الجداول الميدانية، بنك الاختبارات، والواجبات',
-                      icon: Icons.military_tech_rounded,
-                      color: const Color(0xFF38BDF8),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.pushNamed(context, '/admin_hub');
-                      },
-                    ),
-
-                  const SizedBox(height: 8),
-                  const Divider(color: Colors.white12, height: 16),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    child: Text(
-                      'العمليات الميدانية السريعة',
-                      style: TextStyle(
-                        color: Colors.white38,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                  ),
+                  currentAccountPicture: GestureDetector(
+                    onTap: _goToProfile,
+                    child: SafeImageAvatar(
+                      image: (_photoUrl?.isNotEmpty ?? false)
+                          ? CachedNetworkImageProvider(_photoUrl!)
+                          : null,
+                      placeholder: const Icon(
+                        Icons.person,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-
-                  // 🔒 1. البرنامج والجدول اليومي
-                  PermissionGate(
-                    permissionKey: AppPermissions.viewSchedule,
-                    child: _buildDrawerItem(
-                      icon: Icons.calendar_month_rounded,
-                      title: "البرنامج والجدول اليومي",
-                      color: Colors.tealAccent,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.pushNamed(context, '/daily-schedule');
-                      },
+                  accountName: Text(
+                    _displayName ?? 'مستخدم الأكاديمية',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-
-                  // 🔒 2. قائمة الواجبات والمهمات
-                  PermissionGate(
-                    permissionKey: AppPermissions.viewTasks,
-                    child: _buildDrawerItem(
-                      icon: Icons.assignment_turned_in_rounded,
-                      title: "قائمة الواجبات والمهمات",
-                      color: Colors.deepPurpleAccent,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.pushNamed(context, '/my_tasks');
-                      },
-                    ),
+                  accountEmail: Text(_email ?? ''),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    children: [
+                      for (final item in items)
+                        if (item['enabled'] == true &&
+                            DrawerCatalog.find(
+                              item['route'],
+                            )!.allowed(ApiService.currentUser))
+                          _buildDrawerItem(
+                            icon: DrawerCatalog.find(item['route'])!.icon,
+                            title: item['label'],
+                            onTap: () {
+                              Navigator.pop(context);
+                              switch (item['route']) {
+                                case 'profile':
+                                  _goToProfile();
+                                  break;
+                                case 'contact':
+                                  Navigator.of(this.context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const ContactDeveloperScreen(),
+                                    ),
+                                  );
+                                  break;
+                                case 'share_release':
+                                  showReleaseShareDialog(this.context);
+                                  break;
+                                default:
+                                  Navigator.of(
+                                    this.context,
+                                  ).pushNamed(item['route']);
+                              }
+                            },
+                          ),
+                    ],
                   ),
-
-                  // 🔒 3. قاموس المصطلحات التكتيكية
-                  PermissionGate(
-                    permissionKey: AppPermissions.viewTerminology,
-                    child: _buildDrawerItem(
-                      icon: Icons.translate_rounded,
-                      title: "قاموس المصطلحات التكتيكية",
-                      color: Colors.orangeAccent,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.pushNamed(context, '/terminology');
-                      },
-                    ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _buildDrawerItem(
+                    icon: Icons.logout_rounded,
+                    title: l10n.logout,
+                    color: Colors.redAccent,
+                    onTap: _logout,
                   ),
-
-                  _buildDrawerItem(
-                    icon: Icons.person_outline_rounded,
-                    title: l10n.editProfile,
-                    color: Colors.blueAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      _goToProfile();
-                    },
-                  ),
-
-                  const Divider(color: Colors.white12, height: 20),
-
-                  // ⚙️ الإعدادات والضبط العام (محصورة بالمدراء والمشرفين فقط)
-                  if (isAdmin)
-                    _buildDrawerItem(
-                      icon: Icons.tune_rounded,
-                      title: "الإعدادات والضبط العام",
-                      color: const Color(0xFFFF9800),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.pushNamed(context, '/app_settings');
-                      },
-                    ),
-
-                  // 📞 التواصل والدعم الفني (متاحة لجميع المستخدمين)
-                  _buildDrawerItem(
-                    icon: Icons.support_agent_rounded,
-                    title: l10n.contactDeveloperTitle,
-                    color: Colors.yellowAccent,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ContactDeveloperScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: _buildDrawerItem(
-                icon: Icons.logout_rounded,
-                title: l10n.logout,
-                color: Colors.redAccent,
-                onTap: _logout,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHubTile({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.2),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, color: color, size: 24),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(color: Colors.white54, fontSize: 11),
-        ),
-        trailing: Icon(Icons.arrow_forward_ios_rounded, color: color, size: 14),
-        onTap: onTap,
-      ),
+        );
+      },
     );
   }
 
@@ -554,8 +492,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
         title,
         style: TextStyle(
           color: color,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
+          fontFamily: 'Cairo',
+          fontSize: 13,
+          height: 1.5,
+          fontWeight: FontWeight.w600,
         ),
       ),
       onTap: onTap,

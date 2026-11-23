@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -180,192 +181,196 @@ class _TrainingDetailsScreenState extends State<TrainingDetailsScreen> {
         widget.training['description'] ?? 'No Description';
     final userId = _viewerId;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        title: Text(title, style: const TextStyle(color: Colors.white)),
-        backgroundColor: const Color(0xFF1E2230),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: ListView(
-        children: [
-          Hero(
-            tag: 'training_image_${widget.training['id']}',
-            child: (widget.imageUrl.isNotEmpty)
-                ? CachedNetworkImage(
-                    imageUrl: widget.imageUrl,
-                    height: 230,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => const SizedBox(
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          title: Text(title, style: const TextStyle(color: Colors.white)),
+          backgroundColor: const Color(0xFF1E2230),
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: ListView(
+          children: [
+            Hero(
+              tag: 'training_image_${widget.training['id']}',
+              child: (widget.imageUrl.isNotEmpty)
+                  ? CachedNetworkImage(
+                      imageUrl: widget.imageUrl,
                       height: 230,
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFFFF9800),
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const SizedBox(
+                        height: 230,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: Color(0xFFFF9800),
+                          ),
                         ),
                       ),
+                      errorWidget: (context, url, error) =>
+                          Image.asset('assets/images/drone_training_1.jpg'),
+                    )
+                  : Image.asset(
+                      'assets/images/drone_training_1.jpg',
+                      height: 230,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
                     ),
-                    errorWidget: (context, url, error) =>
-                        Image.asset('assets/images/drone_training_1.jpg'),
-                  )
-                : Image.asset(
-                    'assets/images/drone_training_1.jpg',
-                    height: 230,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              description,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 15,
-                height: 1.6,
-              ),
             ),
-          ),
-          _buildTacticalActions(context, title),
-          const Divider(height: 28, color: Colors.white12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Text(
-              l10n.trainingSteps,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FutureBuilder<List<dynamic>>(
-            future: _apiService.getTrainingSteps(widget.training['id']),
-            builder: (context, stepsSnapshot) {
-              if (stepsSnapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24.0),
-                    child: CircularProgressIndicator(color: Color(0xFFFF9800)),
-                  ),
-                );
-              }
-              final steps = stepsSnapshot.data ?? [];
-              if (steps.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text(
-                    l10n.noStepsAdded,
-                    style: const TextStyle(color: Colors.white54),
-                  ),
-                );
-              }
-
-              return StreamBuilder<List<dynamic>>(
-                key: ValueKey(
-                  '${widget.training['id']}_$userId$_progressVersion',
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                description,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 15,
+                  height: 1.6,
                 ),
-                stream: (userId != null)
-                    ? _apiService.streamStepProgress(
-                        userId,
-                        widget.training['id'],
-                      )
-                    : const Stream.empty(),
-                builder: (context, progressSnapshot) {
-                  final completedStepIds = <String>{};
-                  if (progressSnapshot.hasData) {
-                    for (var doc in progressSnapshot.data!) {
-                      completedStepIds.add(doc['stepId']);
+              ),
+            ),
+            _buildTacticalActions(context, title),
+            const Divider(height: 28, color: Colors.white12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Text(
+                l10n.trainingSteps,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FutureBuilder<List<dynamic>>(
+              future: _apiService.getTrainingSteps(widget.training['id']),
+              builder: (context, stepsSnapshot) {
+                if (stepsSnapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24.0),
+                      child: CircularProgressIndicator(
+                        color: Color(0xFFFF9800),
+                      ),
+                    ),
+                  );
+                }
+                final steps = stepsSnapshot.data ?? [];
+                if (steps.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Text(
+                      l10n.noStepsAdded,
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  );
+                }
+
+                return StreamBuilder<List<dynamic>>(
+                  key: ValueKey(
+                    '${widget.training['id']}_$userId$_progressVersion',
+                  ),
+                  stream: (userId != null)
+                      ? _apiService.streamStepProgress(
+                          userId,
+                          widget.training['id'],
+                        )
+                      : const Stream.empty(),
+                  builder: (context, progressSnapshot) {
+                    final completedStepIds = <String>{};
+                    if (progressSnapshot.hasData) {
+                      for (var doc in progressSnapshot.data!) {
+                        completedStepIds.add(doc['stepId']);
+                      }
                     }
-                  }
 
-                  return ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    itemCount: steps.length,
-                    itemBuilder: (context, index) {
-                      final step = steps[index];
-                      final stepType = step['type'];
-                      final stepTitle = step['title'];
-                      final stepId = step['id'];
+                    return ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      itemCount: steps.length,
+                      itemBuilder: (context, index) {
+                        final step = steps[index];
+                        final stepType = step['type'];
+                        final stepTitle = step['title'];
+                        final stepId = step['id'];
 
-                      if (stepType == 'video') {
+                        if (stepType == 'video') {
+                          return Card(
+                            color: const Color(0xFF1E2230),
+                            margin: const EdgeInsets.only(bottom: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: ListTile(
+                              leading: const Icon(
+                                Icons.play_circle_fill_rounded,
+                                color: Colors.redAccent,
+                                size: 28,
+                              ),
+                              title: Text(
+                                stepTitle,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              trailing: const Icon(
+                                Icons.open_in_new_rounded,
+                                color: Colors.white38,
+                                size: 18,
+                              ),
+                              onTap: () => _launchURL(step['videoUrl']),
+                            ),
+                          );
+                        }
+
+                        final isCompleted = completedStepIds.contains(stepId);
                         return Card(
                           color: const Color(0xFF1E2230),
                           margin: const EdgeInsets.only(bottom: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: ListTile(
-                            leading: const Icon(
-                              Icons.play_circle_fill_rounded,
-                              color: Colors.redAccent,
-                              size: 28,
+                            side: BorderSide(
+                              color: isCompleted
+                                  ? Colors.green.withValues(alpha: 0.4)
+                                  : Colors.transparent,
                             ),
+                          ),
+                          child: CheckboxListTile(
+                            activeColor: const Color(0xFFFF9800),
+                            checkColor: Colors.black,
+                            controlAffinity: ListTileControlAffinity.leading,
                             title: Text(
                               stepTitle,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
+                              style: TextStyle(
+                                color: isCompleted
+                                    ? Colors.white60
+                                    : Colors.white,
+                                decoration: isCompleted
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                decorationColor: const Color(0xFFFF9800),
                               ),
                             ),
-                            trailing: const Icon(
-                              Icons.open_in_new_rounded,
-                              color: Colors.white38,
-                              size: 18,
-                            ),
-                            onTap: () => _launchURL(step['videoUrl']),
+                            value: isCompleted,
+                            onChanged: (bool? value) {
+                              if (value != null) {
+                                _onStepCompleted(value, stepId);
+                              }
+                            },
                           ),
                         );
-                      }
-
-                      final isCompleted = completedStepIds.contains(stepId);
-                      return Card(
-                        color: const Color(0xFF1E2230),
-                        margin: const EdgeInsets.only(bottom: 8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(
-                            color: isCompleted
-                                ? Colors.green.withValues(alpha: 0.4)
-                                : Colors.transparent,
-                          ),
-                        ),
-                        child: CheckboxListTile(
-                          activeColor: const Color(0xFFFF9800),
-                          checkColor: Colors.black,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(
-                            stepTitle,
-                            style: TextStyle(
-                              color: isCompleted
-                                  ? Colors.white60
-                                  : Colors.white,
-                              decoration: isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                              decorationColor: const Color(0xFFFF9800),
-                            ),
-                          ),
-                          value: isCompleted,
-                          onChanged: (bool? value) {
-                            if (value != null) {
-                              _onStepCompleted(value, stepId);
-                            }
-                          },
-                        ),
-                      );
-                    },
-                  );
-                },
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-        ],
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }

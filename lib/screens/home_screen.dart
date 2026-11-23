@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:drone_academy/utils/admin_access.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -348,71 +349,78 @@ class _HomeScreenState extends State<HomeScreen> {
       return const LoadingView(message: "جاري تحضير ملفك الشخصي...");
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_userName ?? l10n.home),
-        actions: [
-          _buildNotificationsBell(),
-          IconButton(
-            icon: Icon(
-              brightness == Brightness.dark
-                  ? Icons.light_mode
-                  : Icons.dark_mode,
-            ),
-            onPressed: () async {
-              final newMode = brightness == Brightness.dark
-                  ? ThemeMode.light
-                  : ThemeMode.dark;
-              widget.setThemeMode?.call(newMode);
-              await ThemeService.saveThemeMode(newMode);
-            },
-          ),
-          if (_userRole == 'trainer')
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_userName ?? l10n.home),
+          actions: [
             IconButton(
-              tooltip: 'واجباتي',
-              icon: const Icon(
-                Icons.assignment_turned_in,
-                color: Colors.deepPurpleAccent,
-              ),
-              onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
+              tooltip: 'دردشة الأكاديمية',
+              onPressed: () => Navigator.pushNamed(context, '/chats'),
+              icon: const Icon(Icons.chat_bubble_outline),
             ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: GestureDetector(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        ProfileScreen(setLocale: widget.setLocale),
-                  ),
-                ).then((_) => _loadUserData());
+            _buildNotificationsBell(),
+            IconButton(
+              icon: Icon(
+                brightness == Brightness.dark
+                    ? Icons.light_mode
+                    : Icons.dark_mode,
+              ),
+              onPressed: () async {
+                final newMode = brightness == Brightness.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark;
+                widget.setThemeMode?.call(newMode);
+                await ThemeService.saveThemeMode(newMode);
               },
-              child: CircleAvatar(
-                backgroundColor: Colors.grey.shade300,
-                child: ClipOval(
-                  child: (_photoUrl != null && _photoUrl!.isNotEmpty)
-                      ? CachedNetworkImage(
-                          imageUrl: _photoUrl!,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => const Padding(
-                            padding: EdgeInsets.all(8.0),
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          errorWidget: (context, url, error) =>
-                              const Icon(Icons.person, color: Colors.grey),
-                          useOldImageOnUrlChange: true,
-                        )
-                      : const Icon(Icons.person, color: Colors.grey),
+            ),
+            if (_userRole == 'trainer')
+              IconButton(
+                tooltip: 'واجباتي',
+                icon: const Icon(
+                  Icons.assignment_turned_in,
+                  color: Colors.deepPurpleAccent,
+                ),
+                onPressed: () => Navigator.pushNamed(context, '/my_tasks'),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          ProfileScreen(setLocale: widget.setLocale),
+                    ),
+                  ).then((_) => _loadUserData());
+                },
+                child: CircleAvatar(
+                  backgroundColor: Colors.grey.shade300,
+                  child: ClipOval(
+                    child: (_photoUrl != null && _photoUrl!.isNotEmpty)
+                        ? CachedNetworkImage(
+                            imageUrl: _photoUrl!,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => const Padding(
+                              padding: EdgeInsets.all(8.0),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            errorWidget: (context, url, error) =>
+                                const Icon(Icons.person, color: Colors.grey),
+                            useOldImageOnUrlChange: true,
+                          )
+                        : const Icon(Icons.person, color: Colors.grey),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+        body: _buildBody(l10n),
       ),
-      body: _buildBody(l10n),
     );
   }
 }

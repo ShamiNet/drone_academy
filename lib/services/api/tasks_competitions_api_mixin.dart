@@ -1,3 +1,4 @@
+import '../../models/task_model.dart';
 import 'dart:async';
 import '../task_progress_update.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -235,6 +236,11 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       final user = currentSessionUser;
       final requesterUid = user?['uid'] ?? user?['id'];
       final payload = Map<String, dynamic>.from(data);
+      if (data.containsKey('startDate')) {
+        payload['startAtMillis'] = TaskModel.fromMap({
+          'startDate': data['startDate'],
+        }).startDate?.millisecondsSinceEpoch;
+      }
       payload['createdBy'] = requesterUid;
       payload['isActive'] ??= true;
       payload['createdByName'] = user?['displayName'] ?? user?['email'] ?? '';
@@ -253,6 +259,11 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
   Future<bool> updateTask(String id, Map<String, dynamic> data) async {
     try {
       final payload = Map<String, dynamic>.from(data);
+      if (data.containsKey('startDate')) {
+        payload['startAtMillis'] = TaskModel.fromMap({
+          'startDate': data['startDate'],
+        }).startDate?.millisecondsSinceEpoch;
+      }
       payload['updatedAt'] = FieldValue.serverTimestamp();
 
       await _firestore
@@ -464,6 +475,11 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
 
   Future<List<dynamic>> fetchTaskProgressUpdates(String progressId) async {
     try {
+      final parent = await _firestore
+          .collection('task_progress')
+          .doc(progressId)
+          .get();
+      if (!parent.exists) return [];
       final snapshot = await _firestore
           .collection('task_progress')
           .doc(progressId)
@@ -548,6 +564,8 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       });
       await invalidateCacheKey('CACHE_MY_TASKS_$requesterUid');
       return true;
+    } on TaskNotStarted {
+      rethrow;
     } catch (e) {
       logApiError('SUBMIT_TASK_PROGRESS_FIRESTORE', e.toString());
       return false;
@@ -565,7 +583,12 @@ mixin TasksCompetitionsApiMixin on ApiClientBase {
       'task_progress_update',
     );
 
-    final saved = await submitTaskProgressUpdate(payload);
+    bool saved;
+    try {
+      saved = await submitTaskProgressUpdate(payload);
+    } on TaskNotStarted {
+      return OfflineSubmitStatus.failed;
+    }
     if (saved) {
       return OfflineSubmitStatus.synced;
     }

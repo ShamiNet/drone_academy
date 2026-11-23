@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_permissions.dart';
@@ -73,93 +74,104 @@ class _AdminProgressAccessScreenState extends State<AdminProgressAccessScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: bgDark,
-        elevation: 0,
-        title: const Text(
-          'لوحة التصاريح الأمنية',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        appBar: AppBar(
+          backgroundColor: bgDark,
+          elevation: 0,
+          title: const Text(
+            'لوحة التصاريح الأمنية',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          centerTitle: true,
         ),
-        centerTitle: true,
+        body: _isLoading
+            ? Center(child: CircularProgressIndicator(color: accentColor))
+            : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _trainees.length,
+                itemBuilder: (context, index) {
+                  final t = _trainees[index];
+                  final uid = t['id'] ?? t['uid'];
+                  final bool canViewProg = _hasPermission(
+                    t,
+                    AppPermissions.viewProgress,
+                  );
+                  final bool canViewQuizzes = _hasPermission(
+                    t,
+                    AppPermissions.viewQuizzes,
+                  );
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: cardDark,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: Colors.white10),
+                    ),
+                    child: Column(
+                      children: [
+                        // اسم المتدرب
+                        ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: accentColor.withValues(alpha: 0.1),
+                            child: const Icon(
+                              Icons.person,
+                              color: Colors.white,
+                            ),
+                          ),
+                          title: Text(
+                            t['displayName'] ?? 'مجهول',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            t['email'] ?? '',
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const Divider(color: Colors.white10, height: 1),
+                        // مفتاح تصريح التدريبات
+                        SwitchListTile(
+                          activeThumbColor: Colors.greenAccent,
+                          title: const Text(
+                            'رؤية سجل التدريبات (تقدمي)',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                          value: canViewProg,
+                          onChanged: (val) => _toggleProgress(uid, canViewProg),
+                        ),
+
+                        // ... تحت سويتش المسابقات أضف:
+                        const Divider(color: Colors.white10, height: 1),
+                        SwitchListTile(
+                          activeThumbColor: Colors.blueAccent,
+                          title: const Text(
+                            'رؤية الاختبارات النظرية',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                          value: canViewQuizzes,
+                          onChanged: (val) =>
+                              _toggleQuizzesPermission(uid, canViewQuizzes),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
       ),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: accentColor))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _trainees.length,
-              itemBuilder: (context, index) {
-                final t = _trainees[index];
-                final uid = t['id'] ?? t['uid'];
-                final bool canViewProg = _hasPermission(
-                  t,
-                  AppPermissions.viewProgress,
-                );
-                final bool canViewQuizzes = _hasPermission(
-                  t,
-                  AppPermissions.viewQuizzes,
-                );
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: cardDark,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: Column(
-                    children: [
-                      // اسم المتدرب
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: accentColor.withValues(alpha: 0.1),
-                          child: const Icon(Icons.person, color: Colors.white),
-                        ),
-                        title: Text(
-                          t['displayName'] ?? 'مجهول',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Text(
-                          t['email'] ?? '',
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const Divider(color: Colors.white10, height: 1),
-                      // مفتاح تصريح التدريبات
-                      SwitchListTile(
-                        activeThumbColor: Colors.greenAccent,
-                        title: const Text(
-                          'رؤية سجل التدريبات (تقدمي)',
-                          style: TextStyle(color: Colors.white70, fontSize: 14),
-                        ),
-                        value: canViewProg,
-                        onChanged: (val) => _toggleProgress(uid, canViewProg),
-                      ),
-
-                      // ... تحت سويتش المسابقات أضف:
-                      const Divider(color: Colors.white10, height: 1),
-                      SwitchListTile(
-                        activeThumbColor: Colors.blueAccent,
-                        title: const Text(
-                          'رؤية الاختبارات النظرية',
-                          style: TextStyle(color: Colors.white70, fontSize: 14),
-                        ),
-                        value: canViewQuizzes,
-                        onChanged: (val) =>
-                            _toggleQuizzesPermission(uid, canViewQuizzes),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
     );
   }
 }

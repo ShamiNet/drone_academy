@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../utils/admin_access.dart';
@@ -35,7 +36,9 @@ class _AdminRouteGuardState extends State<AdminRouteGuard> {
     future: _verification,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const ScrollAwareScaffold(
+          child: Scaffold(body: Center(child: CircularProgressIndicator())),
+        );
       }
       final user = snapshot.data;
       if (snapshot.hasError ||
@@ -43,27 +46,29 @@ class _AdminRouteGuardState extends State<AdminRouteGuard> {
           !(widget.ownerOnly
               ? AdminAccess.isOwner(user)
               : AdminAccess.isAdmin(user))) {
-        return Scaffold(
-          appBar: AppBar(title: const Text('التحقق من الصلاحيات')),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.lock_outline, size: 44),
-                  const SizedBox(height: 16),
-                  Text(
-                    snapshot.error?.toString() ??
-                        'ليس لديك تصريح للدخول إلى هذه الأداة.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: () => setState(_verify),
-                    child: const Text('إعادة التحقق'),
-                  ),
-                ],
+        return ScrollAwareScaffold(
+          child: Scaffold(
+            appBar: AppBar(title: const Text('التحقق من الصلاحيات')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock_outline, size: 44),
+                    const SizedBox(height: 16),
+                    Text(
+                      snapshot.error?.toString() ??
+                          'ليس لديك تصريح للدخول إلى هذه الأداة.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton(
+                      onPressed: () => setState(_verify),
+                      child: const Text('إعادة التحقق'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

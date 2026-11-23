@@ -1,8 +1,14 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../widgets/compact_user_tile.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import '../models/personnel_report_entry.dart';
+import '../widgets/context_actions.dart';
+import 'personnel_reports_screen.dart';
 import '../widgets/block_confirmation_dialog.dart';
 import '../utils/admin_access.dart';
 // lib/screens/manage_users_screen.dart
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/add_user_screen.dart';
 import 'package:drone_academy/screens/trainee_profile_screen.dart';
@@ -27,9 +33,22 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
 
   final Set<String> _blockingUsers = {};
   String _searchQuery = '';
+  bool _filtersExpanded = false;
+  int get _activeFilters => [
+    _searchQuery.isNotEmpty,
+    _selectedRoleFilter != 'All',
+    _selectedLevelFilter != 0,
+    _selectedManagerFilter != 'All',
+    _selectedUnitFilter != 'All',
+    _selectedAffiliationFilter != 'All' &&
+        _selectedAffiliationFilter.isNotEmpty,
+    _duplicatesOnly,
+  ].where((active) => active).length;
   String _selectedRoleFilter = 'All';
+  int _selectedLevelFilter = 0;
   String _selectedManagerFilter = 'All';
   String _selectedUnitFilter = 'All';
+  bool _duplicatesOnly = false;
   String _selectedAffiliationFilter = 'All';
 
   late Future<List<dynamic>> _usersFuture;
@@ -42,7 +61,55 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   void initState() {
     super.initState();
     _usersFuture = _apiService.getUsers();
+    _loadFilterPreference();
   }
+
+  Future<void> _loadFilterPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(
+          () => _filtersExpanded =
+              prefs.getBool('academy_users_filters_expanded') ?? false,
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFilters() async {
+    setState(() => _filtersExpanded = !_filtersExpanded);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('academy_users_filters_expanded', _filtersExpanded);
+    } catch (_) {}
+  }
+
+  Widget _compactBadge(String label, Color color, {VoidCallback? onTap}) =>
+      Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                height: 1.15,
+              ),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _onRefresh() async {
     setState(() {
@@ -110,21 +177,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         return const Color(0xFF69F0AE);
       default:
         return Colors.grey;
-    }
-  }
-
-  IconData _getRoleIcon(String role) {
-    switch (role.toLowerCase()) {
-      case 'owner':
-        return Icons.workspace_premium;
-      case 'admin':
-        return Icons.security;
-      case 'trainer':
-        return Icons.school;
-      case 'trainee':
-        return Icons.person;
-      default:
-        return Icons.help_outline;
     }
   }
 
@@ -216,801 +268,891 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      backgroundColor: _bgColor,
-      body: RefreshIndicator(
-        onRefresh: _onRefresh,
-        child: FutureBuilder<List<dynamic>>(
-          future: _usersFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: _bgColor,
+        body: RefreshIndicator(
+          onRefresh: _onRefresh,
+          child: FutureBuilder<List<dynamic>>(
+            future: _usersFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-            if (snapshot.hasError) {
-              return Center(
-                child: Text(
-                  'خطأ: ${snapshot.error}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              );
-            }
-
-            final allUsers = snapshot.data ?? [];
-            final managers = allUsers.where((u) {
-              final r = (u['role'] ?? '').toString().toLowerCase();
-              return r == 'owner' || r == 'admin' || r == 'trainer';
-            }).toList();
-
-            final filteredUsers = allUsers.where((user) {
-              final name = (user['displayName'] ?? '').toString().toLowerCase();
-              final email = (user['email'] ?? '').toString().toLowerCase();
-              final role = (user['role'] ?? 'trainee').toString().toLowerCase();
-              final parentId = user['parentId'] ?? '';
-              final unitType = user['unitType'] ?? '';
-              final affiliation = user['affiliation'] ?? '';
-
-              bool matchesSearch =
-                  name.contains(_searchQuery.toLowerCase()) ||
-                  email.contains(_searchQuery.toLowerCase());
-              bool matchesRole =
-                  _selectedRoleFilter == 'All' ||
-                  role == _selectedRoleFilter.toLowerCase();
-              bool matchesManager =
-                  _selectedManagerFilter == 'All' ||
-                  parentId == _selectedManagerFilter;
-              bool matchesUnit =
-                  _selectedUnitFilter == 'All' ||
-                  unitType == _selectedUnitFilter;
-              bool matchesAffiliation =
-                  _selectedAffiliationFilter.isEmpty ||
-                  _selectedAffiliationFilter == 'All' ||
-                  affiliation == _selectedAffiliationFilter;
-
-              return matchesSearch &&
-                  matchesRole &&
-                  matchesManager &&
-                  matchesUnit &&
-                  matchesAffiliation;
-            }).toList();
-
-            filteredUsers.sort((a, b) {
-              int orderA = _getRoleOrder(a['role'] ?? '');
-              int orderB = _getRoleOrder(b['role'] ?? '');
-              return orderA.compareTo(orderB);
-            });
-
-            return Column(
-              children: [
-                Container(
-                  // تقليص البادينغ الكلي لتوفير مساحة عمودية للكيبورد
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12.0,
-                    vertical: 8.0,
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text(
+                    'خطأ: ${snapshot.error}',
+                    style: const TextStyle(color: Colors.white),
                   ),
-                  color: _bgColor,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: l10n.searchTrainee,
-                          hintStyle: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 13,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            color: Colors.grey,
-                            size: 18,
-                          ),
-                          filled: true,
-                          fillColor: _cardColor,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide.none,
-                          ),
-                          // ضغط حقل الإدخال عمودياً لأقصى حد آمن
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 8.0,
-                            horizontal: 10.0,
-                          ),
-                        ),
-                        onChanged: (val) => setState(() => _searchQuery = val),
-                      ),
+                );
+              }
 
-                      // تقليص الفراغ الفاصل بين حقل البحث والفلاتر
-                      const SizedBox(height: 6),
+              final allUsers = snapshot.data ?? [];
+              final managers = allUsers.where((u) {
+                final r = (u['role'] ?? '').toString().toLowerCase();
+                return r == 'owner' || r == 'admin' || r == 'trainer';
+              }).toList();
 
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.role,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 2), // تقليص من 4 إلى 2
-                                SizedBox(
-                                  width: 110,
-                                  height:
-                                      36, // قفل الارتفاع عمودياً بشكل تكتيكي مضغوط
-                                  child: _buildDropdownFilter(
-                                    value: _selectedRoleFilter,
-                                    label: l10n.role,
-                                    items: [
-                                      DropdownMenuItem(
-                                        value: 'All',
-                                        child: Text(
-                                          l10n.all,
-                                          style: const TextStyle(fontSize: 12),
+              String nameKey(dynamic user) => (user['displayName'] ?? '')
+                  .toString()
+                  .trim()
+                  .toLowerCase()
+                  .replaceAll(RegExp(r'\s+'), ' ');
+
+              final nameCounts = <String, int>{};
+              if (_duplicatesOnly) {
+                for (final user in allUsers) {
+                  final key = nameKey(user);
+                  if (key.isEmpty || key == 'no name' || key == 'غير محدد') {
+                    continue;
+                  }
+                  nameCounts.update(
+                    key,
+                    (count) => count + 1,
+                    ifAbsent: () => 1,
+                  );
+                }
+              }
+              final levels =
+                  allUsers
+                      .map(
+                        (user) =>
+                            PersonnelReportEntry(
+                              Map<String, dynamic>.from(user),
+                            ).levelNumber ??
+                            -1,
+                      )
+                      .toSet()
+                      .toList()
+                    ..sort();
+              final effectiveLevel = levels.contains(_selectedLevelFilter)
+                  ? _selectedLevelFilter
+                  : 0;
+              final filteredUsers = allUsers.where((user) {
+                final name = (user['displayName'] ?? '')
+                    .toString()
+                    .toLowerCase();
+                final email = (user['email'] ?? '').toString().toLowerCase();
+                final role = (user['role'] ?? 'trainee')
+                    .toString()
+                    .toLowerCase();
+                final parentId = user['parentId'] ?? '';
+                final unitType = (user['unitType'] ?? '')
+                    .toString()
+                    .trim()
+                    .toLowerCase();
+                final affiliation = user['affiliation'] ?? '';
+
+                bool matchesSearch =
+                    name.contains(_searchQuery.toLowerCase()) ||
+                    email.contains(_searchQuery.toLowerCase());
+                bool matchesRole =
+                    _selectedRoleFilter == 'All' ||
+                    role == _selectedRoleFilter.toLowerCase();
+                bool matchesManager =
+                    _selectedManagerFilter == 'All' ||
+                    parentId == _selectedManagerFilter;
+                bool matchesUnit =
+                    _selectedUnitFilter == 'All' ||
+                    (_selectedUnitFilter == 'unspecified'
+                        ? unitType != 'liwa' && unitType != 'markazia'
+                        : unitType == _selectedUnitFilter);
+                bool matchesAffiliation =
+                    _selectedAffiliationFilter.isEmpty ||
+                    _selectedAffiliationFilter == 'All' ||
+                    affiliation == _selectedAffiliationFilter;
+
+                return (!_duplicatesOnly ||
+                        (nameCounts[nameKey(user)] ?? 0) > 1) &&
+                    matchesSearch &&
+                    matchesRole &&
+                    (effectiveLevel == 0 ||
+                        (PersonnelReportEntry(
+                                  Map<String, dynamic>.from(user),
+                                ).levelNumber ??
+                                -1) ==
+                            effectiveLevel) &&
+                    matchesManager &&
+                    matchesUnit &&
+                    matchesAffiliation;
+              }).toList();
+
+              filteredUsers.sort((a, b) {
+                int orderA = _getRoleOrder(a['role'] ?? '');
+                int orderB = _getRoleOrder(b['role'] ?? '');
+                return orderA.compareTo(orderB);
+              });
+
+              return Column(
+                children: [
+                  Container(
+                    // تقليص البادينغ الكلي لتوفير مساحة عمودية للكيبورد
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 8.0,
+                    ),
+                    color: _bgColor,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (AdminAccess.isAdmin(ApiService.currentUser))
+                          Row(
+                            children: [
+                              if (AdminAccess.isOwner(ApiService.currentUser))
+                                Expanded(
+                                  child: Tooltip(
+                                    message: 'إدارة الصلاحيات حسب الجهات',
+                                    child: TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(0, 36),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 4,
                                         ),
+                                        visualDensity: VisualDensity.compact,
                                       ),
-                                      DropdownMenuItem(
-                                        value: 'owner',
-                                        child: Text(
-                                          l10n.generalSupervisor,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
+                                      icon: const Icon(
+                                        Icons.security_outlined,
+                                        size: 16,
                                       ),
-                                      DropdownMenuItem(
-                                        value: 'admin',
-                                        child: Text(
-                                          l10n.admin,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
+                                      label: const Text(
+                                        'الصلاحيات الجماعية',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 11),
                                       ),
-                                      DropdownMenuItem(
-                                        value: 'trainer',
-                                        child: Text(
-                                          l10n.trainers,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'trainee',
-                                        child: Text(
-                                          l10n.trainees,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                    ],
-                                    onChanged: (val) => setState(
-                                      () => _selectedRoleFilter = val!,
+                                      onPressed: () => Navigator.of(
+                                        context,
+                                      ).pushNamed('/advanced_permissions'),
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(width: 6),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.unitType,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 2), // تقليص من 4 إلى 2
-                                SizedBox(
-                                  width: 115,
-                                  height: 36, // قفل الارتفاع عمودياً
-                                  child: _buildDropdownFilter(
-                                    value: _selectedUnitFilter,
-                                    label: l10n.unitType,
-                                    items: [
-                                      DropdownMenuItem(
-                                        value: 'All',
-                                        child: Text(
-                                          l10n.all,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
+                              Expanded(
+                                child: Tooltip(
+                                  message: 'إحصاءات وتقارير المستخدمين',
+                                  child: TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(0, 36),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 4,
                                       ),
-                                      DropdownMenuItem(
-                                        value: 'liwa',
-                                        child: Text(
-                                          l10n.liwa,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'markazia',
-                                        child: Text(
-                                          l10n.markazia,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                    ],
-                                    onChanged: (val) => setState(() {
-                                      _selectedUnitFilter = val!;
-                                      if (val != 'markazia' && val != 'All') {
-                                        _selectedAffiliationFilter = 'All';
-                                      } else if (val == 'markazia' &&
-                                          _selectedAffiliationFilter == 'All') {
-                                        _selectedAffiliationFilter = '';
-                                      }
-                                    }),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 6),
-                            if (_selectedUnitFilter == 'markazia' ||
-                                _selectedUnitFilter == 'liwa' ||
-                                _selectedUnitFilter == 'All')
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _selectedUnitFilter == 'markazia'
-                                        ? "السرية *"
-                                        : "التبعية",
-                                    style: TextStyle(
-                                      color:
-                                          _selectedUnitFilter == 'markazia' &&
-                                              _selectedAffiliationFilter.isEmpty
-                                          ? Colors.red
-                                          : Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
+                                      visualDensity: VisualDensity.compact,
                                     ),
-                                  ),
-                                  const SizedBox(height: 2), // تقليص من 4 إلى 2
-                                  SizedBox(
-                                    width: 110,
-                                    height: 36, // قفل الارتفاع عمودياً
-                                    child: _buildDropdownFilter(
-                                      value: _selectedAffiliationFilter,
-                                      label: _selectedUnitFilter == 'markazia'
-                                          ? "السرية"
-                                          : "التبعية",
-                                      items: _selectedUnitFilter == 'markazia'
-                                          ? const [
-                                              DropdownMenuItem(
-                                                value: '',
-                                                child: Text(
-                                                  'اختر السرية',
-                                                  style: TextStyle(
-                                                    color: Colors.red,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'first',
-                                                child: Text(
-                                                  'الأولى',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'second',
-                                                child: Text(
-                                                  'الثانية',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'third',
-                                                child: Text(
-                                                  'الثالثة',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'fourth',
-                                                child: Text(
-                                                  'الرابعة',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'administrative',
-                                                child: Text(
-                                                  'إداري',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                            ]
-                                          : const [
-                                              DropdownMenuItem(
-                                                value: 'All',
-                                                child: Text(
-                                                  'الكل',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'first',
-                                                child: Text(
-                                                  'الأول',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'second',
-                                                child: Text(
-                                                  'الثاني',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'third',
-                                                child: Text(
-                                                  'الثالث',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'fourth',
-                                                child: Text(
-                                                  'الرابع',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'artillery',
-                                                child: Text(
-                                                  'المدفعية',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'central',
-                                                child: Text(
-                                                  'المركزية',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                      onChanged: (val) => setState(
-                                        () => _selectedAffiliationFilter = val!,
+                                    icon: const Icon(
+                                      Icons.bar_chart_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'إحصاءات وتقارير',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11),
+                                    ),
+                                    onPressed: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => PersonnelReportsScreen(
+                                          users: allUsers,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
-                            const SizedBox(width: 6),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.filterByManager,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                            ],
+                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'الحسابات المعروضة: ${filteredUsers.length} من ${allUsers.length}',
+                                style: const TextStyle(
+                                  color: Color(0xFF87E7D2),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
                                 ),
-                                const SizedBox(height: 2), // تقليص من 4 إلى 2
-                                SizedBox(
-                                  width: 130,
-                                  height: 36, // قفل الارتفاع عمودياً
-                                  child: _buildDropdownFilter(
-                                    value: _selectedManagerFilter,
-                                    label: l10n.filterByManager,
-                                    items: [
-                                      DropdownMenuItem(
-                                        value: 'All',
-                                        child: Text(
-                                          l10n.allManagers,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                      ...managers.map(
-                                        (m) => DropdownMenuItem(
-                                          value: m['id'] ?? m['uid'],
-                                          child: Text(
-                                            m['displayName'] ?? 'Unknown',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    onChanged: (val) => setState(
-                                      () => _selectedManagerFilter = val!,
-                                    ),
-                                  ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: _toggleFilters,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
                                 ),
-                              ],
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              icon: Icon(
+                                _filtersExpanded
+                                    ? Icons.expand_less
+                                    : Icons.search,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'البحث والفلاتر${_activeFilters == 0 ? '' : ' ($_activeFilters)'}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: filteredUsers.isEmpty
-                      ? Center(
-                          child: Text(
-                            l10n.noResultsFound,
-                            style: const TextStyle(color: Colors.grey),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: filteredUsers.length,
-                          itemBuilder: (context, index) {
-                            final user = filteredUsers[index];
-                            final isBlocked = user['isBlocked'] == true;
-                            final String role = user['role'] ?? 'trainee';
-                            final String photoUrl = user['photoUrl'] ?? '';
-                            final Color roleColor = _getRoleColor(role);
-                            final String unitType = user['unitType'] ?? '';
-
-                            final Color cardBackground = unitType.isNotEmpty
-                                ? _getUnitColor(
-                                    unitType,
-                                  ).withValues(alpha: 0.15)
-                                : _cardColor;
-
-                            final Color borderColor = unitType.isNotEmpty
-                                ? _getUnitColor(unitType).withValues(alpha: 0.5)
-                                : Colors.transparent;
-
-                            return Card(
-                              color: cardBackground,
-                              margin: const EdgeInsets.only(bottom: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: BorderSide(
-                                  color: isBlocked ? Colors.red : borderColor,
-                                  width: isBlocked ? 1.5 : 1,
-                                ),
+                        if (_filtersExpanded) ...[
+                          TextField(
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: l10n.searchTrainee,
+                              hintStyle: const TextStyle(
+                                color: Colors.grey,
+                                fontSize: 13,
                               ),
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                leading: GestureDetector(
-                                  onTap: () => _navigateToUserProfileInfo(user),
-                                  child: Hero(
-                                    tag:
-                                        'user_avatar_${user['id'] ?? user['uid']}',
-                                    child: Stack(
-                                      children: [
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: roleColor,
-                                              width: 2,
-                                            ),
-                                          ),
-                                          child: CircleAvatar(
-                                            radius: 28,
-                                            backgroundColor:
-                                                Colors.grey.shade800,
-                                            backgroundImage:
-                                                (photoUrl.isNotEmpty)
-                                                ? CachedNetworkImageProvider(
-                                                    photoUrl,
-                                                  )
-                                                : null,
-                                            child: (photoUrl.isEmpty)
-                                                ? const Icon(
-                                                    Icons.person,
-                                                    color: Colors.white,
-                                                    size: 28,
-                                                  )
-                                                : null,
-                                          ),
-                                        ),
-                                        if (isBlocked)
-                                          Positioned(
-                                            right: 0,
-                                            bottom: 0,
-                                            child: Container(
-                                              padding: const EdgeInsets.all(4),
-                                              decoration: const BoxDecoration(
-                                                color: Colors.red,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: const Icon(
-                                                Icons.block,
-                                                size: 12,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                title: Tooltip(
-                                  message: (user['displayName'] ?? 'No Name')
-                                      .toString(),
-                                  child: Text(
-                                    user['displayName'] ?? 'No Name',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                subtitle: Column(
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                color: Colors.grey,
+                                size: 18,
+                              ),
+                              filled: true,
+                              fillColor: _cardColor,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide.none,
+                              ),
+                              // ضغط حقل الإدخال عمودياً لأقصى حد آمن
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8.0,
+                                horizontal: 10.0,
+                              ),
+                            ),
+                            onChanged: (val) =>
+                                setState(() => _searchQuery = val),
+                          ),
+
+                          // تقليص الفراغ الفاصل بين حقل البحث والفلاتر
+                          const SizedBox(height: 6),
+
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      user['email'] ?? '',
+                                      l10n.role,
                                       style: const TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 12,
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 6.0,
-                                      runSpacing: 4.0,
-                                      children: [
-                                        if (unitType.isNotEmpty)
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                            onTap: () =>
-                                                _applyQuickUnitFilter(unitType),
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 2,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: _getUnitColor(unitType),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                unitType == 'liwa'
-                                                    ? l10n.liwa
-                                                    : l10n.markazia,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        if (user['affiliation'] != null &&
-                                            user['affiliation']
-                                                .toString()
-                                                .isNotEmpty)
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                            onTap: () =>
-                                                _applyQuickAffiliationFilter(
-                                                  user['affiliation'],
-                                                  unitType: unitType,
-                                                ),
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 2,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: _getAffiliationColor(
-                                                  user['affiliation'],
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                _getAffiliationLabel(
-                                                  user['affiliation'],
-                                                ),
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        if (user['nickname'] != null &&
-                                            user['nickname']
-                                                .toString()
-                                                .trim()
-                                                .isNotEmpty)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF2196F3),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
+                                    const SizedBox(
+                                      height: 2,
+                                    ), // تقليص من 4 إلى 2
+                                    SizedBox(
+                                      width: 110,
+                                      height:
+                                          36, // قفل الارتفاع عمودياً بشكل تكتيكي مضغوط
+                                      child: _buildDropdownFilter<String>(
+                                        value: _selectedRoleFilter,
+                                        label: l10n.role,
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: 'All',
                                             child: Text(
-                                              user['nickname'],
+                                              l10n.all,
                                               style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
                                               ),
                                             ),
                                           ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                // 🎯 هنا التنسيق الجديد: الرتبة بالأعلى وتحتها زر الصلاحيات تماماً
-                                trailing: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    // 1. شارة الرتبة (مدير / متدرب / مدرب)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: roleColor.withValues(
-                                          alpha: 0.15,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color: roleColor.withValues(
-                                            alpha: 0.4,
+                                          DropdownMenuItem(
+                                            value: 'owner',
+                                            child: Text(
+                                              l10n.generalSupervisor,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            _getRoleIcon(role),
-                                            color: roleColor,
-                                            size: 12,
+                                          DropdownMenuItem(
+                                            value: 'admin',
+                                            child: Text(
+                                              l10n.admin,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            _getRoleLabel(role, l10n),
-                                            style: TextStyle(
-                                              color: roleColor,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
+                                          DropdownMenuItem(
+                                            value: 'trainer',
+                                            child: Text(
+                                              l10n.trainers,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'trainee',
+                                            child: Text(
+                                              l10n.trainees,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
                                             ),
                                           ),
                                         ],
+                                        onChanged: (val) => setState(
+                                          () => _selectedRoleFilter = val!,
+                                        ),
                                       ),
                                     ),
-
-                                    const SizedBox(height: 6),
-
-                                    // 2. زر الصلاحيات أسفل شارة الرتبة مباشرة
-                                    if (AdminAccess.isOwner(
-                                      ApiService.currentUser,
-                                    ))
-                                      InkWell(
-                                        borderRadius: BorderRadius.circular(6),
-                                        onTap: () {
-                                          UserPermissionsManagerDialog.show(
-                                            context,
-                                            user,
-                                            onSaved: _onRefresh,
-                                          );
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFFFF9800,
-                                            ).withValues(alpha: 0.15),
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                            border: Border.all(
-                                              color: const Color(
-                                                0xFFFF9800,
-                                              ).withValues(alpha: 0.4),
-                                            ),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons
-                                                    .admin_panel_settings_rounded,
-                                                color: Color(0xFFFF9800),
-                                                size: 12,
+                                  ],
+                                ),
+                                const SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'المستوى',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    SizedBox(
+                                      width: 110,
+                                      height: 36,
+                                      child: _buildDropdownFilter<int>(
+                                        value: effectiveLevel,
+                                        label: 'المستوى',
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: 0,
+                                            child: Text(
+                                              l10n.all,
+                                              style: const TextStyle(
+                                                fontSize: 12,
                                               ),
-                                              SizedBox(width: 4),
-                                              Text(
-                                                'الصلاحيات',
-                                                style: TextStyle(
-                                                  color: Color(0xFFFF9800),
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          for (final level in levels)
+                                            DropdownMenuItem(
+                                              value: level,
+                                              child: Text(
+                                                level == -1
+                                                    ? 'غير محدد'
+                                                    : 'المستوى $level',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
                                                 ),
                                               ),
-                                            ],
+                                            ),
+                                        ],
+                                        onChanged: (level) => setState(
+                                          () =>
+                                              _selectedLevelFilter = level ?? 0,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.unitType,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(
+                                      height: 2,
+                                    ), // تقليص من 4 إلى 2
+                                    SizedBox(
+                                      width: 115,
+                                      height: 36, // قفل الارتفاع عمودياً
+                                      child: _buildDropdownFilter<String>(
+                                        value: _selectedUnitFilter,
+                                        label: l10n.unitType,
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: 'All',
+                                            child: Text(
+                                              l10n.all,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'unspecified',
+                                            child: Text(
+                                              'غير محدد',
+                                              style: TextStyle(fontSize: 12),
+                                            ),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'liwa',
+                                            child: Text(
+                                              l10n.liwa,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'markazia',
+                                            child: Text(
+                                              l10n.markazia,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        onChanged: (val) => setState(() {
+                                          _selectedUnitFilter = val!;
+                                          _selectedAffiliationFilter =
+                                              val == 'markazia' ? '' : 'All';
+                                        }),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(width: 6),
+                                if (_selectedUnitFilter == 'markazia' ||
+                                    _selectedUnitFilter == 'liwa' ||
+                                    _selectedUnitFilter == 'All')
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _selectedUnitFilter == 'markazia'
+                                            ? "السرية *"
+                                            : "التبعية",
+                                        style: TextStyle(
+                                          color:
+                                              _selectedUnitFilter ==
+                                                      'markazia' &&
+                                                  _selectedAffiliationFilter
+                                                      .isEmpty
+                                              ? Colors.red
+                                              : Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(
+                                        height: 2,
+                                      ), // تقليص من 4 إلى 2
+                                      SizedBox(
+                                        width: 110,
+                                        height: 36, // قفل الارتفاع عمودياً
+                                        child: _buildDropdownFilter<String>(
+                                          value: _selectedAffiliationFilter,
+                                          label:
+                                              _selectedUnitFilter == 'markazia'
+                                              ? "السرية"
+                                              : "التبعية",
+                                          items:
+                                              _selectedUnitFilter == 'markazia'
+                                              ? const [
+                                                  DropdownMenuItem(
+                                                    value: '',
+                                                    child: Text(
+                                                      'اختر السرية',
+                                                      style: TextStyle(
+                                                        color: Colors.red,
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'first',
+                                                    child: Text(
+                                                      'الأولى',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'second',
+                                                    child: Text(
+                                                      'الثانية',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'third',
+                                                    child: Text(
+                                                      'الثالثة',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'fourth',
+                                                    child: Text(
+                                                      'الرابعة',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'administrative',
+                                                    child: Text(
+                                                      'إداري',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ]
+                                              : const [
+                                                  DropdownMenuItem(
+                                                    value: 'All',
+                                                    child: Text(
+                                                      'الكل',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'first',
+                                                    child: Text(
+                                                      'الأول',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'second',
+                                                    child: Text(
+                                                      'الثاني',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'third',
+                                                    child: Text(
+                                                      'الثالث',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'fourth',
+                                                    child: Text(
+                                                      'الرابع',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'artillery',
+                                                    child: Text(
+                                                      'المدفعية',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'central',
+                                                    child: Text(
+                                                      'المركزية',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                          onChanged: (val) => setState(
+                                            () => _selectedAffiliationFilter =
+                                                val!,
                                           ),
                                         ),
                                       ),
+                                    ],
+                                  ),
+                                const SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.filterByManager,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(
+                                      height: 2,
+                                    ), // تقليص من 4 إلى 2
+                                    SizedBox(
+                                      width: 130,
+                                      height: 36, // قفل الارتفاع عمودياً
+                                      child: _buildDropdownFilter<String>(
+                                        value: _selectedManagerFilter,
+                                        label: l10n.filterByManager,
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: 'All',
+                                            child: Text(
+                                              l10n.allManagers,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                          ...managers.map(
+                                            (m) => DropdownMenuItem(
+                                              value: m['id'] ?? m['uid'],
+                                              child: Text(
+                                                m['displayName'] ?? 'Unknown',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        onChanged: (val) => setState(
+                                          () => _selectedManagerFilter = val!,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
-                                onTap: () => _navigateToUserProfile(user),
-                                onLongPress: () =>
-                                    _showUserOptions(context, user, allUsers),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            );
-          },
+                                const SizedBox(width: 8),
+                                FilterChip(
+                                  label: const Text('الأسماء المكررة'),
+                                  selected: _duplicatesOnly,
+                                  onSelected: (value) =>
+                                      setState(() => _duplicatesOnly = value),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: filteredUsers.isEmpty
+                        ? Center(
+                            child: Text(
+                              l10n.noResultsFound,
+                              style: const TextStyle(color: Colors.grey),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            itemCount: filteredUsers.length,
+                            itemBuilder: (context, index) {
+                              final user = filteredUsers[index];
+                              final isBlocked = user['isBlocked'] == true;
+                              final String role = user['role'] ?? 'trainee';
+                              final String photoUrl = user['photoUrl'] ?? '';
+                              final Color roleColor = _getRoleColor(role);
+                              final String unitType = user['unitType'] ?? '';
+
+                              final Color cardBackground = unitType.isNotEmpty
+                                  ? _getUnitColor(
+                                      unitType,
+                                    ).withValues(alpha: 0.15)
+                                  : _cardColor;
+
+                              final Color borderColor = unitType.isNotEmpty
+                                  ? _getUnitColor(
+                                      unitType,
+                                    ).withValues(alpha: 0.5)
+                                  : Colors.transparent;
+
+                              return Card(
+                                color: cardBackground,
+                                margin: const EdgeInsets.only(bottom: 6),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(
+                                    color: isBlocked ? Colors.red : borderColor,
+                                    width: isBlocked ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: ContextActionRegion(
+                                  actions: (() {
+                                    final actor = ApiService.currentUser;
+                                    final canManage =
+                                        AdminAccess.canManageAccount(
+                                          actor,
+                                          user,
+                                        );
+                                    final targetIsOwner = AdminAccess.isOwner(
+                                      user,
+                                    );
+                                    final blocked = user['isBlocked'] == true;
+                                    return <ContextMenuEntry>[
+                                      if (AdminAccess.isOwner(actor))
+                                        (
+                                          label: 'تغيير كلمة المرور',
+                                          icon: Icons.key,
+                                          run: () => _changeUserPassword(user),
+                                        ),
+
+                                      (
+                                        label: 'عرض الملف',
+                                        icon: Icons.person_outline,
+                                        run: () => _navigateToUserProfile(user),
+                                      ),
+                                      if (canManage)
+                                        (
+                                          label: l10n.edit,
+                                          icon: Icons.edit_outlined,
+                                          run: () => _showEditUserDialog(
+                                            user,
+                                            allUsers,
+                                          ),
+                                        ),
+                                      if (AdminAccess.isOwner(actor) &&
+                                          !targetIsOwner)
+                                        (
+                                          label: blocked
+                                              ? l10n.unblockUser
+                                              : l10n.blockUser,
+                                          icon: blocked
+                                              ? Icons.check_circle_outline
+                                              : Icons.block,
+                                          run: () => _toggleBlockStatus(
+                                            user,
+                                            !blocked,
+                                          ),
+                                        ),
+                                      if (canManage && !targetIsOwner)
+                                        (
+                                          label: l10n.delete,
+                                          icon: Icons.delete_outline,
+                                          run: () => _showDeleteDialog(
+                                            user['id'] ?? user['uid'],
+                                            user['displayName'],
+                                            l10n,
+                                          ),
+                                        ),
+                                    ];
+                                  })(),
+                                  child: CompactUserTile(
+                                    id: (user['id'] ?? user['uid']).toString(),
+                                    name: (user['displayName'] ?? 'No Name')
+                                        .toString(),
+                                    email: (user['email'] ?? '').toString(),
+                                    photoUrl: photoUrl,
+                                    roleLabel: _getRoleLabel(role, l10n),
+                                    roleColor: roleColor,
+                                    isBlocked: isBlocked,
+                                    onTap: () => _navigateToUserProfile(user),
+                                    onAvatarTap: () =>
+                                        _navigateToUserProfileInfo(user),
+                                    onLongPress: () => _showUserOptions(
+                                      context,
+                                      user,
+                                      allUsers,
+                                    ),
+                                    onPermissions:
+                                        AdminAccess.isOwner(
+                                          ApiService.currentUser,
+                                        )
+                                        ? () =>
+                                              UserPermissionsManagerDialog.show(
+                                                context,
+                                                user,
+                                                onSaved: _onRefresh,
+                                              )
+                                        : null,
+                                    badges: [
+                                      if (unitType.isNotEmpty)
+                                        _compactBadge(
+                                          unitType == 'liwa'
+                                              ? l10n.liwa
+                                              : l10n.markazia,
+                                          _getUnitColor(unitType),
+                                          onTap: () =>
+                                              _applyQuickUnitFilter(unitType),
+                                        ),
+                                      if ((user['affiliation'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        _compactBadge(
+                                          _getAffiliationLabel(
+                                            user['affiliation'],
+                                          ),
+                                          _getAffiliationColor(
+                                            user['affiliation'],
+                                          ),
+                                          onTap: () =>
+                                              _applyQuickAffiliationFilter(
+                                                user['affiliation'],
+                                                unitType: unitType,
+                                              ),
+                                        ),
+                                      if ((user['nickname'] ?? '')
+                                          .toString()
+                                          .trim()
+                                          .isNotEmpty)
+                                        _compactBadge(
+                                          user['nickname'].toString(),
+                                          const Color(0xFF2196F3),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'إضافة حساب إلى الأكاديمية',
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddUserScreen()),
-          );
-          if (mounted) await _onRefresh();
-        },
-        backgroundColor: _orangeColor,
-        child: const Icon(Icons.add, color: Colors.black),
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'إضافة حساب إلى الأكاديمية',
+          onPressed: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AddUserScreen()),
+            );
+            if (mounted) await _onRefresh();
+          },
+          backgroundColor: _orangeColor,
+          child: const Icon(Icons.add, color: Colors.black),
+        ),
       ),
     );
   }
@@ -1046,6 +1188,15 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
               ),
               const Divider(color: Colors.grey),
 
+              if (AdminAccess.isOwner(ApiService.currentUser))
+                ListTile(
+                  leading: const Icon(Icons.key),
+                  title: const Text('تغيير كلمة المرور'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _changeUserPassword(user);
+                  },
+                ),
               if (role == 'trainee')
                 ListTile(
                   leading: const Icon(
@@ -1116,6 +1267,156 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _changeUserPassword(Map<String, dynamic> user) async {
+    final uid = (user['uid'] ?? user['id'])?.toString();
+    if (uid == null || uid.isEmpty) return;
+    var password = '';
+    var confirmation = '';
+    var showPassword = false;
+    var showConfirmation = false;
+    var saving = false;
+    String? error;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => PopScope(
+          canPop: !saving,
+          child: AlertDialog(
+            title: const Text('تغيير كلمة المرور'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text((user['displayName'] ?? '').toString()),
+                  TextField(
+                    obscureText: !showPassword,
+                    enabled: !saving,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (value) => password = value,
+                    decoration: InputDecoration(
+                      labelText: 'كلمة المرور الجديدة',
+                      suffixIcon: IconButton(
+                        tooltip: showPassword
+                            ? 'إخفاء كلمة المرور'
+                            : 'إظهار كلمة المرور',
+                        onPressed: saving
+                            ? null
+                            : () => refresh(() => showPassword = !showPassword),
+                        icon: Icon(
+                          showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  TextField(
+                    obscureText: !showConfirmation,
+                    enabled: !saving,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (value) => confirmation = value,
+                    decoration: InputDecoration(
+                      labelText: 'تأكيد كلمة المرور',
+                      suffixIcon: IconButton(
+                        tooltip: showConfirmation
+                            ? 'إخفاء تأكيد كلمة المرور'
+                            : 'إظهار تأكيد كلمة المرور',
+                        onPressed: saving
+                            ? null
+                            : () => refresh(
+                                () => showConfirmation = !showConfirmation,
+                              ),
+                        icon: Icon(
+                          showConfirmation
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (error != null)
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (password.length < 8 ||
+                            password.length > 128 ||
+                            password.trim().isEmpty ||
+                            password != confirmation) {
+                          refresh(
+                            () => error =
+                                'أدخل كلمة مرور متطابقة من 8 إلى 128 حرفًا.',
+                          );
+                          return;
+                        }
+                        refresh(() {
+                          saving = true;
+                          error = null;
+                        });
+                        try {
+                          await FirebaseFunctions.instance
+                              .httpsCallable('academychangeuserpassword')
+                              .call({'uid': uid, 'password': password});
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم تغيير كلمة المرور.'),
+                              ),
+                            );
+                          }
+                        } on FirebaseFunctionsException catch (failure) {
+                          if (dialogContext.mounted) {
+                            refresh(() {
+                              saving = false;
+                              error = switch (failure.code) {
+                                'permission-denied' =>
+                                  'لا تملك صلاحية تغيير كلمة مرور هذا الحساب.',
+                                'not-found' => 'حساب الأكاديمية غير موجود.',
+                                'unauthenticated' =>
+                                  'أعد تسجيل الدخول ثم حاول مجددًا.',
+                                'invalid-argument' => 'كلمة المرور غير مقبولة.',
+                                _ => 'تعذّر تغيير كلمة المرور. حاول مجددًا.',
+                              };
+                            });
+                          }
+                        } catch (_) {
+                          if (dialogContext.mounted) {
+                            refresh(() {
+                              saving = false;
+                              error = 'تعذّر تغيير كلمة المرور. حاول مجددًا.';
+                            });
+                          }
+                        }
+                      },
+                child: Text(saving ? 'جارٍ الحفظ…' : 'حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1678,15 +1979,15 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
     );
   }
 
-  Widget _buildDropdownFilter({
-    required String value,
+  Widget _buildDropdownFilter<T>({
+    required T value,
     required String label,
-    required List<DropdownMenuItem<String>> items,
-    required ValueChanged<String?> onChanged,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
   }) {
-    String validValue = value;
+    T? validValue = value;
     if (!items.any((item) => item.value == value)) {
-      validValue = items.isNotEmpty ? items.first.value! : '';
+      validValue = items.isNotEmpty ? items.first.value : null;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
@@ -1696,7 +1997,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
       ),
       child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
+        child: DropdownButton<T>(
           value: validValue,
           items: items,
           onChanged: onChanged,

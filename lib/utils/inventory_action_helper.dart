@@ -1,9 +1,8 @@
+import 'package:drone_academy/services/offline_request_store.dart';
 // lib/utils/inventory_action_helper.dart
 
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:drone_academy/models/offline_request.dart';
-import 'package:drone_academy/services/isar_service.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/app_notifications.dart';
 import 'package:flutter/material.dart';
@@ -160,16 +159,10 @@ class InventoryActionHelper {
                             });
                           }
                         } else {
-                          final request = OfflineRequest()
-                            ..endpoint = '/inventory/${item['id']}'
-                            ..jsonData = jsonEncode(inventoryUpdate)
-                            ..createdAt = DateTime.now();
-
-                          await IsarService().isar.writeTxn(() async {
-                            await IsarService().isar.offlineRequests.put(
-                              request,
-                            );
-                          });
+                          await OfflineRequestStore().enqueue(
+                            '/inventory/${item['id']}',
+                            jsonEncode(inventoryUpdate),
+                          );
                         }
 
                         if (context.mounted) {

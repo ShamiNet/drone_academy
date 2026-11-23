@@ -1,9 +1,15 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'personnel_reports_screen.dart';
+import '../utils/admin_access.dart';
+import '../widgets/safe_image_avatar.dart';
 import '../widgets/organization_cluster_canvas.dart';
 import '../models/organization_tree.dart';
 import '../services/organization_repository.dart';
 import '../widgets/organization_move_dialog.dart';
 import '../utils/organization_capture.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/add_user_screen.dart';
@@ -88,6 +94,14 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
   Future<void> _captureAndSaveImage() async {
     try {
       final pngBytes = await captureOrganizationChart(_chartKey);
+      if (kIsWeb) {
+        await FilePicker.saveFile(
+          fileName: 'org_chart_${DateTime.now().millisecondsSinceEpoch}.png',
+          bytes: pngBytes,
+          mimeType: 'image/png',
+        );
+        return;
+      }
       final tempDir = await getTemporaryDirectory();
       final file = await File(
         '${tempDir.path}/org_chart_${DateTime.now().millisecondsSinceEpoch}.png',
@@ -117,6 +131,8 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       );
 
       await Printing.layoutPdf(
+        name: 'academy-organization-a4',
+        format: PdfPageFormat.a4.landscape,
         onLayout: (PdfPageFormat format) async => doc.save(),
       );
     } catch (e) {
@@ -130,138 +146,150 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF111318),
-      appBar: AppBar(
-        title: Text(l10n.usersOrgChart),
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: const Color(0xFF111318),
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'قائمة الهيكل ومراجعته',
-            icon: const Icon(Icons.view_list_outlined),
-            onPressed: () =>
-                Navigator.pushNamed(context, '/organization_workspace'),
-          ),
-          IconButton(
-            tooltip: 'بحث في الخريطة',
-            icon: const Icon(Icons.search),
-            onPressed: () => _showSearchDialog(const []),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'التصدير والتحديث',
-            onSelected: (value) {
-              if (value == 'pdf') _captureAndSharePdf();
-              if (value == 'image') _captureAndSaveImage();
-              if (value == 'refresh') _refreshChart();
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'pdf', child: Text('تصدير PDF')),
-              PopupMenuItem(value: 'image', child: Text('حفظ صورة')),
-              PopupMenuItem(value: 'refresh', child: Text('تحديث البيانات')),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          FloatingActionButton(
-            mini: true,
-            heroTag: "centerBtn",
-            backgroundColor: Colors.grey.shade800,
-            onPressed: () =>
-                _fitToScreen(customScale: null), // إعادة التوسيط التلقائي
-            tooltip: l10n.recenterView,
-            child: const Icon(Icons.center_focus_strong, color: Colors.white),
-          ),
-          const SizedBox(height: 10),
-          FloatingActionButton(
-            heroTag: "addBtn",
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const AddUserScreen()),
-            ).then((_) => _refreshChart()),
-            tooltip: l10n.addUser,
-            backgroundColor: const Color(0xFFFF9800),
-            child: const Icon(Icons.add, color: Colors.black),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: FutureBuilder<List<dynamic>>(
-              future: _futureUsers,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: TextButton(
-                      onPressed: _refreshChart,
-                      child: const Text('تعذر تحميل الهيكل • إعادة المحاولة'),
-                    ),
-                  );
-                }
-                if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return Center(
-                    child: Text(
-                      l10n.noUsersFound,
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  );
-                }
-
-                final allUsers = snapshot.data!;
-                return OrganizationClusterCanvas(
-                  key: _canvasKey,
-                  records: allUsers
-                      .map((r) => Map<String, dynamic>.from(r))
-                      .toList(),
-                  people: true,
-                  controller: _transformationController,
-                  captureKey: _chartKey,
-                  contentKey: _graphViewKey,
-                  viewportKey: _viewportKey,
-                  highlightedId: _highlightedUserId,
-                  layoutKey:
-                      'ORG_CANVAS_V1_${ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'] ?? 'session'}_people',
-                  onNodeTap: (entry) =>
-                      _showNodeOptionsDialog(entry.data, allUsers),
-                  onReparent: (tree, entry, parent) async {
-                    final changed = await showOrganizationMove(
-                      context,
-                      tree: tree,
-                      entry: entry,
-                      repository: OrganizationRepository(),
-                      proposedParentId: parent,
-                      startAtPreview: true,
-                    );
-                    if (changed && mounted) _refreshChart();
-                    return changed;
-                  },
-                );
-              },
+        appBar: AppBar(
+          title: Text(l10n.usersOrgChart),
+          backgroundColor: const Color(0xFF111318),
+          elevation: 0,
+          actions: [
+            if (AdminAccess.isAdmin(ApiService.currentUser))
+              IconButton(
+                tooltip: 'إحصاءات وتقارير المستخدمين',
+                icon: const Icon(Icons.bar_chart_rounded),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PersonnelReportsScreen(),
+                  ),
+                ),
+              ),
+            IconButton(
+              tooltip: 'قائمة الهيكل ومراجعته',
+              icon: const Icon(Icons.view_list_outlined),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/organization_workspace'),
             ),
-          ),
-          // مفتاح الألوان (Legend)
-          Container(
-            color: const Color(0xFF1E2230),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildLegendItem("مدير عام", const Color(0xFFFFD700)),
-                _buildLegendItem("مدير", const Color(0xFFFF5252)),
-                _buildLegendItem("مدرب", const Color(0xFF448AFF)),
-                _buildLegendItem("متدرب", const Color(0xFF69F0AE)),
+            IconButton(
+              tooltip: 'بحث في الخريطة',
+              icon: const Icon(Icons.search),
+              onPressed: () => _showSearchDialog(const []),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'التصدير والتحديث',
+              onSelected: (value) {
+                if (value == 'pdf') _captureAndSharePdf();
+                if (value == 'image') _captureAndSaveImage();
+                if (value == 'refresh') _refreshChart();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'pdf', child: Text('طباعة الهيكل A4')),
+                PopupMenuItem(value: 'image', child: Text('حفظ صورة')),
+                PopupMenuItem(value: 'refresh', child: Text('تحديث البيانات')),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
+        floatingActionButton: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            FloatingActionButton(
+              mini: true,
+              heroTag: "centerBtn",
+              backgroundColor: Colors.grey.shade800,
+              onPressed: () =>
+                  _fitToScreen(customScale: null), // إعادة التوسيط التلقائي
+              tooltip: l10n.recenterView,
+              child: const Icon(Icons.center_focus_strong, color: Colors.white),
+            ),
+            const SizedBox(height: 10),
+            FloatingActionButton(
+              heroTag: "addBtn",
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const AddUserScreen()),
+              ).then((_) => _refreshChart()),
+              tooltip: l10n.addUser,
+              backgroundColor: const Color(0xFFFF9800),
+              child: const Icon(Icons.add, color: Colors.black),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: FutureBuilder<List<dynamic>>(
+                future: _futureUsers,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: TextButton(
+                        onPressed: _refreshChart,
+                        child: const Text('تعذر تحميل الهيكل • إعادة المحاولة'),
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                    return Center(
+                      child: Text(
+                        l10n.noUsersFound,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    );
+                  }
+
+                  final allUsers = snapshot.data!;
+                  return OrganizationClusterCanvas(
+                    key: _canvasKey,
+                    records: allUsers
+                        .map((r) => Map<String, dynamic>.from(r))
+                        .toList(),
+                    people: true,
+                    controller: _transformationController,
+                    captureKey: _chartKey,
+                    contentKey: _graphViewKey,
+                    viewportKey: _viewportKey,
+                    highlightedId: _highlightedUserId,
+                    layoutKey:
+                        'ORG_CANVAS_V1_${ApiService.currentUser?['uid'] ?? ApiService.currentUser?['id'] ?? 'session'}_people',
+                    onNodeTap: (entry) =>
+                        _showNodeOptionsDialog(entry.data, allUsers),
+                    onReparent: (tree, entry, parent) async {
+                      final changed = await showOrganizationMove(
+                        context,
+                        tree: tree,
+                        entry: entry,
+                        repository: OrganizationRepository(),
+                        proposedParentId: parent,
+                        startAtPreview: true,
+                      );
+                      if (changed && mounted) _refreshChart();
+                      return changed;
+                    },
+                  );
+                },
+              ),
+            ),
+            // مفتاح الألوان (Legend)
+            Container(
+              color: const Color(0xFF1E2230),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildLegendItem("مدير عام", const Color(0xFFFFD700)),
+                  _buildLegendItem("مدير", const Color(0xFFFF5252)),
+                  _buildLegendItem("مدرب", const Color(0xFF448AFF)),
+                  _buildLegendItem("متدرب", const Color(0xFF69F0AE)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -446,15 +474,13 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                         }
 
                         return ListTile(
-                          leading: CircleAvatar(
-                            backgroundImage:
+                          leading: SafeImageAvatar(
+                            image:
                                 (u['photoUrl'] != null && u['photoUrl'] != '')
                                 ? CachedNetworkImageProvider(u['photoUrl'])
                                 : null,
                             radius: 16,
-                            child: (u['photoUrl'] == null)
-                                ? const Icon(Icons.person, size: 16)
-                                : null,
+                            placeholder: const Icon(Icons.person, size: 16),
                           ),
                           title: Text(
                             u['displayName'] ?? 'Unknown',

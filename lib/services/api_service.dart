@@ -1,8 +1,11 @@
+import '../models/permission_audience.dart';
+import '../utils/app_permissions.dart';
+import 'package:flutter/foundation.dart';
+import 'offline_evaluation_sync_service.dart';
 import 'notification_service.dart';
 import 'device_identity.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'firebase_json.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../utils/admin_access.dart';
@@ -21,6 +24,13 @@ import 'package:drone_academy/services/api/equipment_inventory_api_mixin.dart';
 import 'package:drone_academy/services/api/system_schedule_ai_api_mixin.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
+class SessionRestoreUnavailable implements Exception {
+  const SessionRestoreUnavailable();
+  @override
+  String toString() =>
+      'تعذّر التحقق من جلسة الدخول مؤقتًا (SessionRestoreUnavailable).';
+}
 
 class CachedData {
   final List<dynamic> data;
@@ -137,6 +147,7 @@ class ApiService extends ApiClientBase
   _profileSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
   _deviceSubscription;
+  Future<bool>? _sessionRestore;
   int _sessionGeneration = 0;
   bool _revokingSession = false;
   void Function(String)? _onSessionRevoked;
@@ -370,15 +381,28 @@ class ApiService extends ApiClientBase
   }) async {
     try {
       final user = currentUser;
+      final nativeUser = _auth.currentUser;
+      String? nonEmpty(dynamic value) {
+        final text = value?.toString().trim();
+        return text == null || text.isEmpty ? null : text;
+      }
+
+      final sameIdentity =
+          nativeUser == null || (user?['uid'] ?? user?['id']) == nativeUser.uid;
       final name =
-          customUserName ?? user?['displayName'] ?? user?['email'] ?? 'Unknown';
+          nonEmpty(customUserName) ??
+          (sameIdentity ? nonEmpty(user?['displayName']) : null) ??
+          nonEmpty(nativeUser?.displayName) ??
+          nonEmpty(nativeUser?.email) ??
+          (sameIdentity ? nonEmpty(user?['email']) : null) ??
+          'قبل تحميل بيانات الحساب';
 
       await _firestore.collection('system_errors').add({
         'error': error,
         'stackTrace': stackTrace,
-        'userId': user?['uid'] ?? user?['id'] ?? 'Anonymous',
+        'userId': nativeUser?.uid ?? user?['uid'] ?? user?['id'] ?? 'Anonymous',
         'userName': name,
-        'deviceInfo': Platform.isAndroid ? 'Android' : 'iOS',
+        'deviceInfo': kIsWeb ? 'Web' : defaultTargetPlatform.name,
         'timestamp': FieldValue.serverTimestamp(),
         'createdAt': DateTime.now().toIso8601String(),
       });
@@ -399,9 +423,7 @@ class ApiService extends ApiClientBase
   Future<void> _assertDeviceAllowed(String? id) async {
     if (_nativeOwner) return;
     if (!DeviceIdentity.isScoped(id)) {
-      throw const DeviceAccessDenied(
-        'تعذر التحقق من معرّف الجهاز. أعد تشغيل التطبيق المحدث.',
-      );
+      throw const SessionRestoreUnavailable();
     }
     final ban = await _firestore
         .collection('blocked_devices')
@@ -457,8 +479,11 @@ class ApiService extends ApiClientBase
               return;
             }
             final data = snapshot.data();
-            if (!_nativeOwner &&
-                (!snapshot.exists || data?['isBlocked'] == true)) {
+            if (!snapshot.exists) {
+              unawaited(revalidateSessionAccess());
+              return;
+            }
+            if (!_nativeOwner && data?['isBlocked'] == true) {
               await _revokeSession(
                 uid,
                 generation,
@@ -476,16 +501,9 @@ class ApiService extends ApiClientBase
             }
           },
           onError: (Object error) {
-            if (error is FirebaseException &&
-                error.code == 'permission-denied' &&
-                !_nativeOwner) {
-              unawaited(
-                _revokeSession(
-                  uid,
-                  generation,
-                  'لم تعد الجلسة مخولة للوصول إلى الأكاديمية.',
-                ),
-              );
+            if (generation == _sessionGeneration &&
+                _auth.currentUser?.uid == uid) {
+              unawaited(revalidateSessionAccess());
             }
           },
         );
@@ -500,11 +518,7 @@ class ApiService extends ApiClientBase
       return;
     }
     if (!DeviceIdentity.isScoped(id)) {
-      await _revokeSession(
-        uid,
-        generation,
-        'تعذر التحقق من الجهاز. حدّث التطبيق وأعد الدخول.',
-      );
+      // Missing platform identity is not evidence of an administrative ban.
       return;
     }
     _deviceSubscription = _firestore
@@ -524,15 +538,9 @@ class ApiService extends ApiClientBase
             }
           },
           onError: (Object error) {
-            if (error is FirebaseException &&
-                error.code == 'permission-denied') {
-              unawaited(
-                _revokeSession(
-                  uid,
-                  generation,
-                  'تعذر تأكيد صلاحية الجهاز. أعد الدخول.',
-                ),
-              );
+            if (generation == _sessionGeneration &&
+                _auth.currentUser?.uid == uid) {
+              unawaited(revalidateSessionAccess());
             }
           },
         );
@@ -594,7 +602,7 @@ class ApiService extends ApiClientBase
     final deviceId = await _getDeviceId();
     String? fcmToken;
     try {
-      fcmToken = await FirebaseMessaging.instance.getToken();
+      if (!kIsWeb) fcmToken = await FirebaseMessaging.instance.getToken();
     } catch (_) {}
 
     try {
@@ -652,6 +660,9 @@ class ApiService extends ApiClientBase
       await saveUserToPrefs(data);
       currentUser = FirebaseJson.normalizeMap(data);
       await NotificationService().syncCurrentSession();
+      if (kIsWeb) {
+        unawaited(OfflineEvaluationSyncService().syncPendingEvaluations());
+      }
 
       return {'success': true};
     } on DeviceAccessDenied catch (error) {
@@ -675,7 +686,9 @@ class ApiService extends ApiClientBase
       }
       return {'success': false, 'error': message};
     } catch (e) {
-      await logout();
+      // Signing in may have succeeded before a profile/network request failed.
+      // Preserve Firebase's persisted identity so verification can be retried.
+      currentUser = null;
       _logError("FIREBASE_LOGIN_EX", e.toString(), tempUserName: email);
       return {'success': false, 'error': 'حدث خطأ أثناء الاتصال: $e'};
     }
@@ -732,7 +745,7 @@ class ApiService extends ApiClientBase
     final deviceId = await _getDeviceId();
     String? fcmToken;
     try {
-      fcmToken = await FirebaseMessaging.instance.getToken();
+      if (!kIsWeb) fcmToken = await FirebaseMessaging.instance.getToken();
     } catch (_) {}
 
     try {
@@ -753,7 +766,7 @@ class ApiService extends ApiClientBase
         'role': role,
         'affiliation': affiliation,
         'photoUrl': '',
-        'fcmToken': fcmToken ?? '',
+        'fcmToken': ?fcmToken,
         'deviceId': deviceId,
         'createdAt': FieldValue.serverTimestamp(),
         'permissions': {
@@ -786,25 +799,49 @@ class ApiService extends ApiClientBase
   }
 
   @override
-  Future<bool> tryAutoLogin() async {
-    currentUser = null;
+  Future<bool> tryAutoLogin() {
+    return _sessionRestore ??= _restoreSession().whenComplete(() {
+      _sessionRestore = null;
+    });
+  }
+
+  Future<bool> _restoreSession() async {
+    final generation = _sessionGeneration;
+    String? restoringUid;
+    bool unchanged() =>
+        generation == _sessionGeneration &&
+        (restoringUid == null || _auth.currentUser?.uid == restoringUid);
+
     try {
-      final user = _auth.currentUser;
+      final user = kIsWeb
+          ? await _auth.authStateChanges().first.timeout(
+              const Duration(seconds: 12),
+            )
+          : _auth.currentUser;
+      if (!unchanged()) return false;
       if (user == null) {
         await logout();
         return false;
       }
+      restoringUid = user.uid;
       // Refresh both authentication and authorization before restoring a session.
-      await user.getIdToken(true);
-      final doc = await _loadAccountProfile(user);
+      await user.getIdToken(true).timeout(const Duration(seconds: 15));
+      final doc = await _loadAccountProfile(
+        user,
+      ).timeout(const Duration(seconds: 15));
+      if (!unchanged() || _auth.currentUser?.uid != user.uid) return false;
       if (!doc.exists ||
           (doc.data()?['isBlocked'] == true &&
               user.email?.trim().toLowerCase() != AdminAccess.ownerEmail)) {
         await logout();
         return false;
       }
-      if (_auth.currentUser?.uid != user.uid) return false;
-      final deviceId = await _prepareSessionDevice(doc.data()!, user.uid);
+      if (!unchanged() || _auth.currentUser?.uid != user.uid) return false;
+      final deviceId = await _prepareSessionDevice(
+        doc.data()!,
+        user.uid,
+      ).timeout(const Duration(seconds: 15));
+      if (!unchanged() || _auth.currentUser?.uid != user.uid) return false;
       final data = {
         ...doc.data()!,
         'lastDeviceId': ?deviceId,
@@ -813,13 +850,40 @@ class ApiService extends ApiClientBase
         'email': user.email ?? '',
       };
       await saveUserToPrefs(data);
+      if (!unchanged()) return false;
       currentUser = FirebaseJson.normalizeMap(data);
-      await NotificationService().syncCurrentSession();
+      try {
+        await NotificationService().syncCurrentSession();
+      } catch (_) {
+        // Push registration is optional and must not destroy authentication.
+      }
+      if (kIsWeb) {
+        unawaited(OfflineEvaluationSyncService().syncPendingEvaluations());
+      }
       return true;
-    } catch (_) {
-      // An unverified cached profile must never restore a session.
-      await logout();
+    } on DeviceAccessDenied {
+      if (unchanged()) await logout();
       return false;
+    } on FirebaseAuthException catch (error) {
+      if (!unchanged()) return false;
+      if (const {
+        'user-disabled',
+        'user-not-found',
+        'user-token-expired',
+        'invalid-user-token',
+        'invalid-refresh-token',
+      }.contains(error.code)) {
+        await logout();
+        return false;
+      }
+      currentUser = null;
+      throw const SessionRestoreUnavailable();
+    } catch (_) {
+      if (!unchanged()) return false;
+      currentUser = null;
+      // Keep native authentication and stored data on connectivity/service errors.
+      // The UI waits for server verification; cached permissions grant no access.
+      throw const SessionRestoreUnavailable();
     }
   }
 
@@ -1013,24 +1077,55 @@ class ApiService extends ApiClientBase
     }
   }
 
+  Future<List<Map<String, dynamic>>> previewPermissionAudience() async {
+    final actor = await AdminAccess.verify(
+      ownerOnly: true,
+      auth: _auth,
+      firestore: _firestore,
+    );
+    final snapshot = await _firestore
+        .collection('academy_users')
+        .get(const GetOptions(source: Source.server));
+    if (_auth.currentUser?.uid != actor['uid']) {
+      throw StateError('تغير الحساب.');
+    }
+    return [
+      for (final doc in snapshot.docs)
+        if (doc.id != actor['uid'])
+          {...doc.data(), 'uid': doc.id, 'id': doc.id},
+    ];
+  }
+
   Future<Map<String, dynamic>> updateBulkPermissions({
     required String targetType,
     String? targetValue,
     required bool includeAdmins,
     required Map<String, bool> permissions,
+    List<String>? expectedUserIds,
   }) async {
-    if (!{'all', 'role', 'affiliation', 'brigade'}.contains(targetType) ||
+    if (!{
+          'all',
+          'role',
+          'affiliation',
+          'brigade',
+          'unit',
+        }.contains(targetType) ||
         (targetType != 'all' &&
             (targetValue == null || targetValue.trim().isEmpty))) {
       throw ArgumentError('حدد نطاقًا صالحًا لتحديث الصلاحيات.');
     }
     if (permissions.isEmpty ||
         permissions.keys.any(
-          (key) => !RegExp(r'^can[A-Za-z]+$').hasMatch(key),
+          (key) =>
+              !AppPermissions.allPermissions.any((item) => item.key == key),
         )) {
       throw ArgumentError('قائمة الصلاحيات غير صالحة.');
     }
-    await AdminAccess.verify(
+    if (targetType == 'unit' &&
+        !PermissionAudience.scopes.containsKey(targetValue)) {
+      throw ArgumentError('الوحدة المحددة غير صالحة.');
+    }
+    final actor = await AdminAccess.verify(
       ownerOnly: true,
       auth: _auth,
       firestore: _firestore,
@@ -1046,13 +1141,25 @@ class ApiService extends ApiClientBase
         query = query.where('affiliation', isEqualTo: targetValue);
       }
       final snapshot = await query.get(const GetOptions(source: Source.server));
-      for (var offset = 0; offset < snapshot.docs.length; offset += 100) {
-        await AdminAccess.verify(
+      final confirmedIds = expectedUserIds?.toSet();
+      final targets = snapshot.docs.where((doc) {
+        final data = doc.data();
+        return doc.id != actor['uid'] &&
+            (confirmedIds == null || confirmedIds.contains(doc.id)) &&
+            PermissionAudience.eligible(data, includeAdmins: includeAdmins) &&
+            (targetType != 'unit' ||
+                PermissionAudience.matches(data, targetValue!));
+      }).toList();
+      for (var offset = 0; offset < targets.length; offset += 100) {
+        final verifiedActor = await AdminAccess.verify(
           ownerOnly: true,
           auth: _auth,
           firestore: _firestore,
         );
-        final refs = snapshot.docs
+        if (verifiedActor['uid'] != actor['uid']) {
+          throw StateError('تغير حساب المالك. توقفت العملية.');
+        }
+        final refs = targets
             .skip(offset)
             .take(100)
             .map((d) => d.reference)
@@ -1066,8 +1173,10 @@ class ApiService extends ApiClientBase
           for (var i = 0; i < docs.length; i++) {
             final data = docs[i].data();
             if (data == null ||
-                AdminAccess.isOwner(data) ||
-                (!includeAdmins && AdminAccess.isAdmin(data))) {
+                !PermissionAudience.eligible(
+                  data,
+                  includeAdmins: includeAdmins,
+                )) {
               continue;
             }
             // Recheck the scope if affiliation or role changed during the operation.
@@ -1076,11 +1185,19 @@ class ApiService extends ApiClientBase
                 data['affiliation'] != targetValue) {
               continue;
             }
-            final current = data['permissions'] is Map
-                ? Map<String, dynamic>.from(data['permissions'] as Map)
-                : <String, dynamic>{};
+            if (targetType == 'unit' &&
+                !PermissionAudience.matches(data, targetValue!)) {
+              continue;
+            }
+            if (permissions.entries.every(
+              (entry) =>
+                  PermissionAudience.enabled(data, entry.key) == entry.value,
+            )) {
+              continue;
+            }
             transaction.set(refs[i], {
-              'permissions': {...current, ...permissions},
+              'permissions': PermissionAudience.merge(data, permissions),
+              ...permissions,
             }, SetOptions(merge: true));
             count++;
           }

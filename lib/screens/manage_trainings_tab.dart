@@ -1,3 +1,6 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../utils/admin_access.dart';
+import '../widgets/context_actions.dart';
 // lib/screens/manage_trainings_tab.dart
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -255,6 +258,24 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
+          onSecondaryTapUp: (details) =>
+              showContextActions(context, details.globalPosition, [
+                (
+                  label: 'عرض التدريب',
+                  icon: Icons.visibility_outlined,
+                  run: () => _openTrainingDetails(training),
+                ),
+                (
+                  label: 'تعديل التدريب',
+                  icon: Icons.edit_outlined,
+                  run: () => _openEditTraining(training),
+                ),
+                (
+                  label: 'حذف التدريب',
+                  icon: Icons.delete_outline,
+                  run: () => _deleteTraining(training),
+                ),
+              ]),
           onTap: () => _openTrainingDetails(training),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -429,239 +450,253 @@ class _ManageTrainingsTabState extends State<ManageTrainingsTab> {
     final sortedLevels = groupedTrainings.keys.toList()..sort();
     final canReorder = _searchQuery.trim().isEmpty;
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'ابحث عن تدريب...',
-                hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: Colors.grey,
-                  size: 20,
-                ),
-                suffixIcon: _searchQuery.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(
-                          Icons.clear,
-                          color: Colors.grey,
-                          size: 18,
-                        ),
-                        onPressed: () => setState(() => _searchQuery = ''),
-                      ),
-                filled: true,
-                fillColor: const Color(0xFF1E2230),
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: 0,
-                  horizontal: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: bgColor,
+        body: Column(
+          children: [
+            if (AdminAccess.isOwner(ApiService.currentUser))
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      Navigator.pushNamed(context, '/civil_training_planner'),
+                  icon: const Icon(Icons.event_note_outlined),
+                  label: const Text('تخطيط برنامج تدريبي مدني'),
                 ),
               ),
-              onChanged: (value) => setState(() => _searchQuery = value),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                canReorder
-                    ? 'اسحب من مقبض الترتيب لتغيير تسلسل التدريبات داخل المستوى.'
-                    : 'إعادة الترتيب تتوقف مؤقتاً أثناء البحث. امسح البحث لتفعيل السحب والإفلات.',
-                style: TextStyle(
-                  color: canReorder ? Colors.white54 : Colors.amber,
-                  fontSize: 11,
-                ),
-                textAlign: TextAlign.right,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _onRefresh,
-              child: Builder(
-                builder: (context) {
-                  if (_isLoading) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        color: Color(0xFFFF9800),
-                      ),
-                    );
-                  }
-
-                  if (_errorMessage != null) {
-                    return Center(
-                      child: Text(
-                        'خطأ: $_errorMessage',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    );
-                  }
-
-                  if (_trainings.isEmpty) {
-                    return Center(
-                      child: Text(
-                        l10n.noTrainingsAvailable,
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                    );
-                  }
-
-                  if (filteredTrainings.isEmpty) {
-                    return const Center(
-                      child: Text(
-                        'لا توجد نتائج مطابقة للبحث.',
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    );
-                  }
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: sortedLevels.length,
-                    itemBuilder: (context, index) {
-                      final level = sortedLevels[index];
-                      final trainingsInLevel = groupedTrainings[level]!;
-                      final isSavingLevel = _savingLevels.contains(level);
-
-                      return Card(
-                        color: const Color(0xFF1E2230),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.05),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: TextField(
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'ابحث عن تدريب...',
+                  hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: Colors.grey,
+                    size: 20,
+                  ),
+                  suffixIcon: _searchQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(
+                            Icons.clear,
+                            color: Colors.grey,
+                            size: 18,
                           ),
+                          onPressed: () => setState(() => _searchQuery = ''),
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Theme(
-                          data: Theme.of(
-                            context,
-                          ).copyWith(dividerColor: Colors.transparent),
-                          child: ExpansionTile(
-                            initiallyExpanded: _expandedLevels.contains(level),
-                            onExpansionChanged: (expanded) {
-                              setState(() {
-                                if (expanded) {
-                                  _expandedLevels.add(level);
-                                } else {
-                                  _expandedLevels.remove(level);
-                                }
-                              });
-                            },
-                            collapsedIconColor: Colors.grey,
-                            iconColor: const Color(0xFFFF9800),
-                            leading: CircleAvatar(
-                              radius: 18,
-                              backgroundColor: const Color(0xFF3F51B5),
-                              child: Text(
-                                '$level',
+                  filled: true,
+                  fillColor: const Color(0xFF1E2230),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: 0,
+                    horizontal: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (value) => setState(() => _searchQuery = value),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  canReorder
+                      ? 'اسحب من مقبض الترتيب لتغيير تسلسل التدريبات داخل المستوى.'
+                      : 'إعادة الترتيب تتوقف مؤقتاً أثناء البحث. امسح البحث لتفعيل السحب والإفلات.',
+                  style: TextStyle(
+                    color: canReorder ? Colors.white54 : Colors.amber,
+                    fontSize: 11,
+                  ),
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _onRefresh,
+                child: Builder(
+                  builder: (context) {
+                    if (_isLoading) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFFFF9800),
+                        ),
+                      );
+                    }
+
+                    if (_errorMessage != null) {
+                      return Center(
+                        child: Text(
+                          'خطأ: $_errorMessage',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      );
+                    }
+
+                    if (_trainings.isEmpty) {
+                      return Center(
+                        child: Text(
+                          l10n.noTrainingsAvailable,
+                          style: const TextStyle(color: Colors.grey),
+                        ),
+                      );
+                    }
+
+                    if (filteredTrainings.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          'لا توجد نتائج مطابقة للبحث.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: sortedLevels.length,
+                      itemBuilder: (context, index) {
+                        final level = sortedLevels[index];
+                        final trainingsInLevel = groupedTrainings[level]!;
+                        final isSavingLevel = _savingLevels.contains(level);
+
+                        return Card(
+                          color: const Color(0xFF1E2230),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.05),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Theme(
+                            data: Theme.of(
+                              context,
+                            ).copyWith(dividerColor: Colors.transparent),
+                            child: ExpansionTile(
+                              initiallyExpanded: _expandedLevels.contains(
+                                level,
+                              ),
+                              onExpansionChanged: (expanded) {
+                                setState(() {
+                                  if (expanded) {
+                                    _expandedLevels.add(level);
+                                  } else {
+                                    _expandedLevels.remove(level);
+                                  }
+                                });
+                              },
+                              collapsedIconColor: Colors.grey,
+                              iconColor: const Color(0xFFFF9800),
+                              leading: CircleAvatar(
+                                radius: 18,
+                                backgroundColor: const Color(0xFF3F51B5),
+                                child: Text(
+                                  '$level',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                'المستوى $level',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  fontSize: 15,
                                 ),
                               ),
-                            ),
-                            title: Text(
-                              'المستوى $level',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${trainingsInLevel.length} تدريب متاح',
-                              style: const TextStyle(
-                                color: Colors.white54,
-                                fontSize: 11,
-                              ),
-                            ),
-                            children: [
-                              if (isSavingLevel)
-                                const LinearProgressIndicator(
-                                  minHeight: 2,
-                                  color: Color(0xFFFF9800),
+                              subtitle: Text(
+                                '${trainingsInLevel.length} تدريب متاح',
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 11,
                                 ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  10,
-                                  4,
-                                  10,
-                                  10,
-                                ),
-                                child: canReorder
-                                    ? ReorderableListView.builder(
-                                        shrinkWrap: true,
-                                        buildDefaultDragHandles: false,
-                                        physics:
-                                            const NeverScrollableScrollPhysics(),
-                                        itemCount: trainingsInLevel.length,
-                                        onReorderItem: (oldIndex, newIndex) =>
-                                            _reorderLevel(
-                                              level,
-                                              oldIndex,
-                                              newIndex,
-                                            ),
-                                        itemBuilder: (context, itemIndex) {
-                                          final training =
-                                              trainingsInLevel[itemIndex]
-                                                  as Map<String, dynamic>;
-                                          return Container(
-                                            key: ValueKey(training['id']),
-                                            child: _buildTrainingCard(
-                                              training,
-                                              itemIndex,
-                                              canReorder: true,
-                                            ),
-                                          );
-                                        },
-                                      )
-                                    : Column(
-                                        children: trainingsInLevel
-                                            .asMap()
-                                            .entries
-                                            .map(
-                                              (entry) => _buildTrainingCard(
-                                                entry.value
-                                                    as Map<String, dynamic>,
-                                                entry.key,
-                                                canReorder: false,
+                              ),
+                              children: [
+                                if (isSavingLevel)
+                                  const LinearProgressIndicator(
+                                    minHeight: 2,
+                                    color: Color(0xFFFF9800),
+                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    10,
+                                    4,
+                                    10,
+                                    10,
+                                  ),
+                                  child: canReorder
+                                      ? ReorderableListView.builder(
+                                          shrinkWrap: true,
+                                          buildDefaultDragHandles: false,
+                                          physics:
+                                              const NeverScrollableScrollPhysics(),
+                                          itemCount: trainingsInLevel.length,
+                                          onReorderItem: (oldIndex, newIndex) =>
+                                              _reorderLevel(
+                                                level,
+                                                oldIndex,
+                                                newIndex,
                                               ),
-                                            )
-                                            .toList(),
-                                      ),
-                              ),
-                            ],
+                                          itemBuilder: (context, itemIndex) {
+                                            final training =
+                                                trainingsInLevel[itemIndex]
+                                                    as Map<String, dynamic>;
+                                            return Container(
+                                              key: ValueKey(training['id']),
+                                              child: _buildTrainingCard(
+                                                training,
+                                                itemIndex,
+                                                canReorder: true,
+                                              ),
+                                            );
+                                          },
+                                        )
+                                      : Column(
+                                          children: trainingsInLevel
+                                              .asMap()
+                                              .entries
+                                              .map(
+                                                (entry) => _buildTrainingCard(
+                                                  entry.value
+                                                      as Map<String, dynamic>,
+                                                  entry.key,
+                                                  canReorder: false,
+                                                ),
+                                              )
+                                              .toList(),
+                                        ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  );
-                },
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => _openEditTraining(),
+          backgroundColor: const Color(0xFFFF9800),
+          child: const Icon(Icons.add, color: Colors.black, size: 28),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openEditTraining(),
-        backgroundColor: const Color(0xFFFF9800),
-        child: const Icon(Icons.add, color: Colors.black, size: 28),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
     );
   }
 }

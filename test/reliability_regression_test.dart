@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drone_academy/services/api_service.dart';
@@ -117,7 +118,24 @@ void main() {
           };
         }
         if (state == 'unavailable') db.error = StateError('offline');
-        if (state == 'disabled') user.tokenError = StateError('disabled');
+        if (state == 'disabled') {
+          user.tokenError = FirebaseAuthException(code: 'user-disabled');
+        }
+        if (state == 'unavailable') {
+          await expectLater(
+            api.tryAutoLogin(),
+            throwsA(isA<SessionRestoreUnavailable>()),
+          );
+          expect(auth.currentUser?.uid, 'u');
+          expect(ApiService.currentUser, isNull);
+          expect(
+            (await SharedPreferences.getInstance()).containsKey(
+              'cached_user_data',
+            ),
+            isTrue,
+          );
+          return;
+        }
         expect(await api.tryAutoLogin(), isFalse);
         expect(ApiService.currentUser, isNull);
         expect(auth.currentUser, isNull);

@@ -46,6 +46,18 @@ class AdministrationCatalog {
           ],
         ),
         AdministrationGroup(
+          'تخطيط التدريب المدني',
+          'اختيار المواد وإعداد البرامج اليومية وحفظها وطباعتها',
+          [
+            AdministrationTool(
+              '/civil_training_planner',
+              'مخطط البرامج التدريبية المدنية',
+              'توزيع المستويات والمواد المختارة على أسبوع أو شهر أو مدة مخصصة',
+              Icons.event_note_outlined,
+            ),
+          ],
+        ),
+        AdministrationGroup(
           'النظام والبيانات',
           'إعدادات المنظومة والرقابة والنسخ الاحتياطية الكاملة',
           [

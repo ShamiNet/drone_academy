@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/organization_tree.dart';
@@ -394,311 +395,317 @@ class _OrganizationWorkspaceScreenState
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF101725),
-    appBar: AppBar(
-      title: const Text(
-        'مركز الهيكل التنظيمي',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => ScrollAwareScaffold(
+    child: Scaffold(
+      backgroundColor: const Color(0xFF101725),
+      appBar: AppBar(
+        title: const Text(
+          'مركز الهيكل التنظيمي',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'تحديث الهيكل',
+            onPressed: () async {
+              try {
+                await _reload();
+              } catch (_) {}
+            },
+            icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'الرسم الكامل والتصدير',
+            onPressed: _graph,
+            icon: const Icon(Icons.hub_outlined),
+          ),
+        ],
       ),
-      actions: [
-        IconButton(
-          tooltip: 'تحديث الهيكل',
-          onPressed: () async {
-            try {
-              await _reload();
-            } catch (_) {}
-          },
-          icon: const Icon(Icons.refresh),
-        ),
-        IconButton(
-          tooltip: 'الرسم الكامل والتصدير',
-          onPressed: _graph,
-          icon: const Icon(Icons.hub_outlined),
-        ),
-      ],
-    ),
-    body: FutureBuilder<OrganizationSnapshot>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off, size: 48),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'تعذر تحميل الهيكل. تحقق من الاتصال وصلاحية المالك.',
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      try {
-                        await _reload();
-                      } catch (_) {}
-                    },
-                    child: const Text('إعادة المحاولة'),
-                  ),
-                ],
+      body: FutureBuilder<OrganizationSnapshot>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off, size: 48),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'تعذر تحميل الهيكل. تحقق من الاتصال وصلاحية المالك.',
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        try {
+                          await _reload();
+                        } catch (_) {}
+                      },
+                      child: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            );
+          }
+          final data = snapshot.data!,
+              tree = _people ? data.people : data.units;
+          final expanded = _people ? _expandedPeople : _expandedUnits;
+          final rows = tree.rows(
+            expanded: expanded,
+            query: _query,
+            focus: _focus,
+            unassignedOnly: _unassigned,
           );
-        }
-        final data = snapshot.data!, tree = _people ? data.people : data.units;
-        final expanded = _people ? _expandedPeople : _expandedUnits;
-        final rows = tree.rows(
-          expanded: expanded,
-          query: _query,
-          focus: _focus,
-          unassignedOnly: _unassigned,
-        );
-        final problems = data.units.issues.length + data.people.issues.length;
-        final focus = tree.entries[_focus];
-        return RefreshIndicator(
-          onRefresh: _reload,
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _metric(
-                              'الوحدات',
-                              data.units.entries.length,
-                              Icons.apartment,
-                              () => _changeTab(false),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _metric(
-                              'الأفراد',
-                              data.people.entries.length,
-                              Icons.groups_outlined,
-                              () => _changeTab(true),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _metric(
-                              'ملاحظات',
-                              problems,
-                              problems == 0
-                                  ? Icons.verified_outlined
-                                  : Icons.rule,
-                              () => _review(data),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment(
-                              value: false,
-                              label: Text('الوحدات'),
-                              icon: Icon(Icons.account_tree_outlined),
-                            ),
-                            ButtonSegment(
-                              value: true,
-                              label: Text('الأفراد'),
-                              icon: Icon(Icons.supervisor_account_outlined),
-                            ),
-                          ],
-                          selected: {_people},
-                          onSelectionChanged: (v) => _changeTab(v.first),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        key: const Key('organization-search'),
-                        controller: _search,
-                        onChanged: (v) => setState(() => _query = v),
-                        decoration: InputDecoration(
-                          hintText: _people
-                              ? 'ابحث بالاسم أو البريد أو اللقب'
-                              : 'ابحث عن وحدة أو اختصاص',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'مسح البحث',
-                                  onPressed: () => setState(() {
-                                    _query = '';
-                                    _search.clear();
-                                  }),
-                                  icon: const Icon(Icons.close),
-                                ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
+          final problems = data.units.issues.length + data.people.issues.length;
+          final focus = tree.entries[_focus];
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Column(
+                      children: [
+                        Row(
                           children: [
-                            TextButton.icon(
-                              onPressed: () => setState(
-                                () => expanded.addAll(tree.entries.keys),
+                            Expanded(
+                              child: _metric(
+                                'الوحدات',
+                                data.units.entries.length,
+                                Icons.apartment,
+                                () => _changeTab(false),
                               ),
-                              icon: const Icon(Icons.unfold_more),
-                              label: const Text('توسيع الكل'),
                             ),
-                            TextButton.icon(
-                              onPressed: () => setState(() => expanded.clear()),
-                              icon: const Icon(Icons.unfold_less),
-                              label: const Text('طي الكل'),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => _insights(tree),
-                              icon: const Icon(Icons.insights_outlined),
-                              label: const Text('توازن الإشراف'),
-                            ),
-                            if (_people)
-                              FilterChip(
-                                label: const Text('دون مسؤول مسجّل'),
-                                selected: _unassigned,
-                                onSelected: (v) =>
-                                    setState(() => _unassigned = v),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _metric(
+                                'الأفراد',
+                                data.people.entries.length,
+                                Icons.groups_outlined,
+                                () => _changeTab(true),
                               ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _metric(
+                                'ملاحظات',
+                                problems,
+                                problems == 0
+                                    ? Icons.verified_outlined
+                                    : Icons.rule,
+                                () => _review(data),
+                              ),
+                            ),
                           ],
                         ),
-                      ),
-                      if (focus != null)
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                value: false,
+                                label: Text('الوحدات'),
+                                icon: Icon(Icons.account_tree_outlined),
+                              ),
+                              ButtonSegment(
+                                value: true,
+                                label: Text('الأفراد'),
+                                icon: Icon(Icons.supervisor_account_outlined),
+                              ),
+                            ],
+                            selected: {_people},
+                            onSelectionChanged: (v) => _changeTab(v.first),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const Key('organization-search'),
+                          controller: _search,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            hintText: _people
+                                ? 'ابحث بالاسم أو البريد أو اللقب'
+                                : 'ابحث عن وحدة أو اختصاص',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'مسح البحث',
+                                    onPressed: () => setState(() {
+                                      _query = '';
+                                      _search.clear();
+                                    }),
+                                    icon: const Icon(Icons.close),
+                                  ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => setState(
+                                  () => expanded.addAll(tree.entries.keys),
+                                ),
+                                icon: const Icon(Icons.unfold_more),
+                                label: const Text('توسيع الكل'),
+                              ),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    setState(() => expanded.clear()),
+                                icon: const Icon(Icons.unfold_less),
+                                label: const Text('طي الكل'),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _insights(tree),
+                                icon: const Icon(Icons.insights_outlined),
+                                label: const Text('توازن الإشراف'),
+                              ),
+                              if (_people)
+                                FilterChip(
+                                  label: const Text('دون مسؤول مسجّل'),
+                                  selected: _unassigned,
+                                  onSelected: (v) =>
+                                      setState(() => _unassigned = v),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (focus != null)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'فرع: ${focus.label}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => setState(() => _focus = null),
+                                child: const Text('عرض الهيكل كاملًا'),
+                              ),
+                            ],
+                          ),
                         Row(
                           children: [
                             Expanded(
                               child: Text(
-                                'فرع: ${focus.label}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                '${rows.length} ظاهر من ${tree.entries.length} • ${tree.roots.length} مستوى رئيسي',
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
-                            TextButton(
-                              onPressed: () => setState(() => _focus = null),
-                              child: const Text('عرض الهيكل كاملًا'),
-                            ),
+                            if (!_people)
+                              TextButton.icon(
+                                onPressed: () => _editUnit(),
+                                icon: const Icon(Icons.add),
+                                label: const Text('وحدة جديدة'),
+                              ),
                           ],
                         ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${rows.length} ظاهر من ${tree.entries.length} • ${tree.roots.length} مستوى رئيسي',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          if (!_people)
-                            TextButton.icon(
-                              onPressed: () => _editUnit(),
-                              icon: const Icon(Icons.add),
-                              label: const Text('وحدة جديدة'),
-                            ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                sliver: SliverList(
-                  key: const Key('organization-outline'),
-                  delegate: SliverChildBuilderDelegate((_, index) {
-                    if (rows.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(
-                          child: Text(
-                            'لا توجد نتائج مطابقة. غيّر البحث أو اعرض الهيكل كاملًا.',
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  sliver: SliverList(
+                    key: const Key('organization-outline'),
+                    delegate: SliverChildBuilderDelegate((_, index) {
+                      if (rows.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Center(
+                            child: Text(
+                              'لا توجد نتائج مطابقة. غيّر البحث أو اعرض الهيكل كاملًا.',
+                            ),
+                          ),
+                        );
+                      }
+                      final row = rows[index], entry = row.entry;
+                      final childCount = tree.children[entry.id]?.length ?? 0;
+                      final hasIssue = tree.issues.any((i) => i.id == entry.id);
+                      return Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: (row.depth.clamp(0, 4) * 12).toDouble(),
+                        ),
+                        child: Card(
+                          color: hasIssue
+                              ? const Color(0xFF342A20)
+                              : const Color(0xFF1A2639),
+                          child: ListTile(
+                            key: Key('organization-entry-${entry.id}'),
+                            onTap: () => _details(tree, entry),
+                            leading: childCount == 0
+                                ? Icon(
+                                    _people
+                                        ? Icons.person_outline
+                                        : Icons.apartment,
+                                    color: _color(entry),
+                                  )
+                                : IconButton(
+                                    tooltip: expanded.contains(entry.id)
+                                        ? 'طي الفرع'
+                                        : 'توسيع الفرع',
+                                    onPressed: () => setState(() {
+                                      if (!expanded.remove(entry.id)) {
+                                        expanded.add(entry.id);
+                                      }
+                                    }),
+                                    icon: Icon(
+                                      expanded.contains(entry.id)
+                                          ? Icons.expand_more
+                                          : Icons.chevron_left,
+                                      color: _color(entry),
+                                    ),
+                                  ),
+                            title: Text(
+                              entry.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              [
+                                if (row.depth > 4) 'عمق ${row.depth}',
+                                if (entry.subtitle.isNotEmpty) entry.subtitle,
+                                if (childCount > 0)
+                                  '$childCount مباشر • ${(tree.subtreeSizes[entry.id] ?? 1) - 1} في الفرع',
+                                if (entry.blocked) 'الحساب محظور',
+                                if (hasIssue) 'تحتاج التبعية مراجعة',
+                              ].join(' • '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Icon(
+                              hasIssue
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.more_horiz,
+                              color: hasIssue ? Colors.orange : null,
+                            ),
                           ),
                         ),
                       );
-                    }
-                    final row = rows[index], entry = row.entry;
-                    final childCount = tree.children[entry.id]?.length ?? 0;
-                    final hasIssue = tree.issues.any((i) => i.id == entry.id);
-                    return Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: (row.depth.clamp(0, 4) * 12).toDouble(),
-                      ),
-                      child: Card(
-                        color: hasIssue
-                            ? const Color(0xFF342A20)
-                            : const Color(0xFF1A2639),
-                        child: ListTile(
-                          key: Key('organization-entry-${entry.id}'),
-                          onTap: () => _details(tree, entry),
-                          leading: childCount == 0
-                              ? Icon(
-                                  _people
-                                      ? Icons.person_outline
-                                      : Icons.apartment,
-                                  color: _color(entry),
-                                )
-                              : IconButton(
-                                  tooltip: expanded.contains(entry.id)
-                                      ? 'طي الفرع'
-                                      : 'توسيع الفرع',
-                                  onPressed: () => setState(() {
-                                    if (!expanded.remove(entry.id)) {
-                                      expanded.add(entry.id);
-                                    }
-                                  }),
-                                  icon: Icon(
-                                    expanded.contains(entry.id)
-                                        ? Icons.expand_more
-                                        : Icons.chevron_left,
-                                    color: _color(entry),
-                                  ),
-                                ),
-                          title: Text(
-                            entry.label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(
-                            [
-                              if (row.depth > 4) 'عمق ${row.depth}',
-                              if (entry.subtitle.isNotEmpty) entry.subtitle,
-                              if (childCount > 0)
-                                '$childCount مباشر • ${(tree.subtreeSizes[entry.id] ?? 1) - 1} في الفرع',
-                              if (entry.blocked) 'الحساب محظور',
-                              if (hasIssue) 'تحتاج التبعية مراجعة',
-                            ].join(' • '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: Icon(
-                            hasIssue
-                                ? Icons.warning_amber_rounded
-                                : Icons.more_horiz,
-                            color: hasIssue ? Colors.orange : null,
-                          ),
-                        ),
-                      ),
-                    );
-                  }, childCount: rows.isEmpty ? 1 : rows.length),
+                    }, childCount: rows.isEmpty ? 1 : rows.length),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     ),
   );
   Widget _metric(String label, int count, IconData icon, VoidCallback onTap) =>

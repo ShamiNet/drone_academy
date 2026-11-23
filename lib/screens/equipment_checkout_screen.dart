@@ -1,3 +1,5 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import '../widgets/safe_image_avatar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/services/api_service.dart'; // استيراد الخدمة
@@ -206,140 +208,140 @@ class _EquipmentCheckoutScreenState extends State<EquipmentCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: DropdownButtonFormField<String>(
-              initialValue: _filterStatus,
-              decoration: const InputDecoration(
-                labelText: 'Filter by Status',
-                border: OutlineInputBorder(),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: DropdownButtonFormField<String>(
+                initialValue: _filterStatus,
+                decoration: const InputDecoration(
+                  labelText: 'Filter by Status',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'all',
+                    child: Text(_translateKey('all')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'available',
+                    child: Text(_translateKey('available')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'inUse',
+                    child: Text(_translateKey('inUse')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'inMaintenance',
+                    child: Text(_translateKey('inMaintenance')),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _filterStatus = value);
+                },
               ),
-              items: [
-                DropdownMenuItem(
-                  value: 'all',
-                  child: Text(_translateKey('all')),
-                ),
-                DropdownMenuItem(
-                  value: 'available',
-                  child: Text(_translateKey('available')),
-                ),
-                DropdownMenuItem(
-                  value: 'inUse',
-                  child: Text(_translateKey('inUse')),
-                ),
-                DropdownMenuItem(
-                  value: 'inMaintenance',
-                  child: Text(_translateKey('inMaintenance')),
-                ),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => _filterStatus = value);
-              },
             ),
-          ),
-          Expanded(
-            child: StreamBuilder<List<dynamic>>(
-              // استخدام streamEquipment من السيرفر
-              stream: _apiService.streamEquipment(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+            Expanded(
+              child: StreamBuilder<List<dynamic>>(
+                // استخدام streamEquipment من السيرفر
+                stream: _apiService.streamEquipment(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                final equipmentList = snapshot.data ?? [];
+                  final equipmentList = snapshot.data ?? [];
 
-                if (equipmentList.isEmpty) {
-                  return EmptyStateWidget(
-                    message: l10n.noEquipmentAddedYet,
-                    imagePath: 'assets/illustrations/no_data.svg',
-                  );
-                }
-
-                final filteredList = _filterStatus == 'all'
-                    ? equipmentList
-                    : equipmentList
-                          .where((doc) => doc['status'] == _filterStatus)
-                          .toList();
-
-                if (filteredList.isEmpty) {
-                  return const EmptyStateWidget(
-                    message: "No equipment with this status.",
-                    imagePath: 'assets/illustrations/no_data.svg',
-                  );
-                }
-
-                final Map<String, List<dynamic>> equipmentByType = {};
-                for (var equipment in filteredList) {
-                  final type = equipment['type'] as String? ?? 'other';
-                  if (equipmentByType[type] == null) equipmentByType[type] = [];
-                  equipmentByType[type]!.add(equipment);
-                }
-
-                final sortedTypes = equipmentByType.keys.toList()..sort();
-
-                return ListView.builder(
-                  itemCount: sortedTypes.length,
-                  itemBuilder: (context, index) {
-                    final type = sortedTypes[index];
-                    final items = equipmentByType[type]!;
-                    return Card(
-                      margin: const EdgeInsets.symmetric(
-                        vertical: 8.0,
-                        horizontal: 8.0,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: ExpansionTile(
-                        title: Text(
-                          '${_translateKey(type)} (${items.length})',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        leading: CircleAvatar(child: _getIconForType(type)),
-                        initiallyExpanded: true,
-                        children: items.map((item) {
-                          final imageUrl = item['imageUrl'];
-                          final itemName =
-                              item['name'] ?? l10n.unknownEquipment;
-
-                          return ListTile(
-                            leading: CircleAvatar(
-                              backgroundImage:
-                                  (imageUrl != null &&
-                                      imageUrl.toString().isNotEmpty)
-                                  ? CachedNetworkImageProvider(imageUrl)
-                                  : null,
-                              backgroundColor: Colors.grey.shade200,
-                              child:
-                                  (imageUrl == null ||
-                                      imageUrl.toString().isEmpty)
-                                  ? const Icon(
-                                      Icons.precision_manufacturing_outlined,
-                                    )
-                                  : null,
-                            ),
-                            title: Text(
-                              itemName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(_translateKey(item['type'])),
-                            trailing: _buildActionButton(item),
-                          );
-                        }).toList(),
-                      ),
+                  if (equipmentList.isEmpty) {
+                    return EmptyStateWidget(
+                      message: l10n.noEquipmentAddedYet,
+                      imagePath: 'assets/illustrations/no_data.svg',
                     );
-                  },
-                );
-              },
+                  }
+
+                  final filteredList = _filterStatus == 'all'
+                      ? equipmentList
+                      : equipmentList
+                            .where((doc) => doc['status'] == _filterStatus)
+                            .toList();
+
+                  if (filteredList.isEmpty) {
+                    return const EmptyStateWidget(
+                      message: "No equipment with this status.",
+                      imagePath: 'assets/illustrations/no_data.svg',
+                    );
+                  }
+
+                  final Map<String, List<dynamic>> equipmentByType = {};
+                  for (var equipment in filteredList) {
+                    final type = equipment['type'] as String? ?? 'other';
+                    if (equipmentByType[type] == null) {
+                      equipmentByType[type] = [];
+                    }
+                    equipmentByType[type]!.add(equipment);
+                  }
+
+                  final sortedTypes = equipmentByType.keys.toList()..sort();
+
+                  return ListView.builder(
+                    itemCount: sortedTypes.length,
+                    itemBuilder: (context, index) {
+                      final type = sortedTypes[index];
+                      final items = equipmentByType[type]!;
+                      return Card(
+                        margin: const EdgeInsets.symmetric(
+                          vertical: 8.0,
+                          horizontal: 8.0,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ExpansionTile(
+                          title: Text(
+                            '${_translateKey(type)} (${items.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ),
+                          leading: CircleAvatar(child: _getIconForType(type)),
+                          initiallyExpanded: true,
+                          children: items.map((item) {
+                            final imageUrl = item['imageUrl'];
+                            final itemName =
+                                item['name'] ?? l10n.unknownEquipment;
+
+                            return ListTile(
+                              leading: SafeImageAvatar(
+                                image:
+                                    (imageUrl != null &&
+                                        imageUrl.toString().isNotEmpty)
+                                    ? CachedNetworkImageProvider(imageUrl)
+                                    : null,
+                                backgroundColor: Colors.grey.shade200,
+                                placeholder: const Icon(
+                                  Icons.precision_manufacturing_outlined,
+                                ),
+                              ),
+                              title: Text(
+                                itemName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(_translateKey(item['type'])),
+                              trailing: _buildActionButton(item),
+                            );
+                          }).toList(),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

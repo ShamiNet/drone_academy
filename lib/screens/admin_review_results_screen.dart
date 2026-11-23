@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import '../widgets/ai_rich_response.dart';
 import 'dart:async';
 
@@ -696,51 +697,53 @@ class _AdminReviewResultsScreenState extends State<AdminReviewResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        title: const Text(
-          'سجل تقارير المتدربين',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+    return ScrollAwareScaffold(
+      child: Scaffold(
         backgroundColor: bgDark,
-        elevation: 0,
-        centerTitle: true,
-        actions: [
-          // ✅ زر طباعة التقرير الجديد
-          IconButton(
-            icon: const Icon(
-              Icons.picture_as_pdf_outlined,
-              color: Colors.white,
-            ),
-            tooltip: 'معالج التقارير المتقدم',
-            onPressed: _openReportWizard, // تم تغيير الدالة هنا
+        appBar: AppBar(
+          title: const Text(
+            'سجل تقارير المتدربين',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
-          if (_results.isNotEmpty)
+          backgroundColor: bgDark,
+          elevation: 0,
+          centerTitle: true,
+          actions: [
+            // ✅ زر طباعة التقرير الجديد
             IconButton(
-              icon: Icon(
-                Icons.delete_sweep,
-                color: errorColor.withValues(alpha: 0.8),
+              icon: const Icon(
+                Icons.picture_as_pdf_outlined,
+                color: Colors.white,
               ),
-              tooltip: 'مسح السجل بالكامل',
-              onPressed: _confirmDeleteAll,
+              tooltip: 'معالج التقارير المتقدم',
+              onPressed: _openReportWizard, // تم تغيير الدالة هنا
             ),
-        ],
+            if (_results.isNotEmpty)
+              IconButton(
+                icon: Icon(
+                  Icons.delete_sweep,
+                  color: errorColor.withValues(alpha: 0.8),
+                ),
+                tooltip: 'مسح السجل بالكامل',
+                onPressed: _confirmDeleteAll,
+              ),
+          ],
+        ),
+        body: _isLoading
+            ? Center(child: CircularProgressIndicator(color: accentColor))
+            : _results.isEmpty
+            ? _buildEmptyState()
+            : RefreshIndicator(
+                onRefresh: _loadAllResults,
+                color: accentColor,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) =>
+                      _buildResultReportCard(_results[index]),
+                ),
+              ),
       ),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: accentColor))
-          : _results.isEmpty
-          ? _buildEmptyState()
-          : RefreshIndicator(
-              onRefresh: _loadAllResults,
-              color: accentColor,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _results.length,
-                itemBuilder: (context, index) =>
-                    _buildResultReportCard(_results[index]),
-              ),
-            ),
     );
   }
 

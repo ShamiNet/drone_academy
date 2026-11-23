@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import '../widgets/ai_rich_response.dart';
 import '../utils/ai_markdown_text.dart';
 import 'dart:async';
@@ -535,430 +536,446 @@ ___________
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مساعد الذكاء الاصطناعي')),
-      // ✅ أضف الزر العائم هنا
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _isLoading || !_canUseAI ? null : _showQuizGeneratorWizard,
-        backgroundColor: Colors.purpleAccent.shade700,
-        icon: const Icon(Icons.quiz_outlined, color: Colors.white),
-        label: const Text(
-          'مسودة اختبار (AI)',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('مساعد الذكاء الاصطناعي')),
+        // ✅ أضف الزر العائم هنا
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _isLoading || !_canUseAI ? null : _showQuizGeneratorWizard,
+          backgroundColor: Colors.purpleAccent.shade700,
+          icon: const Icon(Icons.quiz_outlined, color: Colors.white),
+          label: const Text(
+            'مسودة اختبار (AI)',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
         ),
-      ),
-      body: !_canUseAI
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.lock_outline,
-                    size: 64,
-                    color: Colors.orange,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'ميزة الذكاء الاصطناعي غير متاحة',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'عذراً، هذه الميزة متاحة فقط للحسابات المصرح لها.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text(
-                  'اسأل المساعد أو اطلب مسودة للمراجعة. تُرسل الأقسام المحددة إلى Google دون كلمات مرور أو رموز دخول. المساعد لا يحفظ تعديلات أو يعتمد درجات تلقائيًا.',
-                  style: TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _questionController,
-                  enabled: !_isLoading,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    labelText: 'السؤال أو الطلب',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.clear),
-                      tooltip: 'مسح النص',
-                      onPressed: () {
-                        _questionController.clear();
-                        setState(() {});
-                      },
+        body: !_canUseAI
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline,
+                      size: 64,
+                      color: Colors.orange,
                     ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: _mode,
-                  decoration: const InputDecoration(
-                    labelText: 'نوع الطلب',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'general', child: Text('طلب عام')),
-                    DropdownMenuItem(value: 'summary', child: Text('ملخصات')),
-                    DropdownMenuItem(value: 'qa', child: Text('سؤال وجواب')),
-                    DropdownMenuItem(
-                      value: 'compare',
-                      child: Text('تقارير مقارنة'),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'ميزة الذكاء الاصطناعي غير متاحة',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    DropdownMenuItem(
-                      value: 'recommend',
-                      child: Text('توصيات تدريب'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'add_training',
-                      child: Text('اقتراح تدريب جديد'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'edit_training',
-                      child: Text('تعديل تدريب موجود'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'add_competition',
-                      child: Text('إضافة مسابقة جديدة'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'edit_competition',
-                      child: Text('تعديل مسابقة موجودة'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'add_equipment',
-                      child: Text('إضافة معدات جديدة'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'edit_equipment',
-                      child: Text('تعديل معدات موجودة'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'add_training_steps',
-                      child: Text('اقتراح خطوات تدريب'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'edit_training_steps',
-                      child: Text('اقتراح تعديل خطوات'),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'عذراً، هذه الميزة متاحة فقط للحسابات المصرح لها.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey),
                     ),
                   ],
-                  onChanged: (value) {
-                    if (value == null || _isLoading) return;
-                    setState(() => _mode = value);
-                  },
                 ),
-                if (_mode.startsWith('edit_'))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: _mode == 'edit_training'
-                        ? DropdownButtonFormField<String>(
-                            initialValue: _editId.isNotEmpty ? _editId : null,
-                            decoration: const InputDecoration(
-                              labelText: 'اختر التدريب للتعديل',
-                              border: OutlineInputBorder(),
-                            ),
-                            items: _trainings.map((training) {
-                              return DropdownMenuItem<String>(
-                                value: training['id'],
-                                child: Text(
-                                  training['title'] ?? 'تدريب بدون اسم',
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (value) {
-                              setState(() => _editId = value ?? '');
-                            },
-                          )
-                        : _mode == 'edit_competition'
-                        ? DropdownButtonFormField<String>(
-                            initialValue: _editId.isNotEmpty ? _editId : null,
-                            decoration: const InputDecoration(
-                              labelText: 'اختر المسابقة للتعديل',
-                              border: OutlineInputBorder(),
-                            ),
-                            items: _competitions.map((competition) {
-                              return DropdownMenuItem<String>(
-                                value: competition['id'],
-                                child: Text(
-                                  competition['title'] ?? 'مسابقة بدون اسم',
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (value) {
-                              setState(() => _editId = value ?? '');
-                            },
-                          )
-                        : _mode == 'edit_equipment'
-                        ? DropdownButtonFormField<String>(
-                            initialValue: _editId.isNotEmpty ? _editId : null,
-                            decoration: const InputDecoration(
-                              labelText: 'اختر المعدات للتعديل',
-                              border: OutlineInputBorder(),
-                            ),
-                            items: _equipment.map((item) {
-                              return DropdownMenuItem<String>(
-                                value: item['id'],
-                                child: Text(item['name'] ?? 'معدات بدون اسم'),
-                              );
-                            }).toList(),
-                            onChanged: (value) {
-                              setState(() => _editId = value ?? '');
-                            },
-                          )
-                        : TextField(
-                            decoration: InputDecoration(
-                              labelText: 'معرف العنصر المراد تعديله (ID)',
-                              border: const OutlineInputBorder(),
-                            ),
-                            onChanged: (value) => _editId = value,
-                          ),
+              )
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const Text(
+                    'اسأل المساعد أو اطلب مسودة للمراجعة. تُرسل الأقسام المحددة إلى Google دون كلمات مرور أو رموز دخول. المساعد لا يحفظ تعديلات أو يعتمد درجات تلقائيًا.',
+                    style: TextStyle(fontSize: 14),
                   ),
-                if (_mode.contains('training_steps'))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _trainingId.isNotEmpty ? _trainingId : null,
-                      decoration: const InputDecoration(
-                        labelText: 'اختر التدريب',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: _trainings.map((training) {
-                        return DropdownMenuItem<String>(
-                          value: training['id'],
-                          child: Text(training['title'] ?? 'تدريب بدون اسم'),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setState(() => _trainingId = value ?? '');
-                      },
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                const Text(
-                  'نطاق البيانات المسموح بها:',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                _buildScopeSwitch(
-                  label: 'المستخدمون',
-                  value: _includeUsers,
-                  onChanged: (v) => setState(() => _includeUsers = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'التدريبات',
-                  value: _includeTrainings,
-                  onChanged: (v) => setState(() => _includeTrainings = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'النتائج',
-                  value: _includeResults,
-                  onChanged: (v) => setState(() => _includeResults = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'الملاحظات اليومية',
-                  value: _includeNotes,
-                  onChanged: (v) => setState(() => _includeNotes = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'المعدات والمخزون',
-                  value: _includeEquipment,
-                  onChanged: (v) => setState(() => _includeEquipment = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'المسابقات',
-                  value: _includeCompetitions,
-                  onChanged: (v) => setState(() => _includeCompetitions = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'الجدول',
-                  value: _includeSchedule,
-                  onChanged: (v) => setState(() => _includeSchedule = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'سجل إصدار التطبيق',
-                  value: _includeAppReleaseLog,
-                  onChanged: (v) => setState(() => _includeAppReleaseLog = v),
-                ),
-                _buildScopeSwitch(
-                  label: 'لوحة تحكم التطبيق',
-                  value: _includeAppControlPanel,
-                  onChanged: (v) => setState(() => _includeAppControlPanel = v),
-                ),
-                const SizedBox(height: 16),
-                const Divider(),
-                // ⚡ إضافة تحكم في عدد السجلات المجلوبة
-                const Text(
-                  'حد البيانات (توفير الحصص):',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Slider(
-                        value: _limit.toDouble(),
-                        min: 10,
-                        max: 100,
-                        divisions: 19,
-                        label: '$_limit سجل',
-                        onChanged: (value) {
-                          setState(() => _limit = value.toInt());
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _questionController,
+                    enabled: !_isLoading,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      labelText: 'السؤال أو الطلب',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: 'مسح النص',
+                        onPressed: () {
+                          _questionController.clear();
+                          setState(() {});
                         },
                       ),
                     ),
-                    Text('$_limit', style: const TextStyle(fontSize: 16)),
-                  ],
-                ),
-                const Text(
-                  'كلما قلّ العدد، قلّ استهلاك حصص Firebase',
-                  style: TextStyle(fontSize: 11, color: Colors.grey),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: _isLoading ? null : _sendQuery,
-                  icon: const Icon(Icons.auto_awesome),
-                  label: Text(_isLoading ? 'جاري التحليل...' : 'إرسال'),
-                ),
-                const SizedBox(height: 8),
-                // ⚡ زر لمسح الذاكرة المؤقتة
-                TextButton.icon(
-                  onPressed: () {
-                    if (_isLoading) return;
-                    setState(() {
-                      _answer = null;
-                      _error = null;
-                      _coverage = '';
-                      _model = '';
-                    });
-                    showCustomSnackBar(context, 'تم مسح النتيجة الحالية');
-                  },
-                  icon: const Icon(Icons.delete_sweep, size: 18),
-                  label: const Text('مسح النتيجة الحالية'),
-                ),
-                const SizedBox(height: 16),
-                if (_answer != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'Google Gemini • $_model\n$_coverage',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.tealAccent,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    initialValue: _mode,
+                    decoration: const InputDecoration(
+                      labelText: 'نوع الطلب',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'general',
+                        child: Text('طلب عام'),
+                      ),
+                      DropdownMenuItem(value: 'summary', child: Text('ملخصات')),
+                      DropdownMenuItem(value: 'qa', child: Text('سؤال وجواب')),
+                      DropdownMenuItem(
+                        value: 'compare',
+                        child: Text('تقارير مقارنة'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'recommend',
+                        child: Text('توصيات تدريب'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'add_training',
+                        child: Text('اقتراح تدريب جديد'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'edit_training',
+                        child: Text('تعديل تدريب موجود'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'add_competition',
+                        child: Text('إضافة مسابقة جديدة'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'edit_competition',
+                        child: Text('تعديل مسابقة موجودة'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'add_equipment',
+                        child: Text('إضافة معدات جديدة'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'edit_equipment',
+                        child: Text('تعديل معدات موجودة'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'add_training_steps',
+                        child: Text('اقتراح خطوات تدريب'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'edit_training_steps',
+                        child: Text('اقتراح تعديل خطوات'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null || _isLoading) return;
+                      setState(() => _mode = value);
+                    },
+                  ),
+                  if (_mode.startsWith('edit_'))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: _mode == 'edit_training'
+                          ? DropdownButtonFormField<String>(
+                              initialValue: _editId.isNotEmpty ? _editId : null,
+                              decoration: const InputDecoration(
+                                labelText: 'اختر التدريب للتعديل',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: _trainings.map((training) {
+                                return DropdownMenuItem<String>(
+                                  value: training['id'],
+                                  child: Text(
+                                    training['title'] ?? 'تدريب بدون اسم',
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() => _editId = value ?? '');
+                              },
+                            )
+                          : _mode == 'edit_competition'
+                          ? DropdownButtonFormField<String>(
+                              initialValue: _editId.isNotEmpty ? _editId : null,
+                              decoration: const InputDecoration(
+                                labelText: 'اختر المسابقة للتعديل',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: _competitions.map((competition) {
+                                return DropdownMenuItem<String>(
+                                  value: competition['id'],
+                                  child: Text(
+                                    competition['title'] ?? 'مسابقة بدون اسم',
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() => _editId = value ?? '');
+                              },
+                            )
+                          : _mode == 'edit_equipment'
+                          ? DropdownButtonFormField<String>(
+                              initialValue: _editId.isNotEmpty ? _editId : null,
+                              decoration: const InputDecoration(
+                                labelText: 'اختر المعدات للتعديل',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: _equipment.map((item) {
+                                return DropdownMenuItem<String>(
+                                  value: item['id'],
+                                  child: Text(item['name'] ?? 'معدات بدون اسم'),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() => _editId = value ?? '');
+                              },
+                            )
+                          : TextField(
+                              decoration: InputDecoration(
+                                labelText: 'معرف العنصر المراد تعديله (ID)',
+                                border: const OutlineInputBorder(),
+                              ),
+                              onChanged: (value) => _editId = value,
+                            ),
+                    ),
+                  if (_mode.contains('training_steps'))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _trainingId.isNotEmpty
+                            ? _trainingId
+                            : null,
+                        decoration: const InputDecoration(
+                          labelText: 'اختر التدريب',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: _trainings.map((training) {
+                          return DropdownMenuItem<String>(
+                            value: training['id'],
+                            child: Text(training['title'] ?? 'تدريب بدون اسم'),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setState(() => _trainingId = value ?? '');
+                        },
                       ),
                     ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'نطاق البيانات المسموح بها:',
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: const TextStyle(color: Colors.redAccent),
+                  _buildScopeSwitch(
+                    label: 'المستخدمون',
+                    value: _includeUsers,
+                    onChanged: (v) => setState(() => _includeUsers = v),
                   ),
-                // ⚡ إشعار عند استخدام البيانات من الذاكرة المؤقتة
-                if (_isCached)
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue.shade200),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.cached, color: Colors.blue, size: 18),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'هذه النتيجة من الذاكرة المؤقتة (لم يتم استهلاك حصص)',
-                            style: TextStyle(fontSize: 12, color: Colors.blue),
-                          ),
+                  _buildScopeSwitch(
+                    label: 'التدريبات',
+                    value: _includeTrainings,
+                    onChanged: (v) => setState(() => _includeTrainings = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'النتائج',
+                    value: _includeResults,
+                    onChanged: (v) => setState(() => _includeResults = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'الملاحظات اليومية',
+                    value: _includeNotes,
+                    onChanged: (v) => setState(() => _includeNotes = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'المعدات والمخزون',
+                    value: _includeEquipment,
+                    onChanged: (v) => setState(() => _includeEquipment = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'المسابقات',
+                    value: _includeCompetitions,
+                    onChanged: (v) => setState(() => _includeCompetitions = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'الجدول',
+                    value: _includeSchedule,
+                    onChanged: (v) => setState(() => _includeSchedule = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'سجل إصدار التطبيق',
+                    value: _includeAppReleaseLog,
+                    onChanged: (v) => setState(() => _includeAppReleaseLog = v),
+                  ),
+                  _buildScopeSwitch(
+                    label: 'لوحة تحكم التطبيق',
+                    value: _includeAppControlPanel,
+                    onChanged: (v) =>
+                        setState(() => _includeAppControlPanel = v),
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  // ⚡ إضافة تحكم في عدد السجلات المجلوبة
+                  const Text(
+                    'حد البيانات (توفير الحصص):',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Slider(
+                          value: _limit.toDouble(),
+                          min: 10,
+                          max: 100,
+                          divisions: 19,
+                          label: '$_limit سجل',
+                          onChanged: (value) {
+                            setState(() => _limit = value.toInt());
+                          },
                         ),
-                      ],
-                    ),
+                      ),
+                      Text('$_limit', style: const TextStyle(fontSize: 16)),
+                    ],
                   ),
-                if (_answer != null)
-                  Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  const Text(
+                    'كلما قلّ العدد، قلّ استهلاك حصص Firebase',
+                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: _isLoading ? null : _sendQuery,
+                    icon: const Icon(Icons.auto_awesome),
+                    label: Text(_isLoading ? 'جاري التحليل...' : 'إرسال'),
+                  ),
+                  const SizedBox(height: 8),
+                  // ⚡ زر لمسح الذاكرة المؤقتة
+                  TextButton.icon(
+                    onPressed: () {
+                      if (_isLoading) return;
+                      setState(() {
+                        _answer = null;
+                        _error = null;
+                        _coverage = '';
+                        _model = '';
+                      });
+                      showCustomSnackBar(context, 'تم مسح النتيجة الحالية');
+                    },
+                    icon: const Icon(Icons.delete_sweep, size: 18),
+                    label: const Text('مسح النتيجة الحالية'),
+                  ),
+                  const SizedBox(height: 16),
+                  if (_answer != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Google Gemini • $_model\n$_coverage',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.tealAccent,
+                        ),
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // رأس البطاقة مع أزرار الإجراءات
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(12),
-                              topRight: Radius.circular(12),
-                            ),
-                            border: Border(
-                              bottom: BorderSide(color: Colors.green.shade200),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.auto_awesome,
-                                color: Colors.green,
-                                size: 20,
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.redAccent),
+                    ),
+                  // ⚡ إشعار عند استخدام البيانات من الذاكرة المؤقتة
+                  if (_isCached)
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.blue.shade200),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.cached, color: Colors.blue, size: 18),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'هذه النتيجة من الذاكرة المؤقتة (لم يتم استهلاك حصص)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.blue,
                               ),
-                              const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text(
-                                  'الإجابة:',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: Colors.green,
-                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_answer != null)
+                    Card(
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // رأس البطاقة مع أزرار الإجراءات
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(12),
+                                topRight: Radius.circular(12),
+                              ),
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: Colors.green.shade200,
                                 ),
                               ),
-                              // زر النسخ
-                              IconButton(
-                                icon: const Icon(Icons.copy, size: 20),
-                                tooltip: 'نسخ النتيجة',
-                                color: Colors.green.shade700,
-                                onPressed: _copyToClipboard,
-                              ),
-                              // زر المشاركة
-                              IconButton(
-                                icon: const Icon(Icons.share, size: 20),
-                                tooltip: 'مشاركة النتيجة',
-                                color: Colors.green.shade700,
-                                onPressed: _shareResult,
-                              ),
-                              // زر تصدير PDF
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.picture_as_pdf,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.auto_awesome,
+                                  color: Colors.green,
                                   size: 20,
                                 ),
-                                tooltip: 'تصدير PDF',
-                                color: Colors.green.shade700,
-                                onPressed: _exportToPdf,
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                const Expanded(
+                                  child: Text(
+                                    'الإجابة:',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Colors.green,
+                                    ),
+                                  ),
+                                ),
+                                // زر النسخ
+                                IconButton(
+                                  icon: const Icon(Icons.copy, size: 20),
+                                  tooltip: 'نسخ النتيجة',
+                                  color: Colors.green.shade700,
+                                  onPressed: _copyToClipboard,
+                                ),
+                                // زر المشاركة
+                                IconButton(
+                                  icon: const Icon(Icons.share, size: 20),
+                                  tooltip: 'مشاركة النتيجة',
+                                  color: Colors.green.shade700,
+                                  onPressed: _shareResult,
+                                ),
+                                // زر تصدير PDF
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.picture_as_pdf,
+                                    size: 20,
+                                  ),
+                                  tooltip: 'تصدير PDF',
+                                  color: Colors.green.shade700,
+                                  onPressed: _exportToPdf,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        // محتوى النتيجة (قابل للتحديد والنسخ)
-                        Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: AiRichResponse(_answer!),
-                        ),
-                      ],
+                          // محتوى النتيجة (قابل للتحديد والنسخ)
+                          Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: AiRichResponse(_answer!),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

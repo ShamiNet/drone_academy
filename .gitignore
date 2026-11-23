@@ -65,3 +65,4 @@ functions/eslint-results.json
 *.keystore
 **/*firebase-adminsdk*.json
 **/service-account*.json
+/.firebase/

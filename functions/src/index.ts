@@ -1,10 +1,11 @@
+import {taskNoticeAllowed} from "./task_notification_guard.js";
 import {academyDeviceBlocked} from "./device_access.js";
 // 1. تغيير طريقة الاستيراد لتناسب V2
 import {
   onDocumentCreated,
   onDocumentDeleted,
 } from "firebase-functions/v2/firestore";
-import {onCall} from "firebase-functions/v2/https";
+import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
@@ -66,9 +67,12 @@ export const onuserdeleted = onDocumentDeleted(
   async (event) => {
     // Firebase Auth identities are shared by other applications. Removing an
     // academy membership must never delete the shared login account.
-    logger.info("Academy membership removed; shared Auth identity retained", {
-      uid: event.params.userId,
-    });
+    logger.info(
+      "Academy membership removed; shared Auth identity retained",
+      {
+        uid: event.params.userId,
+      }
+    );
   }
 );
 
@@ -165,7 +169,9 @@ export const ontaskcreated = onDocumentCreated(
     }
 
     if (targetUids.length === 0) {
-      logger.log(`Task ${taskId} has no resolved targets, skipping notify.`);
+      logger.log(
+        `Task ${taskId} has no resolved targets, skipping notify.`
+      );
       return;
     }
 
@@ -201,7 +207,10 @@ export const ontaskprogressupdatecreated = onDocumentCreated(
     const progress = progressDoc.data();
     if (!progress) return;
 
-    const taskDoc = await db.collection("tasks").doc(progress.taskId).get();
+    const taskDoc = await db
+      .collection("tasks")
+      .doc(progress.taskId)
+      .get();
     const ownerUid = taskDoc.exists ? taskDoc.data()?.createdBy : null;
     if (!ownerUid) return;
 
@@ -245,11 +254,21 @@ export const checkoverduetasks = onSchedule("every 3 hours", async () => {
     return;
   }
 
-  const taskOwnerCache = new Map<string, string | null>();
-
   for (const doc of snapshot.docs) {
     const progress = doc.data();
-    // Reminder does not mutate learner progress; completion may race this scan.
+    if (
+      !(await taskNoticeAllowed(
+        {
+          type: "task_overdue",
+          taskId: progress.taskId,
+          progressId: doc.id,
+        },
+        async (path) => (await db.doc(path).get()).data()
+      ))
+    ) {
+      continue;
+    }
+    // Never mutate historical learner progress when suppressing a notice.
 
     await notifyUsers(
       [progress.userId],
@@ -263,12 +282,11 @@ export const checkoverduetasks = onSchedule("every 3 hours", async () => {
       }
     );
 
-    let ownerUid = taskOwnerCache.get(progress.taskId);
-    if (ownerUid === undefined) {
-      const taskDoc = await db.collection("tasks").doc(progress.taskId).get();
-      ownerUid = taskDoc.exists ? taskDoc.data()?.createdBy || null : null;
-      taskOwnerCache.set(progress.taskId, ownerUid ?? null);
-    }
+    const taskDoc = await db
+      .collection("tasks")
+      .doc(progress.taskId)
+      .get();
+    const ownerUid = taskDoc.exists ? taskDoc.data()?.createdBy : null;
 
     if (ownerUid) {
       const remaining =
@@ -290,7 +308,94 @@ export const checkoverduetasks = onSchedule("every 3 hours", async () => {
     }
   }
 
-  logger.log(`checkOverdueTasks: processed ${snapshot.size} overdue doc(s).`);
+  logger.log(
+    `checkOverdueTasks: processed ${snapshot.size} overdue doc(s).`
+  );
 });
 
 export {academyai} from "./academy_ai.js";
+
+export {
+  academywebpush,
+  onacademywebnotificationcreated,
+} from "./academy_web_push.js";
+
+export const academychangeuserpassword = onCall(async (request) => {
+  const actorUid = request.auth?.uid;
+  if (!actorUid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const auth = admin.auth();
+  const profiles = admin.firestore().collection("academy_users");
+  const [actor, profile] = await Promise.all([
+    auth.getUser(actorUid),
+    profiles.doc(actorUid).get(),
+  ]);
+  const validAfter = Date.parse(actor.tokensValidAfterTime ?? "") / 1000;
+  const signedInAt = request.auth?.token.auth_time;
+  if (
+    typeof signedInAt !== "number" ||
+    (Number.isFinite(validAfter) && signedInAt < validAfter)
+  ) {
+    throw new HttpsError("unauthenticated", "Sign in again.");
+  }
+  const owner = actorFromRecords(actorUid, actor, profile.data() ?? null);
+  const isRoot =
+    actor.email?.trim().toLowerCase() === "kloklop8@gmail.com";
+  if (
+    !owner.owner ||
+    (!isRoot && (await academyDeviceBlocked(profile.data() ?? {})))
+  ) {
+    throw new HttpsError("permission-denied", "Owner access required.");
+  }
+
+  const {uid, password} = request.data ?? {};
+  if (
+    typeof uid !== "string" ||
+    !uid ||
+    uid.length > 128 ||
+    uid.includes("/") ||
+    typeof password !== "string" ||
+    password.length < 8 ||
+    password.length > 128 ||
+    !password.trim()
+  ) {
+    throw new HttpsError(
+      "invalid-argument",
+      "Invalid account or password."
+    );
+  }
+  const targetProfile = await profiles.doc(uid).get();
+  if (!targetProfile.exists) {
+    throw new HttpsError("not-found", "Academy account not found.");
+  }
+  try {
+    const target = await auth.getUser(uid);
+    if (
+      !isRoot &&
+      (target.email?.trim().toLowerCase() === "kloklop8@gmail.com" ||
+        (uid !== actorUid && targetProfile.data()?.role === "owner"))
+    ) {
+      throw new HttpsError(
+        "permission-denied",
+        "Protected owner account."
+      );
+    }
+    await auth.updateUser(uid, {password});
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    const code = (error as {code?: string}).code;
+    if (code === "auth/user-not-found") {
+      throw new HttpsError("not-found", "Academy account not found.");
+    }
+    if (code === "auth/invalid-password") {
+      throw new HttpsError("invalid-argument", "Invalid password.");
+    }
+    throw new HttpsError("internal", "Could not change password.");
+  }
+  return {ok: true};
+});
+
+export {
+  onacademychatmessagecreated,
+  academyurgentcall,
+  academycreatedirectchat,
+} from "./academy_chat.js";

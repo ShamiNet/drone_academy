@@ -1,3 +1,4 @@
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:drone_academy/models/trainee_challenge_record.dart';
@@ -58,56 +59,58 @@ class _TraineeChallengeHistoryScreenState
         : _records.fold(0.0, (acc, curr) => acc + curr.accuracyRate) /
               _records.length;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E2230),
-        title: Text(
-          'سجل التحديات: ${widget.traineeName}',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xFFFF9800)),
-            onPressed: () => _loadHistory(forceRefresh: true),
+    return ScrollAwareScaffold(
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF1E2230),
+          title: Text(
+            'سجل التحديات: ${widget.traineeName}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFFF9800)),
-            )
-          : Column(
-              children: [
-                _buildMetricsHeader(totalPoints, overallAccuracy),
-                Expanded(
-                  child: _records.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'لا يوجد سجل مشاركات سابقة في التحديات لهذا المتدرب.',
-                            style: TextStyle(
-                              color: Colors.white54,
-                              fontSize: 14,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Color(0xFFFF9800)),
+              onPressed: () => _loadHistory(forceRefresh: true),
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFF9800)),
+              )
+            : Column(
+                children: [
+                  _buildMetricsHeader(totalPoints, overallAccuracy),
+                  Expanded(
+                    child: _records.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'لا يوجد سجل مشاركات سابقة في التحديات لهذا المتدرب.',
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 14,
+                              ),
+                            ),
+                          )
+                        : RefreshIndicator(
+                            color: const Color(0xFFFF9800),
+                            onRefresh: () => _loadHistory(forceRefresh: true),
+                            child: ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _records.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final record = _records[index];
+                                return _buildRecordCard(record);
+                              },
                             ),
                           ),
-                        )
-                      : RefreshIndicator(
-                          color: const Color(0xFFFF9800),
-                          onRefresh: () => _loadHistory(forceRefresh: true),
-                          child: ListView.separated(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: _records.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (context, index) {
-                              final record = _records[index];
-                              return _buildRecordCard(record);
-                            },
-                          ),
-                        ),
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
