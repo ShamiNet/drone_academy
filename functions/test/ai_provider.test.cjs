@@ -51,3 +51,10 @@ test('available verified production model is preferred over slower newer models'
  const f=fixture((slot,operation)=>response(200,operation==='models'?{models:[...catalog.models,{name:'models/gemini-3.6-flash',supportedGenerationMethods:['generateContent']}]}:answer));
  const result=await f.generate('Hi',false);assert.equal(result.model,'gemini-3.6-flash');
 });
+
+test('manual selection starts with requested key and still fails over safely',async()=>{
+ const f=fixture((slot,operation)=>operation==='models'?response(200,catalog):response(slot===2?503:200,answer));
+ const result=await f.generate('Hi',false,undefined,3);
+ assert.deepEqual(f.attempts.filter(a=>a.operation==='generate').map(a=>a.slot),[2,0]);
+ assert.equal(result.credentialSlot,1);
+});

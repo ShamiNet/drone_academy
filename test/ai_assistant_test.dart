@@ -11,6 +11,7 @@ class UiAiApi extends ApiService {
   UiAiApi() : super.forTesting(auth: TestAuth(), firestore: TestFirestore());
   Completer<Map<String, dynamic>>? pending;
   int calls = 0;
+  int? lastCredential;
   Map<String, bool>? quizScope;
   @override
   Future<Map<String, dynamic>> sendAiAdminQuery({
@@ -37,8 +38,10 @@ class UiAiApi extends ApiService {
     int limit = 50,
     String editId = '',
     String trainingId = '',
+    int credential = 0,
   }) async {
     calls++;
+    lastCredential = credential;
     if (pending != null) return pending!.future;
     return {
       'success': true,
@@ -107,7 +110,7 @@ void main() {
       },
     );
     await expectLater(
-      api.aiAdminQuery(question: 'Hi', scope: {}),
+      api.aiAdminQuery(question: 'Hi', scope: {}, credential: 3),
       throwsStateError,
     );
     expect(calls, 0);
@@ -139,7 +142,7 @@ void main() {
       aiInvoker: (_) async => throw StateError('offline'),
     );
     await expectLater(
-      api.aiAdminQuery(question: 'Hi', scope: {}),
+      api.aiAdminQuery(question: 'Hi', scope: {}, credential: 3),
       throwsStateError,
     );
     expect(await api.getAiQueryHistory(), isEmpty);
@@ -181,6 +184,10 @@ void main() {
       final api = UiAiApi()..pending = Completer<Map<String, dynamic>>();
       await tester.pumpWidget(MaterialApp(home: AiAdminScreen(api: api)));
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('المفتاح الثالث').last);
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Test question');
       await tester.scrollUntilVisible(
         find.text('إرسال'),
@@ -190,6 +197,7 @@ void main() {
       await tester.tap(find.text('إرسال'));
       await tester.pump();
       expect(api.calls, 1);
+      expect(api.lastCredential, 3);
       expect(find.text('جاري التحليل...'), findsOneWidget);
       await tester.tap(find.text('جاري التحليل...'));
       expect(api.calls, 1);

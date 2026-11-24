@@ -351,6 +351,7 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
     String editId = '',
     String trainingId = '',
     int? maxPoints,
+    int credential = 0,
   }) async {
     if (question.trim().isEmpty) throw StateError('اكتب السؤال أولًا.');
     final response = await invokeAcademyAi({
@@ -361,6 +362,7 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
       'editId': editId,
       'trainingId': trainingId,
       'maxPoints': ?maxPoints,
+      'credential': credential,
     });
     final uid = response['sessionUid']?.toString();
     if (uid != null && uid.isNotEmpty) {
@@ -435,6 +437,7 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
     int limit = 50,
     String editId = '',
     String trainingId = '',
+    int credential = 0,
   }) => _executeAi(
     question: question,
     mode: mode,
@@ -442,6 +445,7 @@ mixin SystemScheduleAiApiMixin on ApiClientBase {
     limit: limit,
     editId: editId,
     trainingId: trainingId,
+    credential: credential,
   );
 
   Future<Map<String, dynamic>> getAiHistoryStats() async {

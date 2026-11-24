@@ -39,6 +39,8 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
   String _model = '';
   String? _error;
   String _mode = 'general';
+  int _credential = 0;
+  int? _usedCredential;
   int _limit = 50; // ⚡ حد افتراضي للبيانات المجلوبة
   bool _isCached = false; // ⚡ لعرض إشعار عند استخدام الذاكرة المؤقتة
   bool _canUseAI =
@@ -124,12 +126,14 @@ class _AiAdminScreenState extends State<AiAdminScreen> {
         limit: _limit,
         editId: _editId,
         trainingId: _trainingId,
+        credential: _credential,
       );
       if (!mounted) return;
       setState(() {
         _answer = response['answer']?.toString().trim();
         _answeredQuestion = question;
         _model = response['model']?.toString() ?? '';
+        _usedCredential = (response['credentialSlot'] as num?)?.toInt();
         final sources = response['sources'] as List? ?? [];
         _coverage = sources.isEmpty
             ? 'طلب عام دون إرفاق سجلات من الأكاديمية'
@@ -583,6 +587,34 @@ ___________
                     'اسأل المساعد أو اطلب مسودة للمراجعة. تُرسل الأقسام المحددة إلى Google دون كلمات مرور أو رموز دخول. المساعد لا يحفظ تعديلات أو يعتمد درجات تلقائيًا.',
                     style: TextStyle(fontSize: 14),
                   ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    initialValue: _credential,
+                    decoration: const InputDecoration(
+                      labelText: 'مفتاح خدمة Google',
+                      helperText:
+                          'عند تعذر الاتصال ينتقل إلى مفتاح احتياطي تلقائيًا.',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('تلقائي')),
+                      DropdownMenuItem(value: 1, child: Text('المفتاح الأول')),
+                      DropdownMenuItem(value: 2, child: Text('المفتاح الثاني')),
+                      DropdownMenuItem(value: 3, child: Text('المفتاح الثالث')),
+                    ],
+                    onChanged: _isLoading
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _credential = value);
+                            }
+                          },
+                  ),
+                  if (_usedCredential != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text('مفتاح آخر إجابة: $_usedCredential'),
+                    ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _questionController,

@@ -74,3 +74,15 @@ test('creation and edit modes return drafts and cannot execute actions or grant 
  assert.equal(result.draft,true);assert.ok(f.calls.system.includes('مسودة فقط'));assert.equal(result.action,undefined);
  }
 });
+
+test('credential selector permits only automatic or one of three server slots',()=>{
+ for(const credential of [0,1,2,3]) assert.equal(parseAiInput(payload({credential})).credential,credential);
+ for(const credential of [-1,4,'1',null,{},1.5]) assert.throws(()=>parseAiInput(payload({credential})),code('invalid-argument'));
+});
+
+test('authorized credential preference reaches generator and reports actual fallback slot',async()=>{
+ const f=fixture();let selected;
+ f.deps.generate=async(_prompt,_structured,_system,credential)=>{selected=credential;return {text:'Verified answer',model:'test-model',credentialSlot:2};};
+ const result=await handleAcademyAi('u',payload({credential:3}),f.deps);
+ assert.equal(selected,3);assert.equal(result.credentialSlot,2);
+});

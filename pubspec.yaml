@@ -6,7 +6,7 @@ publish_to: 'none'
 
 # إصدار التطبيق: صيغة الإصدار هي buildName+buildNumber
 # يجب زيادة buildNumber عند كل رفع جديد للمتجر
-version: 3.2.4+14
+version: 3.2.5+15
 
 environment:
   sdk: ^3.10.0

@@ -1,75 +1,73 @@
 import {HttpsError} from "firebase-functions/v2/https";
 
-export const AI_SCOPES: Record<
-  string,
-  {collection: string; fields: string[]}
-> = {
-  users: {
-    collection: "academy_users",
-    fields: [
-      "displayName",
-      "name",
-      "role",
-      "level",
-      "brigade",
-      "affiliation",
-      "isBlocked",
-    ],
-  },
-  trainings: {
-    collection: "trainings",
-    fields: [
-      "name",
-      "title",
-      "description",
-      "level",
-      "steps",
-      "duration",
-      "category",
-    ],
-  },
-  results: {
-    collection: "results",
-    fields: [
-      "traineeUid",
-      "trainingId",
-      "score",
-      "result",
-      "duration",
-      "date",
-      "notes",
-    ],
-  },
-  dailyNotes: {
-    collection: "daily_notes",
-    fields: ["traineeUid", "note", "date", "category"],
-  },
-  equipment: {
-    collection: "equipment",
-    fields: ["name", "description", "quantity", "status", "category"],
-  },
-  competitions: {
-    collection: "competitions",
-    fields: ["name", "title", "description", "date", "level"],
-  },
-  schedule: {
-    collection: "daily_schedule",
-    fields: ["title", "description", "date", "time", "trainingId"],
-  },
-  appReleaseLog: {
-    collection: "app_release_log",
-    fields: ["version", "notes", "date", "changes"],
-  },
-  appControlPanel: {
-    collection: "app_config",
-    fields: [
-      "maintenanceMode",
-      "latestVersion",
-      "minVersion",
-      "updateMessage",
-    ],
-  },
-};
+export const AI_SCOPES: Record<string, {collection: string; fields: string[]}> =
+  {
+    users: {
+      collection: "academy_users",
+      fields: [
+        "displayName",
+        "name",
+        "role",
+        "level",
+        "brigade",
+        "affiliation",
+        "isBlocked",
+      ],
+    },
+    trainings: {
+      collection: "trainings",
+      fields: [
+        "name",
+        "title",
+        "description",
+        "level",
+        "steps",
+        "duration",
+        "category",
+      ],
+    },
+    results: {
+      collection: "results",
+      fields: [
+        "traineeUid",
+        "trainingId",
+        "score",
+        "result",
+        "duration",
+        "date",
+        "notes",
+      ],
+    },
+    dailyNotes: {
+      collection: "daily_notes",
+      fields: ["traineeUid", "note", "date", "category"],
+    },
+    equipment: {
+      collection: "equipment",
+      fields: ["name", "description", "quantity", "status", "category"],
+    },
+    competitions: {
+      collection: "competitions",
+      fields: ["name", "title", "description", "date", "level"],
+    },
+    schedule: {
+      collection: "daily_schedule",
+      fields: ["title", "description", "date", "time", "trainingId"],
+    },
+    appReleaseLog: {
+      collection: "app_release_log",
+      fields: ["version", "notes", "date", "changes"],
+    },
+    appControlPanel: {
+      collection: "app_config",
+      fields: [
+        "maintenanceMode",
+        "latestVersion",
+        "minVersion",
+        "updateMessage",
+      ],
+    },
+  };
 const MODES = new Set([
   "general",
   "summary",
@@ -99,6 +97,7 @@ export interface AiInput {
   editId?: string;
   trainingId?: string;
   maxPoints?: number;
+  credential?: number;
 }
 export interface AiDependencies {
   authorize(uid: string): Promise<void>;
@@ -110,8 +109,9 @@ export interface AiDependencies {
   generate(
     prompt: string,
     structured: boolean,
-    system?: string
-  ): Promise<{text: string; model: string}>;
+    system?: string,
+    credential?: number
+  ): Promise<{text: string; model: string; credentialSlot?: number}>;
 }
 /**
  * Validate client input without accepting authority or collection paths.
@@ -134,10 +134,17 @@ export function parseAiInput(raw: unknown): AiInput {
           "editId",
           "trainingId",
           "maxPoints",
+          "credential",
         ].includes(key)
     )
   ) {
     throw new HttpsError("invalid-argument", "حقول غير مسموحة.");
+  }
+  if (
+    data.credential !== undefined &&
+    ![0, 1, 2, 3].includes(data.credential as number)
+  ) {
+    throw new HttpsError("invalid-argument", "اختيار المفتاح غير صالح.");
   }
   const question =
     typeof data.question === "string" ? data.question.trim() : "";
@@ -197,6 +204,7 @@ export function parseAiInput(raw: unknown): AiInput {
     editId: data.editId as string | undefined,
     trainingId: data.trainingId as string | undefined,
     maxPoints: data.maxPoints as number | undefined,
+    credential: data.credential as number | undefined,
   };
 }
 /**
@@ -300,7 +308,8 @@ export async function handleAcademyAi(
   const generated = await deps.generate(
     prompt,
     input.mode === "grade",
-    system
+    system,
+    input.credential
   );
   await deps.authorize(uid);
   const answer = generated.text.trim();
@@ -339,6 +348,7 @@ export async function handleAcademyAi(
     success: true,
     answer,
     model: generated.model,
+    credentialSlot: generated.credentialSlot ?? null,
     sources,
     draft: /^(add|edit)_/.test(input.mode),
     ...grade,

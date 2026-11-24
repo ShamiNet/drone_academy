@@ -30,8 +30,7 @@ export const academyai = onCall(
       authorize: async (uid) => {
         const identity = await admin.auth().getUser(uid);
         const profile =
-          (await db.collection("academy_users").doc(uid).get()).data() ??
-          null;
+          (await db.collection("academy_users").doc(uid).get()).data() ?? null;
         const actor = actorFromRecords(uid, identity, profile);
         if (!actor.owner) {
           throw new HttpsError(

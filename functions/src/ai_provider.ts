@@ -34,7 +34,12 @@ export function createGoogleGenerator(
   let modelsAt = 0;
   let preferredModel = "models/gemini-3.6-flash";
   const cooldown = new Map<number, number>();
-  return async (prompt: string, structured: boolean, system?: string) => {
+  return async (
+    prompt: string,
+    structured: boolean,
+    system?: string,
+    preferredCredential = 0
+  ) => {
     const keys = getKeys()
       .filter((key) => typeof key === "string" && key.trim().length > 20)
       .slice(0, 3);
@@ -50,7 +55,10 @@ export function createGoogleGenerator(
       .sort(
         (a, b) =>
           Number((cooldown.get(a) ?? 0) > now()) -
-            Number((cooldown.get(b) ?? 0) > now()) || a - b
+            Number((cooldown.get(b) ?? 0) > now()) ||
+          Number(b === preferredCredential - 1) -
+            Number(a === preferredCredential - 1) ||
+          a - b
       );
     let last = new UpstreamFailure(503, "network");
     const request = async (slot: number, path: string, body?: unknown) => {
@@ -119,7 +127,10 @@ export function createGoogleGenerator(
       const currentOrder = [...order].sort(
         (a, b) =>
           Number((cooldown.get(a) ?? 0) > now()) -
-            Number((cooldown.get(b) ?? 0) > now()) || a - b
+            Number((cooldown.get(b) ?? 0) > now()) ||
+          Number(b === preferredCredential - 1) -
+            Number(a === preferredCredential - 1) ||
+          a - b
       );
       for (let attempt = 0; attempt < currentOrder.length; attempt++) {
         const slot = currentOrder[attempt];
@@ -156,13 +167,15 @@ export function createGoogleGenerator(
           }
           cooldown.delete(slot);
           preferredModel = model;
-          return {text, model: model.replace("models/", "")};
+          return {
+            text,
+            model: model.replace("models/", ""),
+            credentialSlot: slot + 1,
+          };
         } catch (error) {
           if (error instanceof HttpsError) throw error;
           last = error as UpstreamFailure;
-          if (
-            ![401, 403, 404, 429, 500, 502, 503, 504].includes(last.status)
-          ) {
+          if (![401, 403, 404, 429, 500, 502, 503, 504].includes(last.status)) {
             throw new HttpsError(
               "failed-precondition",
               "رفضت Google صيغة الطلب؛ لم يُنفذ أي تعديل."
