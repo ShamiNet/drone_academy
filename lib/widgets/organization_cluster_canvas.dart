@@ -32,16 +32,20 @@ class OrganizationClusterCanvas extends StatefulWidget {
     this.highlightedId,
     this.autoFit = true,
     this.initialRadial = true,
+    this.canvasBackgroundColor,
+    this.nodeCardColor,
   });
-  final List<Map<String, dynamic>> records;
+  final List< Map<String, dynamic> > records;
   final bool people;
   final TransformationController controller;
   final GlobalKey captureKey, contentKey, viewportKey;
   final void Function(OrganizationEntry) onNodeTap;
   final Future<bool> Function(OrganizationTree, OrganizationEntry, String)
-  onReparent;
+      onReparent;
   final String? layoutKey, highlightedId;
   final bool autoFit, initialRadial;
+  final Color? canvasBackgroundColor;
+  final Color? nodeCardColor;
   @override
   State<OrganizationClusterCanvas> createState() =>
       OrganizationClusterCanvasState();
@@ -61,9 +65,10 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
   Map<String, Offset> _offsets = {};
   Offset _grabOffset = Offset.zero;
   int _revision = 0;
-  final _history = <(bool, bool, Map<String, Offset>)>[];
+  final _history = <(bool, bool, bool, Map<String, Offset>)>[];
   String? _focus, _selected, _dragging;
   bool _radial = true;
+  bool _indented = false;
   bool _light = false;
   bool _horizontal = false,
       _mini = true,
@@ -71,6 +76,10 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
       _dirty = false,
       _busy = false;
   bool _fitted = false, _saving = false;
+
+  OrganizationTree get tree => _tree;
+  Size get currentLayoutSize => _layout.size;
+
   @override
   void initState() {
     super.initState();
@@ -130,13 +139,12 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
     _edgeElapsed = elapsed;
     if (box is! RenderBox || pointer == null || _dragging == null) return;
     final local = box.globalToLocal(pointer);
-    // Only pan while the finger remains inside the canvas.
     if (!(Offset.zero & box.size).contains(local)) return;
     double speed(double value, double extent) => value < 48
         ? (1 - value / 48) * 300
         : value > extent - 48
-        ? -(1 - (extent - value) / 48) * 300
-        : 0;
+            ? -(1 - (extent - value) / 48) * 300
+            : 0;
     final dx = speed(local.dx, box.size.width) * seconds;
     final dy = speed(local.dy, box.size.height) * seconds;
     if (dx == 0 && dy == 0) return;
@@ -210,6 +218,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
         _offsets = data.containsKey('radial') ? offsets : {};
         _radial = data['radial'] != false;
         _horizontal = data['horizontal'] == true;
+        _indented = data['indented'] == true;
       });
       if (widget.autoFit) _fitNextFrame(readable: true);
     } catch (_) {
@@ -227,7 +236,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
 
   void _remember() {
     _revision++;
-    _history.add((_horizontal, _radial, Map.of(_offsets)));
+    _history.add((_horizontal, _radial, _indented, Map.of(_offsets)));
     if (_history.length > 20) _history.removeAt(0);
   }
 
@@ -240,6 +249,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
         'version': 1,
         'horizontal': _horizontal,
         'radial': _radial,
+        'indented': _indented,
         'offsets': {
           for (final e in _offsets.entries) e.key: [e.value.dx, e.value.dy],
         },
@@ -269,8 +279,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
   void fit() {
     final box = widget.viewportKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !_layout.size.isFinite) return;
-    final scale =
-        math.min(
+    final scale = math.min(
           box.size.width / _layout.size.width,
           box.size.height / _layout.size.height,
         ) *
@@ -331,6 +340,24 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
     });
   }
 
+  /// عزل فرع محدد أو استعادة الخريطة الكاملة مع فتح كافة العناصر التابعة للطباعة
+  Future<void> focusBranch(String? id) async {
+    if (!mounted) return;
+    setState(() {
+      if (id != null && _tree.entries.containsKey(id)) {
+        _focus = id;
+        _selected = id;
+        _collapsed.remove(id);
+        _collapsed.removeAll(_tree.descendants(id));
+      } else {
+        _focus = null;
+      }
+    });
+    await SchedulerBinding.instance.endOfFrame;
+    if (mounted) fit();
+    await Future.delayed(const Duration(milliseconds: 260));
+  }
+
   Future<void> openSearch() async {
     final id = await showModalBottomSheet<String>(
       context: context,
@@ -349,6 +376,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
       data.id != parent &&
       _tree.entries[data.id]?.parentId != parent &&
       _tree.canMove(data.id, parent);
+
   Future<void> _drop(OrganizationDrag data, String parent) async {
     if (!_canDrop(data, parent)) return;
     _edgeTicker.stop();
@@ -380,8 +408,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
         final target = box.globalToLocal(details.offset) - _grabOffset;
         final origin = _layout.positions[entry.id];
         if (origin != null) {
-          final delta =
-              Offset(
+          final delta = Offset(
                 target.dx.clamp(24, 30000).toDouble(),
                 target.dy.clamp(24, 30000).toDouble(),
               ) -
@@ -426,11 +453,22 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
     final color = reject
         ? Colors.redAccent
         : hover
-        ? const Color(0xFF52D9BE)
-        : _color(entry);
+            ? const Color(0xFF52D9BE)
+            : _color(entry);
     final count = _tree.children[entry.id]?.length ?? 0;
     final issue = _tree.issues.any((i) => i.id == entry.id);
     final selected = _selected == entry.id;
+
+    final customCard = widget.nodeCardColor;
+    final cardColors = customCard != null
+        ? [customCard, Color.lerp(customCard, Colors.black, 0.14) ?? customCard]
+        : _light
+            ? const [Color(0xFFFFFFFF), Color(0xFFE8F1FA)]
+            : const [Color(0xFF1D3046), Color(0xFF122033)];
+    final isCardLight = customCard != null
+        ? ThemeData.estimateBrightnessForColor(customCard) == Brightness.light
+        : _light;
+
     return Material(
       color: Colors.transparent,
       child: AnimatedContainer(
@@ -438,9 +476,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           gradient: LinearGradient(
-            colors: _light
-                ? const [Color(0xFFFFFFFF), Color(0xFFE8F1FA)]
-                : const [Color(0xFF1D3046), Color(0xFF122033)],
+            colors: cardColors,
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
@@ -468,8 +504,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                   CircleAvatar(
                     radius: 24,
                     backgroundColor: color.withValues(alpha: .14),
-                    child:
-                        entry.people &&
+                    child: entry.people &&
                             entry.data['photoUrl'] is String &&
                             entry.data['photoUrl'].toString().startsWith('http')
                         ? ClipOval(
@@ -493,8 +528,8 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                         : Icon(
                             entry.people
                                 ? entry.owner
-                                      ? Icons.workspace_premium
-                                      : Icons.person_outline
+                                    ? Icons.workspace_premium
+                                    : Icons.person_outline
                                 : Icons.apartment_rounded,
                             color: color,
                             size: 21,
@@ -532,7 +567,8 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _light ? const Color(0xFF12263D) : Colors.white,
+                      color:
+                          isCardLight ? const Color(0xFF12263D) : Colors.white,
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                       height: 1.35,
@@ -548,13 +584,13 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                       entry.blocked
                           ? 'الحساب محظور'
                           : count == 0
-                          ? 'بدون فروع'
-                          : '$count مباشر • ${(_tree.subtreeSizes[entry.id] ?? 1) - 1} تابع',
+                              ? 'بدون فروع'
+                              : '$count مباشر • ${(_tree.subtreeSizes[entry.id] ?? 1) - 1} تابع',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 10,
-                        color: _light
+                        color: isCardLight
                             ? const Color(0xFF435B74)
                             : const Color(0xFFB5C6DB),
                       ),
@@ -604,21 +640,26 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
             onSecondaryTapUp: _busy
                 ? null
                 : (details) =>
-                      showContextActions(context, details.globalPosition, [
-                        (
-                          label: 'فتح العنصر',
-                          icon: Icons.open_in_new,
-                          run: () {
-                            setState(() => _selected = entry.id);
-                            widget.onNodeTap(entry);
-                          },
-                        ),
-                        (
-                          label: 'تركيز الخريطة هنا',
-                          icon: Icons.center_focus_strong,
-                          run: () => _focusNode(entry.id),
-                        ),
-                      ]),
+                    showContextActions(context, details.globalPosition, [
+                      (
+                        label: 'فتح العنصر',
+                        icon: Icons.open_in_new,
+                        run: () {
+                          setState(() => _selected = entry.id);
+                          widget.onNodeTap(entry);
+                        },
+                      ),
+                      (
+                        label: 'تركيز الخريطة هنا',
+                        icon: Icons.center_focus_strong,
+                        run: () => _focusNode(entry.id),
+                      ),
+                      (
+                        label: 'عرض هذا الفرع فقط',
+                        icon: Icons.filter_center_focus,
+                        run: () => focusBranch(entry.id),
+                      ),
+                    ]),
             onTap: _busy
                 ? null
                 : () {
@@ -687,6 +728,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
       focus: _focus,
       horizontal: _horizontal,
       radial: _radial,
+      indented: _indented,
       offsets: _offsets,
       cardHeight: 208 * textScale.clamp(1, 3),
     );
@@ -698,6 +740,11 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
         ? <String>{}
         : {_selected!, ..._tree.ancestors(_selected!)};
     final brightness = _light ? Brightness.light : Brightness.dark;
+    final resolvedCanvasBg = widget.canvasBackgroundColor ??
+        (_light ? const Color(0xFFF6F9FD) : const Color(0xFF0D1725));
+    final resolvedOuterBg = widget.canvasBackgroundColor ??
+        (_light ? const Color(0xFFE8EEF5) : const Color(0xFF111318));
+
     return Theme(
       data: ThemeData(
         brightness: brightness,
@@ -786,9 +833,8 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                         child: Row(
                           children: [
                             IconButton(
-                              tooltip: _light
-                                  ? 'المظهر الداكن'
-                                  : 'المظهر الفاتح',
+                              tooltip:
+                                  _light ? 'المظهر الداكن' : 'المظهر الفاتح',
                               onPressed: _toggleAppearance,
                               icon: Icon(
                                 _light
@@ -824,12 +870,17 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                             PopupMenuButton<String>(
                               tooltip: 'شكل توزيع الخريطة',
                               enabled: _dragging == null && !_busy,
-                              initialValue: _radial
-                                  ? 'radial'
-                                  : (_horizontal ? 'horizontal' : 'vertical'),
+                              initialValue: _indented
+                                  ? 'indented'
+                                  : (_radial
+                                      ? 'radial'
+                                      : (_horizontal
+                                          ? 'horizontal'
+                                          : 'vertical')),
                               onSelected: (value) {
                                 _remember();
                                 setState(() {
+                                  _indented = value == 'indented';
                                   _radial = value == 'radial';
                                   _horizontal = value == 'horizontal';
                                   _offsets = {};
@@ -838,6 +889,10 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                                 _fitNextFrame();
                               },
                               itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'indented',
+                                  child: Text('تدرج متسلسل (مسار واضح)'),
+                                ),
                                 PopupMenuItem(
                                   value: 'radial',
                                   child: Text('عنقودي دائري'),
@@ -860,18 +915,22 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      _radial
-                                          ? Icons.hub_outlined
-                                          : Icons.account_tree_outlined,
+                                      _indented
+                                          ? Icons.format_indent_increase
+                                          : (_radial
+                                              ? Icons.hub_outlined
+                                              : Icons.account_tree_outlined),
                                       size: 20,
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      _radial
-                                          ? 'عنقودي دائري'
-                                          : (_horizontal
-                                                ? 'هرمي أفقي'
-                                                : 'هرمي عمودي'),
+                                      _indented
+                                          ? 'تدرج متسلسل'
+                                          : (_radial
+                                              ? 'عنقودي دائري'
+                                              : (_horizontal
+                                                  ? 'هرمي أفقي'
+                                                  : 'هرمي عمودي')),
                                     ),
                                     const Icon(Icons.arrow_drop_down),
                                   ],
@@ -888,8 +947,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                             if (_mode == ClusterInteraction.arrange) ...[
                               IconButton(
                                 tooltip: 'تراجع عن التنسيق',
-                                onPressed:
-                                    _history.isEmpty ||
+                                onPressed: _history.isEmpty ||
                                         _dragging != null ||
                                         _busy
                                     ? null
@@ -899,7 +957,8 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                                         setState(() {
                                           _horizontal = previous.$1;
                                           _radial = previous.$2;
-                                          _offsets = previous.$3;
+                                          _indented = previous.$3;
+                                          _offsets = previous.$4;
                                           _dirty = true;
                                         });
                                       },
@@ -964,13 +1023,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
               child: LayoutBuilder(
                 builder: (context, constraints) => Stack(
                   children: [
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: _light
-                            ? const Color(0xFFE8EEF5)
-                            : const Color(0xFF111318),
-                      ),
-                    ),
+                    Positioned.fill(child: ColoredBox(color: resolvedOuterBg)),
                     Positioned.fill(
                       child: InteractiveViewer(
                         key: widget.viewportKey,
@@ -994,8 +1047,10 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                                 layout: _layout,
                                 horizontal: _horizontal,
                                 radial: _radial,
+                                indented: _indented,
                                 path: path,
                                 light: _light,
+                                backgroundColor: resolvedCanvasBg,
                               ),
                               child: Stack(
                                 children: [
@@ -1108,23 +1163,28 @@ class _ClusterLinks extends CustomPainter {
     required this.layout,
     required this.horizontal,
     required this.radial,
+    required this.indented,
     required this.path,
     required this.light,
+    required this.backgroundColor,
   });
   final OrganizationTree tree;
   final OrganizationCanvasLayout layout;
-  final bool horizontal, radial;
+  final bool horizontal, radial, indented;
   final Set<String> path;
   final bool light;
+  final Color backgroundColor;
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..color = light ? const Color(0xFFF6F9FD) : const Color(0xFF0D1725),
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = backgroundColor);
+    final isBgLight =
+        ThemeData.estimateBrightnessForColor(backgroundColor) ==
+        Brightness.light;
+    final gridColor = isBgLight
+        ? Color.lerp(backgroundColor, Colors.black, 0.08)!
+        : Color.lerp(backgroundColor, Colors.white, 0.08)!;
     final grid = Paint()
-      ..color = light ? const Color(0xFFDDE7F2) : const Color(0xFF16283B)
+      ..color = gridColor
       ..strokeWidth = .7;
     for (double x = 0; x < size.width; x += 48) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
@@ -1152,13 +1212,28 @@ class _ClusterLinks extends CustomPainter {
       final line = Path()
         ..moveTo(start.dx, start.dy)
         ..cubicTo(first.dx, first.dy, last.dx, last.dy, end.dx, end.dy);
-      if (radial) {
+      Offset endPoint = end;
+      if (indented) {
+        final startX = p.dx + 36;
+        final startY = p.dy + layout.cardSize.height;
+        final endX = c.dx;
+        final endY = c.dy + layout.cardSize.height / 2;
+        line.reset();
+        line.moveTo(startX, startY);
+        line.lineTo(startX, endY);
+        line.lineTo(endX, endY);
+        endPoint = Offset(endX, endY);
+      } else if (radial) {
         line.reset();
         line.moveTo(
           p.dx + layout.cardSize.width / 2,
           p.dy + layout.cardSize.height / 2,
         );
         line.lineTo(
+          c.dx + layout.cardSize.width / 2,
+          c.dy + layout.cardSize.height / 2,
+        );
+        endPoint = Offset(
           c.dx + layout.cardSize.width / 2,
           c.dy + layout.cardSize.height / 2,
         );
@@ -1174,7 +1249,7 @@ class _ClusterLinks extends CustomPainter {
           ..style = PaintingStyle.stroke,
       );
       canvas.drawCircle(
-        end,
+        endPoint,
         3,
         Paint()
           ..color = highlighted
@@ -1203,49 +1278,49 @@ class _ClusterMiniMap extends StatelessWidget {
   final bool light;
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: 'انقر للتنقل داخل الخريطة',
-    child: GestureDetector(
-      onTapDown: (d) {
-        const size = Size(140, 95);
-        final scale = math.min(
-          (size.width - 12) / layout.size.width,
-          (size.height - 12) / layout.size.height,
-        );
-        final origin = Offset(
-          (size.width - layout.size.width * scale) / 2,
-          (size.height - layout.size.height * scale) / 2,
-        );
-        onCenter(
-          Offset(
-            ((d.localPosition.dx - origin.dx) / scale)
-                .clamp(0, layout.size.width)
-                .toDouble(),
-            ((d.localPosition.dy - origin.dy) / scale)
-                .clamp(0, layout.size.height)
-                .toDouble(),
-          ),
-        );
-      },
-      child: Container(
-        width: 140,
-        height: 95,
-        decoration: BoxDecoration(
-          color: light ? const Color(0xFFF8FAFC) : const Color(0xED13243A),
-          border: Border.all(color: const Color(0xFF3A5C7E)),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: CustomPaint(
-          painter: _MiniMapPainter(
-            layout,
-            Rect.fromPoints(
-              controller.toScene(Offset.zero),
-              controller.toScene(Offset(viewport.width, viewport.height)),
+        message: 'انقر للتنقل داخل الخريطة',
+        child: GestureDetector(
+          onTapDown: (d) {
+            const size = Size(140, 95);
+            final scale = math.min(
+              (size.width - 12) / layout.size.width,
+              (size.height - 12) / layout.size.height,
+            );
+            final origin = Offset(
+              (size.width - layout.size.width * scale) / 2,
+              (size.height - layout.size.height * scale) / 2,
+            );
+            onCenter(
+              Offset(
+                ((d.localPosition.dx - origin.dx) / scale)
+                    .clamp(0, layout.size.width)
+                    .toDouble(),
+                ((d.localPosition.dy - origin.dy) / scale)
+                    .clamp(0, layout.size.height)
+                    .toDouble(),
+              ),
+            );
+          },
+          child: Container(
+            width: 140,
+            height: 95,
+            decoration: BoxDecoration(
+              color: light ? const Color(0xFFF8FAFC) : const Color(0xED13243A),
+              border: Border.all(color: const Color(0xFF3A5C7E)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: CustomPaint(
+              painter: _MiniMapPainter(
+                layout,
+                Rect.fromPoints(
+                  controller.toScene(Offset.zero),
+                  controller.toScene(Offset(viewport.width, viewport.height)),
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 class _MiniMapPainter extends CustomPainter {

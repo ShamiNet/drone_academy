@@ -9,6 +9,7 @@ class OrganizationCanvasLayout {
     String? focus,
     bool horizontal = false,
     bool radial = false,
+    bool indented = false,
     Map<String, Offset> offsets = const {},
     double cardWidth = 248,
     double cardHeight = 208,
@@ -21,6 +22,62 @@ class OrganizationCanvasLayout {
       focus: focus,
     );
     final ids = visible.map((r) => r.entry.id).toSet();
+
+    // الوضع الجديد: تدرج شجري متسلسل واضح (مطابق للتسلسل النصي)
+    if (indented) {
+      const margin = 48.0;
+      const stepX = 110.0; // مقدار الإزاحة الأفقية لكل مستوى تبعية
+      const gapY = 24.0; // المسافة الرأسية بين البطاقات
+
+      final roots =
+          visible
+              .where((r) => !ids.contains(tree.parents[r.entry.id]))
+              .map((r) => r.entry.id)
+              .toList()
+            ..sort((a, b) {
+              final subCompare = (tree.subtreeSizes[b] ?? 1).compareTo(
+                tree.subtreeSizes[a] ?? 1,
+              );
+              return subCompare != 0
+                  ? subCompare
+                  : tree.entries[a]!.label.compareTo(tree.entries[b]!.label);
+            });
+
+      double currentY = margin;
+      double maxX = 400.0;
+
+      void placeNode(String id, int depth) {
+        if (!ids.contains(id)) return;
+        final base = Offset(margin + depth * stepX, currentY);
+        final offset = offsets[id] ?? Offset.zero;
+        final pos = Offset(
+          (base.dx + offset.dx).clamp(24, 30000).toDouble(),
+          (base.dy + offset.dy).clamp(24, 30000).toDouble(),
+        );
+        positions[id] = pos;
+        maxX = math.max(maxX, pos.dx + cardWidth + margin);
+        currentY += cardHeight + gapY;
+
+        final children = (tree.children[id] ?? <String>[])
+            .where(ids.contains)
+            .toList();
+        for (final child in children) {
+          placeNode(child, depth + 1);
+        }
+      }
+
+      for (final root in roots) {
+        placeNode(root, 0);
+        currentY += 32.0; // فاصل إضافي بين كل جذر وآخر
+      }
+
+      size = Size(
+        maxX,
+        math.max(300.0, currentY + margin),
+      );
+      return;
+    }
+
     final cross = horizontal ? cardHeight : cardWidth,
         depth = horizontal ? cardWidth : cardHeight;
     const gap = 36.0, levelGap = 88.0, margin = 48.0;
@@ -58,7 +115,7 @@ class OrganizationCanvasLayout {
                 : tree.entries[a]!.label.compareTo(tree.entries[b]!.label);
           });
     if (radial) {
-      final clusters = <Map<String, Offset>>[];
+      final clusters = [];
       final extents = <double>[];
       final diagonal = math.sqrt(
         cardWidth * cardWidth + cardHeight * cardHeight,
