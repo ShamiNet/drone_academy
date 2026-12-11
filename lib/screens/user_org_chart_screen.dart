@@ -1,31 +1,36 @@
-import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
-import 'personnel_reports_screen.dart';
-import '../utils/admin_access.dart';
-import '../widgets/safe_image_avatar.dart';
-import '../widgets/organization_cluster_canvas.dart';
-import '../models/organization_tree.dart';
-import '../services/organization_repository.dart';
-import '../widgets/organization_move_dialog.dart';
-import '../utils/organization_capture.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle;
-import 'package:file_picker/file_picker.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:drone_academy/l10n/app_localizations.dart';
 import 'package:drone_academy/screens/add_user_screen.dart';
 import 'package:drone_academy/screens/user_details_screen.dart';
 import 'package:drone_academy/services/api_service.dart';
 import 'package:drone_academy/utils/snackbar_helper.dart';
+import 'package:drone_academy/widgets/scroll_aware_scaffold.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, rootBundle;
 import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/organization_tree.dart';
+import '../services/org_personnel_table_pdf.dart';
+import '../services/organization_repository.dart';
+import '../services/report_arabic_font.dart';
+import '../utils/admin_access.dart';
+import '../utils/organization_capture.dart';
+import '../widgets/organization_cluster_canvas.dart';
+import '../widgets/organization_move_dialog.dart';
+import '../widgets/safe_image_avatar.dart';
+import 'personnel_reports_screen.dart';
 
 class UserOrgChartScreen extends StatefulWidget {
   const UserOrgChartScreen({super.key});
@@ -134,43 +139,41 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       ..scaleByDouble(customScale, customScale, 1, 1);
   }
 
-  /// التقاط صورة فائقة الدقة (Ultra-HD) مع حماية ذكية من حدود ذاكرة المتصفح
   Future<Uint8List> _captureHighResChart(
     GlobalKey key, {
-    double targetPixelRatio = 3.5,
+    double targetPixelRatio = 3.0,
   }) async {
-    final context = key.currentContext;
-    if (context == null) {
-      return captureOrganizationChart(key);
-    }
-    final boundary = context.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) {
+    await WidgetsBinding.instance.endOfFrame;
+    final renderObject = key.currentContext?.findRenderObject();
+    if (renderObject is! RenderRepaintBoundary) {
       return captureOrganizationChart(key);
     }
 
-    final size = boundary.size;
+    final size = renderObject.size;
     final maxDimension = size.width > size.height ? size.width : size.height;
+    final maxTextureLimit = kIsWeb ? 7600.0 : 14000.0;
     double safeRatio = targetPixelRatio;
     if (maxDimension > 0) {
-      final maxAllowedRatio = 8000.0 / maxDimension;
+      final maxAllowedRatio = maxTextureLimit / maxDimension;
       if (maxAllowedRatio < safeRatio) {
-        safeRatio = maxAllowedRatio.clamp(1.5, targetPixelRatio);
+        safeRatio = maxAllowedRatio.clamp(0.35, targetPixelRatio);
       }
     }
 
-    final ui.Image image = await boundary.toImage(pixelRatio: safeRatio);
-    final ByteData? byteData = await image.toByteData(
-      format: ui.ImageByteFormat.png,
-    );
-    image.dispose();
-
-    if (byteData == null) {
-      return captureOrganizationChart(key);
+    final ui.Image image = await renderObject.toImage(pixelRatio: safeRatio);
+    try {
+      final ByteData? byteData = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      if (byteData == null) {
+        return captureOrganizationChart(key);
+      }
+      return byteData.buffer.asUint8List();
+    } finally {
+      image.dispose();
     }
-    return byteData.buffer.asUint8List();
   }
 
-  /// نسخ شجرة الفرع كنص هرمي منسق للمشاركة السريعة في المحادثات والتقارير
   Future<void> _copyBranchHierarchyText(String rootId) async {
     final tree = _canvasKey.currentState?.tree;
     if (tree == null || !tree.entries.containsKey(rootId)) return;
@@ -202,7 +205,6 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     }
   }
 
-  /// توليد ملف PDF احترافي بترويسة عربية ذكية وتحديد تلقائي لاتجاه الصفحة
   Future<Uint8List> _buildProfessionalChartPdf({
     required Uint8List pngBytes,
     required String reportTitle,
@@ -211,18 +213,13 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
   }) async {
     final doc = pw.Document();
     final pdfImage = pw.MemoryImage(pngBytes);
-    pw.Font? arabicFont;
-    try {
-      final fontData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
-      arabicFont = pw.Font.ttf(fontData);
-    } catch (_) {
-      arabicFont = null;
-    }
+    final arabicFont = ReportArabicFont(
+      await rootBundle.load('assets/fonts/Cairo-Regular.ttf'),
+    );
 
     final isLandscape = layoutSize.width >= layoutSize.height * 0.85;
-    final pageFormat = isLandscape
-        ? PdfPageFormat.a4.landscape
-        : PdfPageFormat.a4;
+    final pageFormat =
+        isLandscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
 
     final now = DateTime.now();
     final timestamp =
@@ -237,7 +234,6 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     final titleStyle = pw.TextStyle(
       font: arabicFont,
       fontSize: 15,
-      fontWeight: pw.FontWeight.bold,
       color: PdfColors.blueGrey900,
     );
 
@@ -245,11 +241,10 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       pw.Page(
         pageFormat: pageFormat,
         margin: const pw.EdgeInsets.all(20),
-        build: (pw.Context context) {
+        build: (pw.Context pdfContext) {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              // ترويسة التقرير
               pw.Directionality(
                 textDirection: pw.TextDirection.rtl,
                 child: pw.Container(
@@ -281,12 +276,14 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                             style: pw.TextStyle(
                               font: arabicFont,
                               fontSize: 12,
-                              fontWeight: pw.FontWeight.bold,
                               color: PdfColors.teal800,
                             ),
                           ),
                           pw.SizedBox(height: 2),
-                          pw.Text('تاريخ الاستخراج: $timestamp', style: baseStyle),
+                          pw.Text(
+                            'تاريخ الاستخراج: $timestamp',
+                            style: baseStyle,
+                          ),
                         ],
                       ),
                     ],
@@ -294,7 +291,6 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                 ),
               ),
               pw.SizedBox(height: 12),
-              // صورة الهيكل التنظيمي
               pw.Expanded(
                 child: pw.Container(
                   decoration: pw.BoxDecoration(
@@ -308,7 +304,6 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                 ),
               ),
               pw.SizedBox(height: 8),
-              // تذييل الصفحة
               pw.Directionality(
                 textDirection: pw.TextDirection.rtl,
                 child: pw.Row(
@@ -408,119 +403,132 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
 
     final candidates = tree.entries.values.toList()
       ..sort(
-        (a, b) =>
-            (tree.subtreeSizes[b.id] ?? 1).compareTo(tree.subtreeSizes[a.id] ?? 1),
+        (a, b) => (tree.subtreeSizes[b.id] ?? 1).compareTo(
+          tree.subtreeSizes[a.id] ?? 1,
+        ),
       );
 
     final searchCtrl = TextEditingController();
-    return showDialog<OrganizationEntry>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final filtered = candidates
-              .where((e) => e.matches(searchCtrl.text))
-              .toList();
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1E2230),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Row(
-              children: [
-                Icon(Icons.account_tree_rounded, color: Color(0xFF52D9BE)),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'اختر رأس الفرع المطلوب استخراجه',
-                    style: TextStyle(color: Colors.white, fontSize: 16),
-                  ),
+    try {
+      return await showDialog<OrganizationEntry>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final filtered = candidates
+                .where((e) => e.matches(searchCtrl.text))
+                .toList();
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF1E2230),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ],
-            ),
-            content: SizedBox(
-              width: 440,
-              height: 430,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: searchCtrl,
-                    autofocus: true,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'ابحث باسم المسؤول أو الصفة...',
-                      hintStyle: const TextStyle(color: Colors.grey),
-                      prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                      filled: true,
-                      fillColor: const Color(0xFF141824),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                title: const Row(
+                  children: [
+                    Icon(Icons.account_tree_rounded, color: Color(0xFF52D9BE)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'اختر رأس الفرع المطلوب استخراجه',
+                        style: TextStyle(color: Colors.white, fontSize: 16),
                       ),
                     ),
-                    onChanged: (_) => setDialogState(() {}),
+                  ],
+                ),
+                content: SizedBox(
+                  width: 440,
+                  height: 430,
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: searchCtrl,
+                        autofocus: true,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث باسم المسؤول أو الصفة...',
+                          hintStyle: const TextStyle(color: Colors.grey),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: Colors.grey,
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFF141824),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        onChanged: (_) => setDialogState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) =>
+                              const Divider(color: Colors.white10, height: 1),
+                          itemBuilder: (_, idx) {
+                            final entry = filtered[idx];
+                            final directCount =
+                                tree.children[entry.id]?.length ?? 0;
+                            final totalSub =
+                                (tree.subtreeSizes[entry.id] ?? 1) - 1;
+                            return ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: const Color(0xFF26334D),
+                                child: Icon(
+                                  entry.owner
+                                      ? Icons.workspace_premium
+                                      : Icons.person_outline,
+                                  color: entry.owner
+                                      ? const Color(0xFFFFD166)
+                                      : const Color(0xFF52D9BE),
+                                  size: 20,
+                                ),
+                              ),
+                              title: Text(
+                                entry.label,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${entry.subtitle.isEmpty ? "عضو" : entry.subtitle} • $directCount مباشر ($totalSub إجمالي التابعين)',
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_left,
+                                color: Colors.white54,
+                              ),
+                              onTap: () => Navigator.pop(ctx, entry),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) =>
-                          const Divider(color: Colors.white10, height: 1),
-                      itemBuilder: (_, idx) {
-                        final entry = filtered[idx];
-                        final directCount = tree.children[entry.id]?.length ?? 0;
-                        final totalSub = (tree.subtreeSizes[entry.id] ?? 1) - 1;
-                        return ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          leading: CircleAvatar(
-                            backgroundColor: const Color(0xFF26334D),
-                            child: Icon(
-                              entry.owner
-                                  ? Icons.workspace_premium
-                                  : Icons.person_outline,
-                              color: entry.owner
-                                  ? const Color(0xFFFFD166)
-                                  : const Color(0xFF52D9BE),
-                              size: 20,
-                            ),
-                          ),
-                          title: Text(
-                            entry.label,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '${entry.subtitle.isEmpty ? "عضو" : entry.subtitle} • $directCount مباشر ($totalSub إجمالي التابعين)',
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 11,
-                            ),
-                          ),
-                          trailing: const Icon(
-                            Icons.chevron_right,
-                            color: Colors.white54,
-                          ),
-                          onTap: () => Navigator.pop(ctx, entry),
-                        );
-                      },
-                    ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(l10n.cancel),
                   ),
                 ],
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(l10n.cancel),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+            );
+          },
+        ),
+      );
+    } finally {
+      searchCtrl.dispose();
+    }
   }
 
   Future<void> _exportSingleBranch({
@@ -537,18 +545,17 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       final totalSubordinates =
           (canvasState.tree.subtreeSizes[branchId] ?? 1) - 1;
 
-      // 1. عزل الفرع المطلوب فقط على اللوحة
       await canvasState.focusBranch(branchId);
 
-      // 2. التقاط صورة فائقة الدقة للفرع المعزول
       final layoutSize = canvasState.currentLayoutSize;
       final pngBytes = await _captureHighResChart(
         _chartKey,
         targetPixelRatio: 4.0,
       );
-      final safeName = branchName
-          .trim()
-          .replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '_');
+      final safeName = branchName.trim().replaceAll(
+        RegExp(r'[^\w\u0600-\u06FF]+'),
+        '_',
+      );
 
       if (asPdf) {
         final roleLabel = (branchSubtitle != null && branchSubtitle.isNotEmpty)
@@ -593,39 +600,34 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     } catch (e) {
       if (mounted) showCustomSnackBar(context, 'فشل تصدير الفرع: $e');
     } finally {
-      // 3. إعادة عرض الهيكل الكامل تلقائياً بعد الانتهاء
       await canvasState.focusBranch(null);
       if (mounted) setState(() => _isExporting = false);
     }
   }
 
-  void _showSearchDialog(List<dynamic> records) {
-    _canvasKey.currentState?.openSearch();
-  }
-
   void _openThemeColorPicker() {
     final bgColors = [
-      const Color(0xFF0D1725), // كحلي افتراضي
-      const Color(0xFF0F172A), // كحلي داكن
-      const Color(0xFF1E293B), // رمادي أردوازي
-      const Color(0xFF064E3B), // أخضر غامق
-      const Color(0xFF1E3A8A), // أزرق ملكي
-      const Color(0xFF3B0764), // بنفسجي داكن
-      const Color(0xFF18181B), // أسود فحمي
-      const Color(0xFFF1F5F9), // رمادي فاتح
-      const Color(0xFFFFFFFF), // أبيض ناصع
+      const Color(0xFF0D1725),
+      const Color(0xFF0F172A),
+      const Color(0xFF1E293B),
+      const Color(0xFF064E3B),
+      const Color(0xFF1E3A8A),
+      const Color(0xFF3B0764),
+      const Color(0xFF18181B),
+      const Color(0xFFF1F5F9),
+      const Color(0xFFFFFFFF),
     ];
 
     final cardColors = [
-      const Color(0xFF1D3046), // أزرق داكن افتراضي
-      const Color(0xFF1E293B), // رمادي داكن
-      const Color(0xFF0F2922), // أخضر زيتي داكن
-      const Color(0xFF172554), // نيلي عميق
-      const Color(0xFF2E1065), // بنفسجي ملكي
-      const Color(0xFF27272A), // فحمي
-      const Color(0xFFFFFFFF), // أبيض ناصع
-      const Color(0xFFE2E8F0), // رمادي فاتح
-      const Color(0xFFFEF3C7), // كريمي دافئ
+      const Color(0xFF1D3046),
+      const Color(0xFF1E293B),
+      const Color(0xFF0F2922),
+      const Color(0xFF172554),
+      const Color(0xFF2E1065),
+      const Color(0xFF27272A),
+      const Color(0xFFFFFFFF),
+      const Color(0xFFE2E8F0),
+      const Color(0xFFFEF3C7),
     ];
 
     showModalBottomSheet(
@@ -633,8 +635,8 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) {
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setModalState) {
           Widget buildPalette(
             List<Color> palette,
             Color selected,
@@ -677,48 +679,51 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             );
           }
 
-          return Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'تخصيص ألوان الهيكل التنظيمي',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'تخصيص ألوان الهيكل التنظيمي',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () async {
-                        await _resetColors();
-                        setModalState(() {});
-                      },
-                      icon: const Icon(Icons.restore, size: 18),
-                      label: const Text('استعادة الافتراضي'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'لون الخلفية',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                buildPalette(bgColors, _bgColor, _updateBackgroundColor),
-                const SizedBox(height: 16),
-                const Text(
-                  'لون البطاقات',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                buildPalette(cardColors, _cardColor, _updateCardColor),
-                const SizedBox(height: 12),
-              ],
+                      TextButton.icon(
+                        onPressed: () async {
+                          await _resetColors();
+                          setModalState(() {});
+                        },
+                        icon: const Icon(Icons.restore, size: 18),
+                        label: const Text('استعادة الافتراضي'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'لون الخلفية',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  buildPalette(bgColors, _bgColor, _updateBackgroundColor),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'لون البطاقات',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  buildPalette(cardColors, _cardColor, _updateCardColor),
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
           );
         },
@@ -772,7 +777,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             IconButton(
               tooltip: 'بحث في الخريطة',
               icon: const Icon(Icons.search),
-              onPressed: () => _showSearchDialog(const []),
+              onPressed: () => _canvasKey.currentState?.openSearch(),
             ),
             PopupMenuButton<String>(
               tooltip: 'الطباعة والتصدير والتحديث',
@@ -802,15 +807,37 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                     );
                   }
                 }
+                if (value == 'table_pdf') {
+                  try {
+                    final users = await _futureUsers;
+                    if (!mounted) return;
+                    final userList =
+                        users.map((e) => UserMap.from(e as Map)).toList();
+                    await OrgPersonnelTablePdfService.openPrintWizard(
+                      context: this.context,
+                      users: userList,
+                      reportTitle: 'التقرير الجدولي الشامل لأفراد الأكاديمية',
+                      subtitle: 'بيانات الملفات الشخصية والمهنية الكاملة',
+                      tree: _canvasKey.currentState?.tree,
+                    );
+                  } catch (e) {
+                    if (mounted) {
+                      showCustomSnackBar(this.context, 'تعذر فتح الجدول: $e');
+                    }
+                  }
+                }
                 if (value == 'refresh') _refreshChart();
               },
-              itemBuilder: (context) => const [
+              itemBuilder: (menuContext) => const [
                 PopupMenuItem(
                   value: 'pdf',
                   child: ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.picture_as_pdf, color: Colors.redAccent),
+                    leading: Icon(
+                      Icons.picture_as_pdf,
+                      color: Colors.redAccent,
+                    ),
                     title: Text('طباعة الهيكل كاملًا (PDF)'),
                   ),
                 ),
@@ -824,6 +851,18 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                       color: Colors.orangeAccent,
                     ),
                     title: Text('طباعة فرع محدد (PDF)'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'table_pdf',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.table_chart_outlined,
+                      color: Color(0xFF52D9BE),
+                    ),
+                    title: Text('تقرير جدول الأفراد الشامل (PDF)'),
                   ),
                 ),
                 PopupMenuDivider(),
@@ -867,7 +906,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
           children: [
             FloatingActionButton(
               mini: true,
-              heroTag: "centerBtn",
+              heroTag: 'centerBtn',
               backgroundColor: Colors.grey.shade800,
               onPressed: () => _fitToScreen(customScale: null),
               tooltip: l10n.recenterView,
@@ -875,10 +914,10 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
             ),
             const SizedBox(height: 10),
             FloatingActionButton(
-              heroTag: "addBtn",
+              heroTag: 'addBtn',
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const AddUserScreen()),
+                MaterialPageRoute(builder: (_) => const AddUserScreen()),
               ).then((_) => _refreshChart()),
               tooltip: l10n.addUser,
               backgroundColor: const Color(0xFFFF9800),
@@ -917,7 +956,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                   return OrganizationClusterCanvas(
                     key: _canvasKey,
                     records: allUsers
-                        .map((r) => Map<String, dynamic>.from(r))
+                        .map((r) => UserMap.from(r as Map))
                         .toList(),
                     people: true,
                     controller: _transformationController,
@@ -947,17 +986,16 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
                 },
               ),
             ),
-            // مفتاح الألوان (Legend)
             Container(
               color: const Color(0xFF1E2230),
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _buildLegendItem("مدير عام", const Color(0xFFFFD700)),
-                  _buildLegendItem("مدير", const Color(0xFFFF5252)),
-                  _buildLegendItem("مدرب", const Color(0xFF448AFF)),
-                  _buildLegendItem("متدرب", const Color(0xFF69F0AE)),
+                  _buildLegendItem('مدير عام', const Color(0xFFFFD700)),
+                  _buildLegendItem('مدير', const Color(0xFFFF5252)),
+                  _buildLegendItem('مدرب', const Color(0xFF448AFF)),
+                  _buildLegendItem('متدرب', const Color(0xFF69F0AE)),
                 ],
               ),
             ),
@@ -981,10 +1019,7 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     );
   }
 
-  void _showNodeOptionsDialog(
-    Map<String, dynamic> user,
-    List<dynamic> allUsers,
-  ) {
+  void _showNodeOptionsDialog(UserMap user, List<dynamic> allUsers) {
     final userId = (user['id'] ?? user['uid']).toString();
     final userName = (user['displayName'] ?? 'فرع').toString();
     final userRole = (user['role'] ?? '').toString();
@@ -995,123 +1030,171 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) {
-        return Wrap(
-          children: <Widget>[
-            ListTile(
-              leading: const Icon(Icons.person_search, color: Colors.blue),
-              title: Text(
-                l10n.editProfile,
-                style: const TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => UserDetailsScreen(userData: user),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.picture_as_pdf,
-                color: Colors.orangeAccent,
-              ),
-              title: const Text(
-                'طباعة / تصدير هذا الفرع (PDF)',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _exportSingleBranch(
-                  branchId: userId,
-                  branchName: userName,
-                  branchSubtitle: userRole,
-                  asPdf: true,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.hd_outlined,
-                color: Colors.tealAccent,
-              ),
-              title: const Text(
-                'حفظ صورة عالية الدقة لهذا الفرع',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _exportSingleBranch(
-                  branchId: userId,
-                  branchName: userName,
-                  branchSubtitle: userRole,
-                  asPdf: false,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.copy_all_rounded,
-                color: Colors.purpleAccent,
-              ),
-              title: const Text(
-                'نسخ شجرة الفرع نصياً (للمشاركة)',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _copyBranchHierarchyText(userId);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit, color: Colors.amber),
-              title: const Text(
-                'نقل التبعية الإدارية',
-                style: const TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _showEditUserDialog(user, allUsers);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.add_link, color: Colors.green),
-              title: Text(
-                l10n.addNodeBelow,
-                style: const TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _showSelectSubordinateDialog(user, allUsers);
-              },
-            ),
-            if (user['role'] != 'owner')
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Wrap(
+            children: <Widget>[
               ListTile(
-                leading: const Icon(Icons.delete, color: Colors.red),
-                title: const Text(
-                  'فك الارتباط الإداري',
-                  style: TextStyle(color: Colors.red),
+                leading: const Icon(Icons.person_search, color: Colors.blue),
+                title: Text(
+                  l10n.editProfile,
+                  style: const TextStyle(color: Colors.white),
                 ),
                 onTap: () {
-                  Navigator.pop(context);
-                  _showDeleteUserDialog(user);
+                  Navigator.pop(sheetContext);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => UserDetailsScreen(userData: user),
+                    ),
+                  );
                 },
               ),
-          ],
+              ListTile(
+                leading: const Icon(
+                  Icons.picture_as_pdf,
+                  color: Colors.orangeAccent,
+                ),
+                title: const Text(
+                  'طباعة / تصدير هذا الفرع (PDF)',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _exportSingleBranch(
+                    branchId: userId,
+                    branchName: userName,
+                    branchSubtitle: userRole,
+                    asPdf: true,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.table_rows_rounded,
+                  color: Color(0xFF52D9BE),
+                ),
+                title: const Text(
+                  'تقرير جدول بيانات أفراد هذا الفرع (PDF)',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final tree = _canvasKey.currentState?.tree;
+                  final branchUsers = <UserMap>[];
+
+                  if (tree != null && tree.entries.containsKey(userId)) {
+                    final ids = <String>{};
+                    void collect(String id) {
+                      if (!ids.add(id)) return;
+                      for (final child
+                          in (tree.children[id] ?? const <String>[])) {
+                        collect(child);
+                      }
+                    }
+
+                    collect(userId);
+                    for (final u in allUsers) {
+                      final map = UserMap.from(u as Map);
+                      if (ids.contains((map['id'] ?? map['uid']).toString())) {
+                        branchUsers.add(map);
+                      }
+                    }
+                  } else {
+                    branchUsers.add(UserMap.from(user));
+                  }
+
+                  if (!mounted) return;
+                  await OrgPersonnelTablePdfService.openPrintWizard(
+                    context: context,
+                    users: branchUsers,
+                    reportTitle: 'كشف البيانات الشامل لفرع: $userName',
+                    subtitle: userRole.isNotEmpty
+                        ? 'الصفة / الدور: $userRole'
+                        : null,
+                    tree: tree,
+                    branchRootId: userId,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.hd_outlined,
+                  color: Colors.tealAccent,
+                ),
+                title: const Text(
+                  'حفظ صورة عالية الدقة لهذا الفرع',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _exportSingleBranch(
+                    branchId: userId,
+                    branchName: userName,
+                    branchSubtitle: userRole,
+                    asPdf: false,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.copy_all_rounded,
+                  color: Colors.purpleAccent,
+                ),
+                title: const Text(
+                  'نسخ شجرة الفرع نصياً (للمشاركة)',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _copyBranchHierarchyText(userId);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.edit, color: Colors.amber),
+                title: const Text(
+                  'نقل التبعية الإدارية',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _showEditUserDialog(user, allUsers);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_link, color: Colors.green),
+                title: Text(
+                  l10n.addNodeBelow,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _showSelectSubordinateDialog(user, allUsers);
+                },
+              ),
+              if (user['role'] != 'owner')
+                ListTile(
+                  leading: const Icon(Icons.delete, color: Colors.red),
+                  title: const Text(
+                    'فك الارتباط الإداري',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showDeleteUserDialog(user);
+                  },
+                ),
+            ],
+          ),
         );
       },
     );
   }
 
-  void _showEditUserDialog(
-    Map<String, dynamic> user,
-    List<dynamic> allUsers,
-  ) async {
+  void _showEditUserDialog(UserMap user, List<dynamic> allUsers) async {
     final tree = OrganizationTree(
-      allUsers.map((u) => Map<String, dynamic>.from(u)),
+      allUsers.map((u) => UserMap.from(u as Map)),
       people: true,
     );
     final entry = tree.entries[(user['id'] ?? user['uid']).toString()];
@@ -1127,212 +1210,208 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     }
   }
 
-  void _showSelectSubordinateDialog(
-    Map<String, dynamic> parentUser,
+  Future<void> _showSelectSubordinateDialog(
+    UserMap parentUser,
     List<dynamic> allUsers,
-  ) {
-    final parentId = parentUser['id'] ?? parentUser['uid'];
-
+  ) async {
+    final parentId = (parentUser['id'] ?? parentUser['uid']).toString();
     final safeTree = OrganizationTree(
-      allUsers.map((u) => Map<String, dynamic>.from(u)),
+      allUsers.map((u) => UserMap.from(u as Map)),
       people: true,
     );
     final potentialSubordinates = allUsers
         .where(
           (u) => safeTree.canMove(
             (u['id'] ?? u['uid']).toString(),
-            parentId.toString(),
+            parentId,
           ),
         )
-        .toList();
-    potentialSubordinates.sort(
-      (a, b) => (a['displayName'] ?? '').compareTo(b['displayName'] ?? ''),
-    );
+        .toList()
+      ..sort(
+        (a, b) => (a['displayName'] ?? '').toString().compareTo(
+          (b['displayName'] ?? '').toString(),
+        ),
+      );
 
-    TextEditingController searchCtrl = TextEditingController();
+    final searchCtrl = TextEditingController();
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogCtx) => StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
+            final filtered = potentialSubordinates.where((u) {
+              final name = (u['displayName'] ?? '').toString().toLowerCase();
+              return name.contains(searchCtrl.text.toLowerCase());
+            }).toList();
 
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          final filtered = potentialSubordinates.where((u) {
-            final name = (u['displayName'] ?? '').toString().toLowerCase();
-            return name.contains(searchCtrl.text.toLowerCase());
-          }).toList();
-
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1E2230),
-            title: Text(
-              l10n.addNodeBelow,
-              style: const TextStyle(color: Colors.white),
-            ),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 400,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: searchCtrl,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      hintText: "بحث...",
-                      hintStyle: TextStyle(color: Colors.grey),
-                      prefixIcon: Icon(Icons.search, color: Colors.grey),
-                    ),
-                    onChanged: (v) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (ctx, idx) {
-                        final u = filtered[idx];
-                        final currentParentId = u['parentId'];
-                        String info = u['role'] ?? '';
-                        if (currentParentId != null &&
-                            currentParentId.toString().isNotEmpty) {
-                          final p = allUsers.firstWhere(
-                            (user) =>
-                                (user['id'] ?? user['uid']) == currentParentId,
-                            orElse: () => <String, dynamic>{},
-                          );
-                          if (p != null) {
-                            info += " | حالياً مع: ${p['displayName']}";
-                          }
-                        }
-
-                        return ListTile(
-                          leading: SafeImageAvatar(
-                            image:
-                                (u['photoUrl'] != null && u['photoUrl'] != '')
-                                ? CachedNetworkImageProvider(u['photoUrl'])
-                                : null,
-                            radius: 16,
-                            placeholder: const Icon(Icons.person, size: 16),
-                          ),
-                          title: Text(
-                            u['displayName'] ?? 'Unknown',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          subtitle: Text(
-                            info,
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 10,
-                            ),
-                          ),
-                          onTap: () async {
-                            final dialogContext = context;
-                            final rootNavigator = Navigator.of(
-                              dialogContext,
-                              rootNavigator: true,
-                            );
-                            try {
-                              await OrganizationRepository().move(
-                                people: true,
-                                id: (u['id'] ?? u['uid']).toString(),
-                                parentId: parentId.toString(),
-                                expectedParentId: (u['parentId'] ?? '')
-                                    .toString(),
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF1E2230),
+                title: Text(
+                  l10n.addNodeBelow,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  height: 400,
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: searchCtrl,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          hintText: 'بحث...',
+                          hintStyle: TextStyle(color: Colors.grey),
+                          prefixIcon: Icon(Icons.search, color: Colors.grey),
+                        ),
+                        onChanged: (_) => setDialogState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (_, idx) {
+                            final u = filtered[idx];
+                            final currentParentId =
+                                (u['parentId'] ?? '').toString();
+                            String info = (u['role'] ?? '').toString();
+                            if (currentParentId.isNotEmpty) {
+                              final p = allUsers.firstWhere(
+                                (user) =>
+                                    (user['id'] ?? user['uid']).toString() ==
+                                    currentParentId,
+                                orElse: () => null,
                               );
-                              if (!mounted) return;
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted) return;
-                                if (rootNavigator.canPop()) {
-                                  rootNavigator.pop();
-                                }
-                                showCustomSnackBar(
-                                  context,
-                                  "تم النقل بنجاح",
-                                  isError: false,
+                              if (p is Map && p['displayName'] != null) {
+                                info += ' | حالياً مع: ${p['displayName']}';
+                              }
+                            }
+
+                            return ListTile(
+                              leading: SafeImageAvatar(
+                                image:
+                                    (u['photoUrl'] != null &&
+                                            u['photoUrl'] != '')
+                                        ? CachedNetworkImageProvider(
+                                            u['photoUrl'].toString(),
+                                          )
+                                        : null,
+                                radius: 16,
+                                placeholder: const Icon(Icons.person, size: 16),
+                              ),
+                              title: Text(
+                                (u['displayName'] ?? 'Unknown').toString(),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              subtitle: Text(
+                                info,
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 10,
+                                ),
+                              ),
+                              onTap: () async {
+                                final rootNavigator = Navigator.of(
+                                  dialogCtx,
+                                  rootNavigator: true,
                                 );
-                                _refreshChart();
-                              });
-                            } catch (_) {
-                              if (mounted) {
-                                WidgetsBinding.instance.addPostFrameCallback((
-                                  _,
-                                ) {
+                                try {
+                                  await OrganizationRepository().move(
+                                    people: true,
+                                    id: (u['id'] ?? u['uid']).toString(),
+                                    parentId: parentId,
+                                    expectedParentId: currentParentId,
+                                  );
+                                  if (!mounted) return;
+                                  if (rootNavigator.canPop()) {
+                                    rootNavigator.pop();
+                                  }
+                                  showCustomSnackBar(
+                                    context,
+                                    'تم النقل بنجاح',
+                                    isError: false,
+                                  );
+                                  _refreshChart();
+                                } catch (_) {
                                   if (!mounted) return;
                                   showCustomSnackBar(
                                     context,
-                                    "فشل نقل المستخدم",
+                                    'فشل نقل المستخدم',
                                     isError: true,
                                   );
-                                });
-                              }
-                            }
+                                }
+                              },
+                            );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          );
-        },
-      ),
-    );
+            );
+          },
+        ),
+      );
+    } finally {
+      searchCtrl.dispose();
+    }
   }
 
-  void _showDeleteUserDialog(Map<String, dynamic> user) {
-    final userId = user['id'] ?? user['uid'];
-    showDialog(
+  void _showDeleteUserDialog(UserMap user) {
+    final userId = (user['id'] ?? user['uid']).toString();
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E2230),
-        title: const Text(
-          'فك الارتباط الإداري',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Text(
-          "إعادة ${user['displayName']} إلى المستوى الرئيسي؟ تبقى بيانات الحساب وصلاحياته محفوظة.",
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
+      builder: (dialogCtx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF1E2230),
+          title: const Text(
+            'فك الارتباط الإداري',
+            style: TextStyle(color: Colors.white),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () async {
-              final dialogContext = ctx;
-              try {
-                await OrganizationRepository().move(
-                  people: true,
-                  id: userId.toString(),
-                  parentId: '',
-                  expectedParentId: (user['parentId'] ?? '').toString(),
+          content: Text(
+            "إعادة ${user['displayName']} إلى المستوى الرئيسي؟ تبقى بيانات الحساب وصلاحياته محفوظة.",
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(l10n.cancel),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () async {
+                final rootNavigator = Navigator.of(
+                  dialogCtx,
+                  rootNavigator: true,
                 );
-                if (!mounted) return;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
+                try {
+                  await OrganizationRepository().move(
+                    people: true,
+                    id: userId,
+                    parentId: '',
+                    expectedParentId: (user['parentId'] ?? '').toString(),
+                  );
                   if (!mounted) return;
-                  if (Navigator.of(
-                    dialogContext,
-                    rootNavigator: true,
-                  ).canPop()) {
-                    Navigator.of(dialogContext, rootNavigator: true).pop();
+                  if (rootNavigator.canPop()) {
+                    rootNavigator.pop();
                   }
                   _refreshChart();
-                });
-              } catch (_) {
-                if (mounted) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
-                    showCustomSnackBar(
-                      context,
-                      'تعذر فك الارتباط الإداري',
-                      isError: true,
-                    );
-                  });
+                } catch (_) {
+                  if (!mounted) return;
+                  showCustomSnackBar(
+                    context,
+                    'تعذر فك الارتباط الإداري',
+                    isError: true,
+                  );
                 }
-              }
-            },
-            child: const Text('تأكيد فك الارتباط'),
-          ),
-        ],
+              },
+              child: const Text('تأكيد فك الارتباط'),
+            ),
+          ],
+        ),
       ),
     );
   }
