@@ -143,34 +143,45 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
     GlobalKey key, {
     double targetPixelRatio = 3.0,
   }) async {
-    await WidgetsBinding.instance.endOfFrame;
-    final renderObject = key.currentContext?.findRenderObject();
-    if (renderObject is! RenderRepaintBoundary) {
-      return captureOrganizationChart(key);
-    }
+    final canvasState = _canvasKey.currentState;
+    final prevMatrix = _transformationController.value.clone();
+    canvasState?.setCapturing(true);
+    _transformationController.value = Matrix4.identity();
 
-    final size = renderObject.size;
-    final maxDimension = size.width > size.height ? size.width : size.height;
-    final maxTextureLimit = kIsWeb ? 7600.0 : 14000.0;
-    double safeRatio = targetPixelRatio;
-    if (maxDimension > 0) {
-      final maxAllowedRatio = maxTextureLimit / maxDimension;
-      if (maxAllowedRatio < safeRatio) {
-        safeRatio = maxAllowedRatio.clamp(0.35, targetPixelRatio);
-      }
-    }
-
-    final ui.Image image = await renderObject.toImage(pixelRatio: safeRatio);
     try {
-      final ByteData? byteData = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (byteData == null) {
+      await WidgetsBinding.instance.endOfFrame;
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final renderObject = key.currentContext?.findRenderObject();
+      if (renderObject is! RenderRepaintBoundary) {
         return captureOrganizationChart(key);
       }
-      return byteData.buffer.asUint8List();
+
+      final size = renderObject.size;
+      final maxDimension = size.width > size.height ? size.width : size.height;
+      final maxTextureLimit = kIsWeb ? 7600.0 : 14000.0;
+      double safeRatio = targetPixelRatio;
+      if (maxDimension > 0) {
+        final maxAllowedRatio = maxTextureLimit / maxDimension;
+        if (maxAllowedRatio < safeRatio) {
+          safeRatio = maxAllowedRatio.clamp(0.35, targetPixelRatio);
+        }
+      }
+
+      final ui.Image image = await renderObject.toImage(pixelRatio: safeRatio);
+      try {
+        final ByteData? byteData = await image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (byteData == null) {
+          return captureOrganizationChart(key);
+        }
+        return byteData.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
     } finally {
-      image.dispose();
+      _transformationController.value = prevMatrix;
+      canvasState?.setCapturing(false);
     }
   }
 

@@ -77,10 +77,16 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
       _moveBranch = true,
       _dirty = false,
       _busy = false;
-  bool _fitted = false, _saving = false;
+ bool _fitted = false, _saving = false, _capturing = false;
 
   OrganizationTree get tree => _tree;
   Size get currentLayoutSize => _layout.size;
+
+  void setCapturing(bool value) {
+    if (_capturing == value) return;
+    _camera.stop();
+    setState(() => _capturing = value);
+  }
 
   @override
   void initState() {
@@ -1058,10 +1064,12 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) => Stack(
+                  clipBehavior: _capturing ? Clip.none : Clip.hardEdge,
                   children: [
                     Positioned.fill(child: ColoredBox(color: resolvedOuterBg)),
                     Positioned.fill(
                       child: ClipRect(
+                        clipBehavior: _capturing ? Clip.none : Clip.hardEdge,
                         child: InteractiveViewer(
                           key: widget.viewportKey,
                           transformationController: widget.controller,
@@ -1092,6 +1100,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                                   backgroundColor: resolvedCanvasBg,
                                 ),
                                 child: Stack(
+                                  clipBehavior: Clip.none,
                                   children: [
                                     for (final item
                                         in _layout.positions.entries)
@@ -1115,7 +1124,7 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                         ),
                       ),
                     ),
-                    if (_mini)
+                    if (_mini && !_capturing)
                       PositionedDirectional(
                         end: 10,
                         top: 10,
@@ -1133,35 +1142,36 @@ class OrganizationClusterCanvasState extends State<OrganizationClusterCanvas>
                           ),
                         ),
                       ),
-                    PositionedDirectional(
-                      start: 12,
-                      bottom: 10,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: _light
-                                ? const Color(0xFFF8FAFC)
-                                : const Color(0xE6122033),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
+                    if (!_capturing)
+                      PositionedDirectional(
+                        start: 12,
+                        bottom: 10,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: _light
+                                  ? const Color(0xFFF8FAFC)
+                                  : const Color(0xE6122033),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(
-                              '${_layout.positions.length} / ${_tree.entries.length} بطاقة${_dirty ? ' • تنسيق غير محفوظ' : ''}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: _light
-                                    ? const Color(0xFF435B74)
-                                    : const Color(0xFFB9CDE2),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                '${_layout.positions.length} / ${_tree.entries.length} بطاقة${_dirty ? ' • تنسيق غير محفوظ' : ''}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: _light
+                                      ? const Color(0xFF435B74)
+                                      : const Color(0xFFB9CDE2),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     if (_mode == ClusterInteraction.reparent &&
                         _dragging != null)
                       Positioned(
