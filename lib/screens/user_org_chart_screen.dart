@@ -157,15 +157,15 @@ class _UserOrgChartScreenState extends State<UserOrgChartScreen> {
       }
 
       final size = renderObject.size;
-      final maxDimension = size.width > size.height ? size.width : size.height;
-      final maxTextureLimit = kIsWeb ? 7600.0 : 14000.0;
-      double safeRatio = targetPixelRatio;
-      if (maxDimension > 0) {
-        final maxAllowedRatio = maxTextureLimit / maxDimension;
-        if (maxAllowedRatio < safeRatio) {
-          safeRatio = maxAllowedRatio.clamp(0.35, targetPixelRatio);
-        }
+    final maxDimension = size.width > size.height ? size.width : size.height;
+    final maxTextureLimit = kIsWeb ? 3800.0 : 12000.0;
+    double safeRatio = targetPixelRatio;
+    if (maxDimension > 0) {
+      final maxAllowedRatio = maxTextureLimit / maxDimension;
+      if (maxAllowedRatio < safeRatio) {
+        safeRatio = maxAllowedRatio.clamp(0.2, targetPixelRatio);
       }
+    }
 
       final ui.Image image = await renderObject.toImage(pixelRatio: safeRatio);
       try {
